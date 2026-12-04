@@ -59,6 +59,96 @@ class RazorpayAdapter {
   }
 
   /**
+   * Finds or creates an official Razorpay customer entity (cust_xxx)
+   * Enables saved cards, RBI-compliant tokenization, and customer prefill across checkouts
+   *
+   * @param {Object} params
+   * @param {string} [params.name]
+   * @param {string} [params.email]
+   * @param {string} [params.phone]
+   * @param {string} [params.userId]
+   * @returns {Promise<string|null>} Razorpay Customer ID (e.g. cust_xxx)
+   */
+  async getOrCreateCustomer({ name, email, phone, userId = null }) {
+    if (!this.isConfigured() || !this.instance?.customers) return null;
+
+    try {
+      let cleanContact = '';
+      if (phone) {
+        const digits = String(phone).replace(/\D/g, '');
+        if (digits.length === 12 && digits.startsWith('91')) {
+          cleanContact = digits.slice(2);
+        } else if (digits.length === 10) {
+          cleanContact = digits;
+        } else {
+          cleanContact = digits;
+        }
+      }
+
+      const cleanEmail = email ? String(email).trim().toLowerCase() : undefined;
+      const cleanName = name ? String(name).trim() : 'Customer';
+
+      // 1. Check in DB if user already has a saved razorpay_customer_id
+      if (userId) {
+        try {
+          const pool = require('../db');
+          const uRes = await pool.query('SELECT razorpay_customer_id, full_name, email, phone FROM users WHERE id = $1', [userId]);
+          if (uRes.rows.length > 0 && uRes.rows[0].razorpay_customer_id) {
+            return uRes.rows[0].razorpay_customer_id;
+          }
+        } catch (dbReadErr) {
+          console.warn('[RazorpayAdapter] Note reading razorpay_customer_id:', dbReadErr.message);
+        }
+      }
+
+      let rzpCustomerId = null;
+
+      // 2. Try creating the customer in Razorpay
+      try {
+        const created = await this.instance.customers.create({
+          name: cleanName,
+          email: cleanEmail,
+          contact: cleanContact || undefined,
+          fail_existing: 0
+        });
+        if (created && created.id) {
+          rzpCustomerId = created.id;
+        }
+      } catch (createErr) {
+        // Customer already exists for the merchant -> retrieve from customers.all
+        try {
+          const list = await this.instance.customers.all({ count: 50 });
+          const matched = list.items?.find(
+            (c) =>
+              (cleanEmail && c.email?.toLowerCase() === cleanEmail) ||
+              (cleanContact && c.contact && c.contact.includes(cleanContact))
+          );
+          if (matched && matched.id) {
+            rzpCustomerId = matched.id;
+          }
+        } catch (listErr) {
+          console.warn('[RazorpayAdapter] Note retrieving existing Razorpay customer:', listErr.message);
+        }
+      }
+
+      // 3. If found/created and userId is present, save to users table
+      if (rzpCustomerId && userId) {
+        try {
+          const pool = require('../db');
+          await pool.query('UPDATE users SET razorpay_customer_id = $1 WHERE id = $2', [rzpCustomerId, userId]);
+        } catch (dbSaveErr) {
+          console.warn('[RazorpayAdapter] Note updating razorpay_customer_id in users table:', dbSaveErr.message);
+        }
+      }
+
+      return rzpCustomerId;
+    } catch (err) {
+      console.warn('[RazorpayAdapter] Non-fatal note resolving Razorpay customer:', err.message);
+      return null;
+    }
+  }
+
+  /**
    * Initializes a Razorpay order intent session
    * @param {Object} params
    * @param {number} params.amount - Total amount in INR
@@ -90,6 +180,17 @@ class RazorpayAdapter {
     const amountPaise = Math.round(numAmount * 100);
     const safeReceipt = String(receipt || `rcpt_${Date.now()}`).slice(0, 40);
 
+    // Resolve or create official Razorpay Customer ID for card saving and user details
+    let rzpCustomerId = null;
+    if (customer.id || customer.email || customer.phone) {
+      rzpCustomerId = await this.getOrCreateCustomer({
+        name: customer.name,
+        email: customer.email,
+        phone: customer.phone,
+        userId: customer.id
+      });
+    }
+
     const orderOptions = {
       amount: amountPaise,
       currency: currency.toUpperCase(),
@@ -102,6 +203,10 @@ class RazorpayAdapter {
       }
     };
 
+    if (rzpCustomerId) {
+      orderOptions.customer_id = rzpCustomerId;
+    }
+
     // Clean undefined notes
     Object.keys(orderOptions.notes).forEach(
       (k) => orderOptions.notes[k] === undefined && delete orderOptions.notes[k]
@@ -112,6 +217,7 @@ class RazorpayAdapter {
     return {
       intent_id: order.id,
       order_id: order.id,
+      customer_id: rzpCustomerId || order.customer_id || null,
       provider: 'razorpay',
       key_id: this.keyId,
       amount: order.amount / 100,
@@ -268,8 +374,12 @@ class RazorpayAdapter {
         transaction_id: paymentId,
         gateway_reference: paymentId,
         payment_mode: payment.method,
+        card: payment.card || null,
+        token_id: payment.token_id || null,
+        razorpay_customer_id: payment.customer_id || null,
         amount: payment.amount / 100,
         currency: payment.currency,
+        raw_payment: payment,
         timestamp: new Date().toISOString()
       };
     } catch (apiErr) {

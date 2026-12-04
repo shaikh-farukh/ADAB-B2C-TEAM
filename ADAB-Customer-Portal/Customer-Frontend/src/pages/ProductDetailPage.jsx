@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api/api';
-import { ShoppingCart, Star, ChevronRight, ArrowLeft, ShieldCheck, Truck, RotateCcw, Award, CheckCircle2, ChevronDown, ChevronUp, Store, RefreshCw } from 'lucide-react';
+import { ShoppingCart, Star, ChevronRight, ArrowLeft, ShieldCheck, Truck, RotateCcw, Award, CheckCircle2, ChevronDown, ChevronUp, Store, RefreshCw, ThumbsUp } from 'lucide-react';
 
 export default function ProductDetailPage({ onAddToCart, onToggleWishlist, wishlist }) {
   const location = useLocation();
@@ -23,9 +23,53 @@ export default function ProductDetailPage({ onAddToCart, onToggleWishlist, wishl
   const [togglingWishlist, setTogglingWishlist] = useState(false);
   const [addingBundle, setAddingBundle] = useState(false);
 
-  // Review filters & state
+  // Review filters & state (Phase 6 Helpful Reactions)
   const [reviewFilter, setReviewFilter] = useState('ALL'); // 'ALL' | 5 | 4 | 'VERIFIED'
   const [expandedSection, setExpandedSection] = useState({ specs: true, seller: true, returns: true });
+  const [helpfulVotes, setHelpfulVotes] = useState({});
+
+  const handleToggleHelpfulReview = async (reviewId) => {
+    const current = helpfulVotes[reviewId] || {
+      count: 0,
+      userVoted: false
+    };
+    const willVote = !current.userVoted;
+    setHelpfulVotes((prev) => ({
+      ...prev,
+      [reviewId]: {
+        count: willVote ? current.count + 1 : Math.max(0, current.count - 1),
+        userVoted: willVote
+      }
+    }));
+
+    try {
+      if (willVote) {
+        const res = await api.post(`/customers/me/reviews/${reviewId}/helpful`);
+        if (res.data?.data) {
+          setHelpfulVotes((prev) => ({
+            ...prev,
+            [reviewId]: {
+              count: res.data.data.helpful_count,
+              userVoted: true
+            }
+          }));
+        }
+      } else {
+        const res = await api.delete(`/customers/me/reviews/${reviewId}/helpful`);
+        if (res.data?.data) {
+          setHelpfulVotes((prev) => ({
+            ...prev,
+            [reviewId]: {
+              count: res.data.data.helpful_count,
+              userVoted: false
+            }
+          }));
+        }
+      }
+    } catch {
+      // Graceful fallback
+    }
+  };
 
   const isMountedRef = useRef(true);
   const lastLoadedIdRef = useRef(null);
@@ -764,6 +808,31 @@ export default function ProductDetailPage({ onAddToCart, onToggleWishlist, wishl
                 </div>
 
                 <p className="text-xs sm:text-sm text-gray-700 leading-relaxed">{review.comment}</p>
+
+                {/* Phase 6 API 46 & 47: Was this review helpful reaction */}
+                <div className="pt-2 border-t border-gray-100 flex items-center justify-between text-xs">
+                  <div className="flex items-center gap-2 text-gray-500 text-[11px]">
+                    <span>Was this review helpful?</span>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleHelpfulReview(review.id)}
+                      className={`px-2.5 py-1 rounded-lg border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
+                        helpfulVotes[review.id]?.userVoted
+                          ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                          : 'bg-gray-50 hover:bg-gray-100 border-gray-200 text-gray-600'
+                      }`}
+                      title="Upvote as helpful"
+                    >
+                      <ThumbsUp className={`w-3 h-3 ${helpfulVotes[review.id]?.userVoted ? 'text-emerald-600 fill-current' : 'text-gray-400'}`} />
+                      <span>Helpful</span>
+                      {((helpfulVotes[review.id]?.count !== undefined ? helpfulVotes[review.id].count : (review.helpful_count || 0)) > 0) && (
+                        <span className="font-mono text-[11px] font-extrabold bg-white px-1.5 py-0.2 rounded border border-gray-200">
+                          {helpfulVotes[review.id]?.count !== undefined ? helpfulVotes[review.id].count : (review.helpful_count || 0)}
+                        </span>
+                      )}
+                    </button>
+                  </div>
+                </div>
               </div>
             ))}
           </div>

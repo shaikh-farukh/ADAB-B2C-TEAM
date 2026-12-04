@@ -33,6 +33,7 @@ export default function HelpSupportView({
   const [currentView, setCurrentView] = useState(initialView); // 'hub' | 'chat'
   const [tickets, setTickets] = useState(initialTickets);
   const [activeTicket, setActiveTicket] = useState(initialActiveTicket);
+  const [ticketSlaData, setTicketSlaData] = useState(initialActiveTicket?.sla ? initialActiveTicket : null);
   const [loading, setLoading] = useState(false);
   const [loadingChat, setLoadingChat] = useState(false);
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -117,9 +118,16 @@ export default function HelpSupportView({
     refreshTickets();
   }, [statusFilter]);
 
-  // Load customer orders for order-aware ticket dropdown
+  // Sync customer orders from parent prop if available
   useEffect(() => {
-    if (customerOrders.length === 0) {
+    if (Array.isArray(orders) && orders.length > 0) {
+      setCustomerOrders(orders);
+    }
+  }, [orders]);
+
+  // Load customer orders for order-aware ticket dropdown only if not already supplied
+  useEffect(() => {
+    if ((!orders || orders.length === 0) && customerOrders.length === 0) {
       OrderAPI.getOrders()
         .then((res) => {
           if (res?.data && Array.isArray(res.data)) {
@@ -128,7 +136,7 @@ export default function HelpSupportView({
         })
         .catch(() => {});
     }
-  }, []);
+  }, [orders, customerOrders.length]);
 
   // If initialTicketId passed, load ticket chat
   useEffect(() => {
@@ -154,9 +162,16 @@ export default function HelpSupportView({
     try {
       setLoadingChat(true);
       setCurrentView('chat');
-      const res = await SupportAPI.getTicketDetails(id);
-      if (res?.data) {
-        setActiveTicket(res.data);
+      setTicketSlaData(null);
+      const [ticketRes, slaRes] = await Promise.allSettled([
+        SupportAPI.getTicketDetails(id),
+        SupportAPI.getTicketStatusAndSla(id)
+      ]);
+      if (ticketRes.status === 'fulfilled' && ticketRes.value?.data) {
+        setActiveTicket(ticketRes.value.data);
+      }
+      if (slaRes.status === 'fulfilled' && slaRes.value?.data) {
+        setTicketSlaData(slaRes.value.data);
       }
     } catch (err) {
       console.error('Error fetching ticket conversation:', err);
@@ -608,23 +623,96 @@ export default function HelpSupportView({
             </div>
           </div>
 
+          {/* Phase 6 API 48: Support SLA & Real-Time Resolution Status */}
+          {ticketSlaData?.sla && (
+            <div className="bg-gradient-to-r from-emerald-50 via-teal-50 to-blue-50 border border-emerald-200/80 rounded-2xl p-3.5 shadow-2xs space-y-2.5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-xs font-bold shrink-0 shadow-2xs">
+                    <i className="fa-solid fa-headset"></i>
+                  </div>
+                  <div>
+                    <div className="font-extrabold text-gray-900 flex items-center gap-2 flex-wrap">
+                      <span>Status: {ticketSlaData.status}</span>
+                      <span>•</span>
+                      <span className="text-gray-600 font-normal">
+                        Assigned to: <b>{ticketSlaData.assigned_team || 'Senior Support Team'}</b>
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-gray-500 mt-0.5">
+                      Expected Resolution: <span className="font-semibold text-emerald-900">{ticketSlaData.sla.target_resolution_formatted}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 self-start sm:self-auto">
+                  <span
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold border flex items-center gap-1.5 ${
+                      ticketSlaData.sla.is_sla_breached
+                        ? 'bg-red-50 text-red-700 border-red-200'
+                        : ['RESOLVED', 'CLOSED'].includes(ticketSlaData.status)
+                        ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                        : 'bg-blue-50 text-blue-800 border-blue-200'
+                    }`}
+                  >
+                    <i
+                      className={`fa-solid ${
+                        ['RESOLVED', 'CLOSED'].includes(ticketSlaData.status)
+                          ? 'fa-circle-check text-emerald-600'
+                          : ticketSlaData.sla.is_sla_breached
+                          ? 'fa-triangle-exclamation text-red-600'
+                          : 'fa-clock text-blue-600'
+                      }`}
+                    ></i>
+                    <span>{ticketSlaData.sla.time_remaining_formatted}</span>
+                  </span>
+                </div>
+              </div>
+
+              {/* 4-Stage Resolution Progress Timeline */}
+              {ticketSlaData.lifecycle_stages && ticketSlaData.lifecycle_stages.length > 0 && (
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1 border-t border-emerald-200/50">
+                  {ticketSlaData.lifecycle_stages.map((stg, sIdx) => (
+                    <div
+                      key={stg.name || sIdx}
+                      className={`p-2 rounded-xl border text-[10px] space-y-0.5 transition ${
+                        stg.completed
+                          ? 'bg-white border-emerald-300 text-emerald-950 font-bold'
+                          : 'bg-white/50 border-gray-200 text-gray-400'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1">
+                        <i
+                          className={`fa-solid ${
+                            stg.completed ? 'fa-check text-emerald-600' : 'fa-circle text-gray-300'
+                          } text-[9px]`}
+                        ></i>
+                        <span className="truncate">{stg.label}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Chat Container Card matching demo structure */}
           <div className="bg-white border border-gray-100 rounded-2xl shadow-xs overflow-hidden flex flex-col">
             {/* Top Subheader with Linked Order Info */}
-            {activeTicket?.order_number && (
+            {(activeTicket?.order_number || activeTicket?.order?.order_number) && (
               <div className="p-3 bg-emerald-50/60 border-b border-emerald-100 text-xs flex items-center justify-between text-emerald-950 font-semibold">
                 <div className="flex items-center gap-2">
                   <i className="fa-solid fa-receipt text-emerald-700"></i>
-                  <span>{`Linked Order: #${activeTicket.order_number}`}</span>
-                  {activeTicket.order_status && (
+                  <span>{`Linked Order: #${activeTicket.order_number || activeTicket.order?.order_number}`}</span>
+                  {(activeTicket.order_status || activeTicket.order?.order_status) && (
                     <span className="bg-white/80 px-2 py-0.2 rounded text-[10px] font-bold uppercase">
-                      {activeTicket.order_status}
+                      {activeTicket.order_status || activeTicket.order?.order_status}
                     </span>
                   )}
                 </div>
-                {activeTicket.order_total_amount && (
+                {(activeTicket.order_total_amount || activeTicket.order?.order_total_amount) && (
                   <span className="font-mono font-bold">
-                    ₹{parseFloat(activeTicket.order_total_amount).toFixed(2)}
+                    ₹{parseFloat(activeTicket.order_total_amount || activeTicket.order?.order_total_amount).toFixed(2)}
                   </span>
                 )}
               </div>

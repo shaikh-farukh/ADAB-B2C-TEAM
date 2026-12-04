@@ -18,7 +18,7 @@ async function previewCheckout(req, res) {
       cart_id,
       customer_id,
       session_token,
-      delivery_speed = 'EXPRESS_30M',
+      delivery_speed = 'STANDARD',
       coupon_code = null
     } = req.body;
 
@@ -70,7 +70,7 @@ async function placeOrder(req, res) {
       customer_phone,
       customer_email,
       delivery_address,
-      delivery_speed = 'EXPRESS_30M',
+      delivery_speed = 'STANDARD',
       payment_method = 'UPI',
       coupon_code = null,
       points_redeemed = 0
@@ -201,7 +201,8 @@ async function placeOrder(req, res) {
         created_at: order.created_at,
         payment_intent: paymentIntent,
         razorpay_order_id: paymentIntent?.order_id || null,
-        razorpay_key_id: paymentIntent?.key_id || null
+        razorpay_key_id: paymentIntent?.key_id || null,
+        razorpay_customer_id: paymentIntent?.customer_id || null
       }
     });
   } catch (error) {
@@ -224,7 +225,7 @@ async function createPaymentIntent(req, res) {
       session_token,
       amount,
       currency = 'INR',
-      delivery_speed = 'EXPRESS_30M',
+      delivery_speed = 'STANDARD',
       coupon_code = null,
       payment_method = 'UPI',
       customer_name,
@@ -374,12 +375,279 @@ async function checkServiceability(req, res) {
   }
 }
 
+/**
+ * Helper to resolve cart_id from params, body, query, or session
+ */
+async function resolveCartId(req) {
+  let targetCartId = req.query?.cart_id || req.body?.cart_id || null;
+  if (!targetCartId) {
+    const token = req.query?.session_token || req.body?.session_token || req.headers['x-session-token'] || 'guest-session';
+    const customerId = req.query?.customer_id || req.body?.customer_id || req.headers['x-user-id'] || null;
+    const cart = await cartService.getOrCreateCart({
+      customerId,
+      sessionToken: token
+    });
+    targetCartId = cart.id;
+  }
+  return targetCartId;
+}
+
+/**
+ * 1. GET /api/v1/checkout/summary
+ * Multi-seller checkout summary with itemized seller packages, taxes, platform fee, and payable total
+ */
+async function getSummary(req, res) {
+  try {
+    const cartId = await resolveCartId(req);
+    const customerId = req.query?.customer_id || req.headers['x-user-id'] || null;
+    const sessionToken = req.query?.session_token || req.headers['x-session-token'] || null;
+    const deliverySpeed = req.query?.delivery_speed || 'STANDARD';
+    const couponCode = req.query?.coupon_code || null;
+    const addressId = req.query?.address_id || null;
+
+    const summary = await checkoutService.getCheckoutSummary(cartId, {
+      customerId,
+      sessionToken,
+      deliverySpeed,
+      couponCode,
+      addressId
+    });
+
+    return res.json({
+      status: 'success',
+      data: summary
+    });
+  } catch (error) {
+    console.error('Error fetching checkout summary:', error.message);
+    const { statusCode, response } = formatError(error);
+    return res.status(statusCode).json(response);
+  }
+}
+
+/**
+ * 2. POST /api/v1/checkout/address
+ * Locks delivery address into active checkout session and re-verifies serviceability
+ */
+async function lockAddress(req, res) {
+  try {
+    const cartId = await resolveCartId(req);
+    const customerId = req.body?.customer_id || req.headers['x-user-id'] || null;
+    const sessionToken = req.body?.session_token || req.headers['x-session-token'] || null;
+    const { address_id, address } = req.body;
+
+    const result = await checkoutService.lockCheckoutAddress(cartId, {
+      customerId,
+      sessionToken,
+      addressId: address_id,
+      address
+    });
+
+    return res.json({
+      status: 'success',
+      message: 'Delivery address locked to checkout session',
+      data: result
+    });
+  } catch (error) {
+    console.error('Error locking checkout address:', error.message);
+    const { statusCode, response } = formatError(error);
+    return res.status(statusCode).json(response);
+  }
+}
+
+/**
+ * 3. POST /api/v1/checkout/delivery-slot
+ * Selects and confirms delivery date and time window
+ */
+async function selectDeliverySlot(req, res) {
+  try {
+    const cartId = await resolveCartId(req);
+    const customerId = req.body?.customer_id || req.headers['x-user-id'] || null;
+    const sessionToken = req.body?.session_token || req.headers['x-session-token'] || null;
+    const { slot_id, slot_date, slot_time } = req.body;
+
+    const result = await checkoutService.confirmDeliverySlot(cartId, {
+      customerId,
+      sessionToken,
+      slotId: slot_id,
+      slotDate: slot_date,
+      slotTime: slot_time
+    });
+
+    return res.json({
+      status: 'success',
+      message: 'Delivery slot confirmed',
+      data: result
+    });
+  } catch (error) {
+    console.error('Error confirming delivery slot:', error.message);
+    const { statusCode, response } = formatError(error);
+    return res.status(statusCode).json(response);
+  }
+}
+
+/**
+ * 4. POST /api/v1/checkout/shipping-method
+ * Updates shipping speed per seller / package
+ */
+async function selectShippingMethod(req, res) {
+  try {
+    const cartId = await resolveCartId(req);
+    const customerId = req.body?.customer_id || req.headers['x-user-id'] || null;
+    const sessionToken = req.body?.session_token || req.headers['x-session-token'] || null;
+    const { shipping_method = 'STANDARD', seller_preferences = {} } = req.body;
+
+    const result = await checkoutService.updateShippingMethod(cartId, {
+      customerId,
+      sessionToken,
+      shippingMethod: shipping_method,
+      sellerPreferences: seller_preferences
+    });
+
+    return res.json({
+      status: 'success',
+      message: 'Shipping method updated',
+      data: result
+    });
+  } catch (error) {
+    console.error('Error updating shipping method:', error.message);
+    const { statusCode, response } = formatError(error);
+    return res.status(statusCode).json(response);
+  }
+}
+
+/**
+ * 5. POST /api/v1/checkout/payment-method
+ * Validates eligibility and locks payment method
+ */
+async function selectPaymentMethod(req, res) {
+  try {
+    const cartId = await resolveCartId(req);
+    const customerId = req.body?.customer_id || req.headers['x-user-id'] || null;
+    const sessionToken = req.body?.session_token || req.headers['x-session-token'] || null;
+    const { payment_method = 'RAZORPAY', upi_id = null } = req.body;
+
+    const result = await checkoutService.lockPaymentMethod(cartId, {
+      customerId,
+      sessionToken,
+      paymentMethod: payment_method,
+      upiId: upi_id
+    });
+
+    return res.json({
+      status: 'success',
+      message: 'Payment method locked',
+      data: result
+    });
+  } catch (error) {
+    console.error('Error locking payment method:', error.message);
+    const { statusCode, response } = formatError(error);
+    return res.status(statusCode).json(response);
+  }
+}
+
+/**
+ * 6. POST /api/v1/checkout/validate
+ * Atomic pre-payment transaction validator & inventory reservation locker
+ */
+async function validateCheckout(req, res) {
+  try {
+    const cartId = await resolveCartId(req);
+    const customerId = req.body?.customer_id || req.headers['x-user-id'] || null;
+    const sessionToken = req.body?.session_token || req.headers['x-session-token'] || null;
+    const { address_id, coupon_code } = req.body;
+
+    const result = await checkoutService.validateCheckoutAndReserve(cartId, {
+      customerId,
+      sessionToken,
+      addressId: address_id,
+      couponCode: coupon_code
+    });
+
+    if (!result.isValid) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'Checkout validation failed',
+        data: result
+      });
+    }
+
+    return res.json({
+      status: 'success',
+      message: 'Checkout validated and inventory reserved',
+      data: result
+    });
+  } catch (error) {
+    console.error('Error validating checkout:', error.message);
+    const { statusCode, response } = formatError(error);
+    return res.status(statusCode).json(response);
+  }
+}
+
+/**
+ * 7. POST /api/v1/checkout/idempotency-check
+ * Checks and registers client idempotency keys
+ */
+async function idempotencyCheck(req, res) {
+  try {
+    const key = req.headers['x-idempotency-key'] || req.body?.idempotency_key || req.body?.key;
+    if (!key) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'Idempotency key is required (in header x-idempotency-key or body idempotency_key)'
+      });
+    }
+
+    const userId = req.headers['x-user-id'] || req.body?.user_id || req.body?.customer_id || null;
+    const requestPath = req.body?.request_path || req.originalUrl || '/api/v1/checkout/place-order';
+
+    const result = await checkoutService.checkIdempotency({
+      key,
+      userId,
+      requestPath
+    });
+
+    if (result.is_duplicate && result.status === 'IN_PROGRESS') {
+      return res.status(409).json({
+        status: 'conflict',
+        message: result.message,
+        data: result
+      });
+    }
+
+    if (result.is_duplicate && result.status === 'COMPLETED') {
+      return res.json({
+        status: 'cached',
+        message: 'Returning cached idempotent response',
+        data: result
+      });
+    }
+
+    return res.json({
+      status: 'acquired',
+      message: 'Idempotency key successfully registered',
+      data: result
+    });
+  } catch (error) {
+    console.error('Error checking idempotency:', error.message);
+    const { statusCode, response } = formatError(error);
+    return res.status(statusCode).json(response);
+  }
+}
+
 module.exports = {
   previewCheckout,
   placeOrder,
   createPaymentIntent,
   getDeliverySlots,
-  checkServiceability
+  checkServiceability,
+  // Phase 2 Handlers
+  getSummary,
+  lockAddress,
+  selectDeliverySlot,
+  selectShippingMethod,
+  selectPaymentMethod,
+  validateCheckout,
+  idempotencyCheck
 };
 
 

@@ -72,13 +72,42 @@ export default function ReturnsView({
   const [selectedReturnDetail, setSelectedReturnDetail] = useState(null);
   const [, setLoadingDetail] = useState(false);
 
-  // Fetch Returns and Refunds on mount
+  // Phase 5 Enterprise States
+  const [refundsSummary, setRefundsSummary] = useState(null);
+  const [labelModalData, setLabelModalData] = useState(null);
+  const [isLoadingLabel, setIsLoadingLabel] = useState(false);
+
+  const [pickupModalReturn, setPickupModalReturn] = useState(null);
+  const [pickupDateChoice, setPickupDateChoice] = useState(() => {
+    const d = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    return d.toISOString().split('T')[0];
+  });
+  const [pickupSlotChoice, setPickupSlotChoice] = useState('10:00 AM - 01:00 PM');
+  const [isSchedulingPickup, setIsSchedulingPickup] = useState(false);
+
+  const [cancelModalReturn, setCancelModalReturn] = useState(null);
+  const [cancelReasonInput, setCancelReasonInput] = useState('');
+  const [isCancellingReturn, setIsCancellingReturn] = useState(false);
+
+  const [timelineModalData, setTimelineModalData] = useState(null);
+  const [isLoadingTimeline, setIsLoadingTimeline] = useState(false);
+
+  const [disputeModalRefund, setDisputeModalRefund] = useState(null);
+  const [disputeReasonChoice, setDisputeReasonChoice] = useState('REFUND_DELAYED');
+  const [disputeNotes, setDisputeNotes] = useState('');
+  const [isSubmittingDispute, setIsSubmittingDispute] = useState(false);
+
+  const [eligibilityData, setEligibilityData] = useState(null);
+  const [isLoadingEligibility, setIsLoadingEligibility] = useState(false);
+
+  // Fetch Returns, Refunds, and Financial Summary on mount
   const refreshData = async () => {
     setLoading(true);
     try {
-      const [returnsRes, refundsRes] = await Promise.allSettled([
+      const [returnsRes, refundsRes, summaryRes] = await Promise.allSettled([
         ReturnAPI.getReturns(),
-        ReturnAPI.getRefunds()
+        ReturnAPI.getRefunds(),
+        ReturnAPI.getRefundsSummary()
       ]);
 
       if (returnsRes.status === 'fulfilled' && returnsRes.value?.data) {
@@ -86,6 +115,9 @@ export default function ReturnsView({
       }
       if (refundsRes.status === 'fulfilled' && refundsRes.value?.data) {
         setRefundsList(refundsRes.value.data);
+      }
+      if (summaryRes.status === 'fulfilled' && summaryRes.value?.data) {
+        setRefundsSummary(summaryRes.value.data);
       }
     } catch (err) {
       console.warn('Could not fetch returns or refunds:', err.message);
@@ -113,9 +145,40 @@ export default function ReturnsView({
     }
   }, [preselectedOrder]);
 
+  // Phase 5 API 36: Evaluate Return Eligibility on Order Selection
+  const fetchOrderEligibility = async (orderId) => {
+    if (!orderId) {
+      setEligibilityData(null);
+      return;
+    }
+    setIsLoadingEligibility(true);
+    try {
+      const eligRes = await ReturnAPI.checkEligibility(orderId);
+      if (eligRes?.data) {
+        setEligibilityData(eligRes.data);
+      }
+    } catch (err) {
+      console.debug('Eligibility check notice:', err.message);
+      setEligibilityData(null);
+    } finally {
+      setIsLoadingEligibility(false);
+    }
+  };
+
+  useEffect(() => {
+    if (selectedOrder?.id) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      fetchOrderEligibility(selectedOrder.id);
+    } else {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setEligibilityData(null);
+    }
+  }, [selectedOrder?.id]);
+
   // Load delivered/completed orders when opening modal
   const handleOpenNewReturnModal = async () => {
     setIsNewReturnModalOpen(true);
+    if (deliveredOrders.length > 0) return;
     setLoadingOrders(true);
     try {
       const ordersRes = await OrderAPI.getOrders();
@@ -198,45 +261,32 @@ export default function ReturnsView({
     }));
   };
 
-  // Handle device / camera file upload for return evidence
-  const handleFileUpload = (e) => {
+  // Handle device / camera file upload for return evidence via Cloudinary
+  const handleFileUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type || !file.type.startsWith('image/')) {
       showToast('⚠️ Only image files (JPEG, PNG, WebP) are allowed');
       return;
     }
+    showToast('Uploading photo to Cloudinary CDN...', 'info');
+    try {
+      const res = await ReturnAPI.uploadImageToCloudinary(file, targetOrder?.id || 'return');
+      const secureUrl = res?.secureUrl || res?.url;
+      if (secureUrl) {
+        setEvidenceUrl(secureUrl);
+        showToast('Evidence photo uploaded to Cloudinary successfully!', 'success');
+        e.target.value = '';
+        return;
+      }
+    } catch (uploadErr) {
+      console.warn('Cloudinary upload error, using local fallback:', uploadErr.message);
+    }
+
+    // Fallback to local FileReader
     const reader = new FileReader();
     reader.onload = (ev) => {
-      const rawDataUrl = ev.target.result;
-      try {
-        const img = new Image();
-        img.onload = () => {
-          const maxDim = 1200;
-          let { width, height } = img;
-          if (width > maxDim || height > maxDim) {
-            if (width > height) {
-              height = Math.round((height * maxDim) / width);
-              width = maxDim;
-            } else {
-              width = Math.round((width * maxDim) / height);
-              height = maxDim;
-            }
-            const canvas = document.createElement('canvas');
-            canvas.width = width;
-            canvas.height = height;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0, width, height);
-            setEvidenceUrl(canvas.toDataURL('image/jpeg', 0.85));
-          } else {
-            setEvidenceUrl(rawDataUrl);
-          }
-        };
-        img.onerror = () => setEvidenceUrl(rawDataUrl);
-        img.src = rawDataUrl;
-      } catch {
-        setEvidenceUrl(rawDataUrl);
-      }
+      setEvidenceUrl(ev.target.result);
     };
     reader.readAsDataURL(file);
     e.target.value = '';
@@ -296,17 +346,125 @@ export default function ReturnsView({
     }
   };
 
-  // Cancel return request
+  // Cancel return request (legacy shortcut)
   const handleCancelReturn = async (returnId) => {
-    if (!window.confirm('Are you sure you want to cancel this return request?')) return;
+    handleOpenCancelModal({ id: returnId });
+  };
 
+  // Phase 5 API 37: Generate and Print Return Shipping Label
+  const handleOpenLabelModal = async (returnId) => {
+    setIsLoadingLabel(true);
     try {
-      await ReturnAPI.cancelReturn(returnId);
-      showToast('✓ Return request cancelled');
-      await refreshData();
+      const res = await ReturnAPI.generateLabel(returnId);
+      if (res?.data) {
+        setLabelModalData(res.data);
+      } else {
+        showToast('⚠️ Could not generate return shipping label');
+      }
+    } catch (err) {
+      console.error('Error generating label:', err);
+      showToast(`❌ ${err.message || 'Failed to generate return label'}`);
+    } finally {
+      setIsLoadingLabel(false);
+    }
+  };
+
+  // Phase 5 API 38: Schedule Doorstep Courier Pickup
+  const handleOpenPickupModal = (ret) => {
+    setPickupModalReturn(ret);
+    const d = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    setPickupDateChoice(d.toISOString().split('T')[0]);
+    setPickupSlotChoice(ret.pickup_time_slot || '10:00 AM - 01:00 PM');
+  };
+
+  const handleConfirmPickup = async () => {
+    if (!pickupModalReturn) return;
+    setIsSchedulingPickup(true);
+    try {
+      const res = await ReturnAPI.schedulePickup(pickupModalReturn.id, {
+        pickupDate: pickupDateChoice,
+        timeSlot: pickupSlotChoice
+      });
+      if (res?.data) {
+        showToast('✓ Doorstep courier pickup scheduled successfully!');
+        setPickupModalReturn(null);
+        await refreshData();
+      }
+    } catch (err) {
+      console.error('Error scheduling pickup:', err);
+      showToast(`❌ ${err.message || 'Failed to schedule pickup'}`);
+    } finally {
+      setIsSchedulingPickup(false);
+    }
+  };
+
+  // Phase 5 API 39: Customer Cancellation Confirmation Modal
+  const handleOpenCancelModal = (ret) => {
+    setCancelModalReturn(ret);
+    setCancelReasonInput('');
+  };
+
+  const handleConfirmCancelReturn = async () => {
+    if (!cancelModalReturn) return;
+    setIsCancellingReturn(true);
+    try {
+      const res = await ReturnAPI.confirmCancel(cancelModalReturn.id, {
+        reason: cancelReasonInput.trim() || 'Customer chose to keep the items'
+      });
+      if (res?.data) {
+        showToast('✓ Return request cancelled. You may keep your items!');
+        setCancelModalReturn(null);
+        await refreshData();
+      }
     } catch (err) {
       console.error('Error cancelling return:', err);
       showToast(`❌ ${err.message || 'Failed to cancel return'}`);
+    } finally {
+      setIsCancellingReturn(false);
+    }
+  };
+
+  // Phase 5 API 40: Fetch Chronological Return Status History Timeline
+  const handleOpenTimelineModal = async (returnId) => {
+    setIsLoadingTimeline(true);
+    try {
+      const res = await ReturnAPI.getStatusHistory(returnId);
+      if (res?.data) {
+        setTimelineModalData(res.data);
+      }
+    } catch (err) {
+      console.error('Error fetching timeline:', err);
+      showToast(`❌ ${err.message || 'Failed to load return timeline'}`);
+    } finally {
+      setIsLoadingTimeline(false);
+    }
+  };
+
+  // Phase 5 API 42: Raise Customer Refund Dispute & Escalation Ticket
+  const handleOpenDisputeModal = (ref) => {
+    setDisputeModalRefund(ref);
+    setDisputeReasonChoice('REFUND_DELAYED');
+    setDisputeNotes('');
+  };
+
+  const handleConfirmDispute = async () => {
+    if (!disputeModalRefund) return;
+    setIsSubmittingDispute(true);
+    try {
+      const res = await ReturnAPI.raiseDispute(disputeModalRefund.id, {
+        reason: disputeReasonChoice,
+        notes: disputeNotes.trim()
+      });
+      if (res?.data) {
+        showToast(`✓ Dispute ticket #${res.data.ticket_number} created! Senior support will resolve within 24 hours.`);
+        setDisputeModalRefund(null);
+        await refreshData();
+      }
+    } catch (err) {
+      console.error('Error raising dispute:', err);
+      showToast(`❌ ${err.message || 'Failed to raise dispute ticket'}`);
+    } finally {
+      setIsSubmittingDispute(false);
     }
   };
 
@@ -661,7 +819,26 @@ export default function ReturnsView({
                     )}
                   </div>
 
-                  {/* Return details & pickup countdown footer */}
+                  {/* Doorstep pickup appointment notification banner if scheduled */}
+                  {ret.pickup_scheduled_date && status !== 'CANCELLED' && status !== 'REJECTED' && (
+                    <div className="mt-2.5 p-2 bg-emerald-50/80 rounded-xl border border-emerald-200/90 text-xs flex items-center justify-between flex-wrap gap-1.5 text-emerald-950">
+                      <div className="flex items-center gap-2">
+                        <i className="fa-solid fa-truck-ramp-box text-emerald-600"></i>
+                        <span>
+                          <strong>Pickup Appointment:</strong>{' '}
+                          {new Date(ret.pickup_scheduled_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}{' '}
+                          ({ret.pickup_time_slot || '10:00 AM - 01:00 PM'})
+                        </span>
+                      </div>
+                      {ret.pickup_agent_name && (
+                        <span className="text-[10px] bg-white px-2 py-0.5 rounded-full border border-emerald-200 font-semibold text-emerald-800">
+                          Agent: {ret.pickup_agent_name} {ret.pickup_agent_phone ? `(${ret.pickup_agent_phone})` : ''}
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Return details & Phase 5 Action Bar */}
                   <div className="text-xs text-gray-600 mt-2.5 flex items-center justify-between border-t border-gray-100/60 pt-2 flex-wrap gap-2">
                     <div className="flex items-center gap-1.5">
                       <i className="fa-solid fa-truck-ramp-box text-gray-400"></i>
@@ -669,44 +846,73 @@ export default function ReturnsView({
                         {status === 'REQUESTED'
                           ? 'Pickup in 48 hrs'
                           : status === 'APPROVED'
-                          ? 'Pickup scheduled · Tomorrow'
+                          ? 'Approved · Ready for doorstep collection'
                           : status === 'PICKUP_SCHEDULED'
-                          ? 'Pickup scheduled · Rider assigned'
+                          ? 'Courier agent assigned · Doorstep collection active'
                           : status === 'ITEM_PICKED'
-                          ? 'Item received by rider · Inspection pending'
+                          ? 'Package collected · In-transit to fulfillment center'
                           : status === 'REFUNDED' || status === 'COMPLETED'
-                          ? 'Inspection passed · Refund processed'
-                          : 'Return rejected or cancelled'}
+                          ? 'Inspection passed · Full refund credited'
+                          : status === 'CANCELLED'
+                          ? 'Return request cancelled by customer'
+                          : 'Return rejected per policy'}
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       {ret.evidence_url && (
                         <button
                           type="button"
                           onClick={() => setPreviewPhotoUrl(ret.evidence_url)}
-                          className="text-[11px] text-brand-green font-bold hover:underline flex items-center gap-1 cursor-pointer"
+                          className="px-2 py-1 text-[11px] text-brand-green font-bold bg-emerald-50 border border-emerald-200 rounded-lg hover:bg-emerald-100 flex items-center gap-1 cursor-pointer"
                         >
                           <i className="fa-regular fa-image"></i>
                           <span>Evidence</span>
                         </button>
                       )}
 
+                      {/* Phase 5 API 37: Print Return Shipping Label */}
                       <button
                         type="button"
-                        onClick={() => handleViewReturnDetails(ret.id)}
-                        className="text-[11px] text-gray-700 font-bold hover:underline cursor-pointer"
+                        onClick={() => handleOpenLabelModal(ret.id)}
+                        className="px-2.5 py-1 text-[11px] text-gray-700 font-bold bg-gray-50 border border-gray-200 rounded-lg hover:bg-gray-100 flex items-center gap-1 cursor-pointer transition shadow-2xs"
+                        title="Print Courier Shipping Label with barcode"
                       >
-                        Timeline →
+                        <i className="fa-solid fa-barcode text-gray-600"></i>
+                        <span>Label</span>
                       </button>
 
-                      {isRequested && (
+                      {/* Phase 5 API 38: Schedule Doorstep Courier Pickup */}
+                      {['REQUESTED', 'APPROVED', 'PICKUP_SCHEDULED'].includes(status) && (
                         <button
                           type="button"
-                          onClick={() => handleCancelReturn(ret.id)}
-                          className="text-[11px] text-red-600 font-bold hover:underline cursor-pointer ml-1"
+                          onClick={() => handleOpenPickupModal(ret)}
+                          className="px-2.5 py-1 text-[11px] text-emerald-800 font-bold bg-emerald-50 border border-emerald-300 rounded-lg hover:bg-emerald-100 flex items-center gap-1 cursor-pointer transition shadow-2xs"
                         >
-                          Cancel
+                          <i className="fa-solid fa-calendar-days text-emerald-700"></i>
+                          <span>{ret.pickup_scheduled_date ? 'Reschedule' : 'Pickup'}</span>
+                        </button>
+                      )}
+
+                      {/* Phase 5 API 40: Chronological Timeline History */}
+                      <button
+                        type="button"
+                        onClick={() => handleOpenTimelineModal(ret.id)}
+                        className="px-2.5 py-1 text-[11px] text-gray-800 font-bold bg-gray-100 hover:bg-gray-200 rounded-lg flex items-center gap-1 cursor-pointer transition"
+                      >
+                        <i className="fa-solid fa-clock-rotate-left text-gray-600"></i>
+                        <span>Timeline</span>
+                      </button>
+
+                      {/* Phase 5 API 39: Customer Cancel Return Request */}
+                      {!['COMPLETED', 'REFUNDED', 'ITEM_PICKED', 'CANCELLED', 'REJECTED'].includes(status) && (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenCancelModal(ret)}
+                          className="px-2.5 py-1 text-[11px] text-rose-700 font-bold bg-rose-50 border border-rose-200 rounded-lg hover:bg-rose-100 flex items-center gap-1 cursor-pointer transition"
+                        >
+                          <i className="fa-solid fa-ban text-rose-600"></i>
+                          <span>Cancel</span>
                         </button>
                       )}
                     </div>
@@ -723,6 +929,52 @@ export default function ReturnsView({
       {/* ============================================================== */}
       {!loading && activeTab === 'refunds' && (
         <div className="space-y-3">
+          {/* Phase 5 API 41: Consolidated Customer Refund Statement Financial Card */}
+          {refundsSummary?.financial_summary && (
+            <div className="bg-gradient-to-br from-emerald-900 to-teal-950 text-white rounded-3xl p-5 shadow-lg space-y-3 animate-fadeIn">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-white/10 flex items-center justify-center text-emerald-300">
+                    <i className="fa-solid fa-file-invoice-dollar text-sm"></i>
+                  </div>
+                  <div>
+                    <h4 className="font-extrabold text-sm text-white">Consolidated Refund Statement</h4>
+                    <span className="text-[10px] text-emerald-200">Audit-verified automated payouts & bank transfers</span>
+                  </div>
+                </div>
+                <span className="text-xs font-mono bg-white/10 px-2.5 py-1 rounded-full text-emerald-200 border border-white/10">
+                  {refundsSummary.total_refunds_count || refundsList.length} Total Transactions
+                </span>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2.5 pt-1">
+                <div className="bg-white/5 border border-white/10 rounded-2xl p-3">
+                  <div className="text-[10px] text-emerald-200 uppercase font-semibold">Total Settled</div>
+                  <div className="text-base sm:text-lg font-black text-white mt-0.5">
+                    ₹{parseFloat(refundsSummary.financial_summary.total_refunded || 0).toFixed(2)}
+                  </div>
+                  <div className="text-[9px] text-emerald-300 mt-0.5">✓ Successfully credited</div>
+                </div>
+
+                <div className="bg-white/5 border border-white/10 rounded-2xl p-3">
+                  <div className="text-[10px] text-amber-200 uppercase font-semibold">Active Pending</div>
+                  <div className="text-base sm:text-lg font-black text-amber-300 mt-0.5">
+                    ₹{parseFloat(refundsSummary.financial_summary.total_pending || 0).toFixed(2)}
+                  </div>
+                  <div className="text-[9px] text-amber-200 mt-0.5">⏳ Processing by bank</div>
+                </div>
+
+                <div className="bg-white/5 border border-white/10 rounded-2xl p-3">
+                  <div className="text-[10px] text-gray-300 uppercase font-semibold">Voided / Cancelled</div>
+                  <div className="text-base sm:text-lg font-black text-white mt-0.5">
+                    ₹{parseFloat(refundsSummary.financial_summary.total_failed || 0).toFixed(2)}
+                  </div>
+                  <div className="text-[9px] text-gray-400 mt-0.5">Items retained by shopper</div>
+                </div>
+              </div>
+            </div>
+          )}
+
           {refundsList.length === 0 ? (
             <div className="bg-white border border-gray-100 rounded-2xl p-8 text-center space-y-2 shadow-xs">
               <i className="fa-solid fa-hand-holding-dollar text-3xl text-gray-400"></i>
@@ -733,7 +985,7 @@ export default function ReturnsView({
             </div>
           ) : (
             refundsList.map((ref, idx) => {
-              const status = (ref.refund_status || 'INITIATED').toUpperCase();
+              const status = (ref.refund_status || ref.status || 'INITIATED').toUpperCase();
               const mode = (ref.refund_mode || 'UPI').toUpperCase();
               const linkedReturnCode = ref.return_id ? `#R-${ref.return_id.slice(0, 4).toUpperCase()}` : null;
               const orderNum = ref.order_number || (ref.order_id ? ref.order_id.slice(0, 8) : null);
@@ -741,7 +993,7 @@ export default function ReturnsView({
               return (
                 <div
                   key={ref.id || idx}
-                  className="border border-gray-100 bg-white rounded-2xl p-4 shadow-xs space-y-2.5"
+                  className="border border-gray-100 bg-white rounded-2xl p-4 shadow-xs space-y-2.5 transition hover:border-gray-200"
                   data-testid="refund-card"
                   data-refund-id={ref.id}
                 >
@@ -752,6 +1004,11 @@ export default function ReturnsView({
                         <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
                           {mode}
                         </span>
+                        {ref.dispute_status === 'UNDER_REVIEW' && (
+                          <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
+                            UNDER REVIEW
+                          </span>
+                        )}
                       </div>
                       <div className="text-[11px] text-gray-500 mt-0.5 flex items-center gap-2 flex-wrap">
                         <span>
@@ -785,12 +1042,32 @@ export default function ReturnsView({
                         : 'Contact support for refund retry'}
                       {ref.gateway_refund_id ? ` (Ref: ${ref.gateway_refund_id})` : ''}
                     </span>
-                    <span className="text-[11px] font-mono text-gray-400">
-                      {new Date(ref.created_at || 0).toLocaleDateString('en-IN', {
-                        day: 'numeric',
-                        month: 'short'
-                      })}
-                    </span>
+
+                    <div className="flex items-center gap-2">
+                      {/* Phase 5 API 42: Raise Dispute Button */}
+                      {ref.dispute_status === 'UNDER_REVIEW' ? (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1">
+                          <i className="fa-solid fa-triangle-exclamation text-amber-600"></i>
+                          <span>Dispute Under Review</span>
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenDisputeModal(ref)}
+                          className="text-[11px] font-bold text-gray-700 hover:text-amber-800 bg-gray-50 hover:bg-amber-50 border border-gray-200 hover:border-amber-200 px-2 py-1 rounded-lg transition cursor-pointer flex items-center gap-1"
+                        >
+                          <i className="fa-regular fa-flag text-gray-500"></i>
+                          <span>Need Help / Dispute</span>
+                        </button>
+                      )}
+
+                      <span className="text-[11px] font-mono text-gray-400">
+                        {new Date(ref.created_at || 0).toLocaleDateString('en-IN', {
+                          day: 'numeric',
+                          month: 'short'
+                        })}
+                      </span>
+                    </div>
                   </div>
                 </div>
               );
@@ -838,6 +1115,49 @@ export default function ReturnsView({
                 </div>
               )}
 
+              {/* Phase 5 API 36: Live Return Policy & Window Eligibility Banner */}
+              {isLoadingEligibility ? (
+                <div className="p-3 bg-gray-50 border border-gray-200 rounded-2xl flex items-center gap-2 text-xs text-gray-500 animate-pulse">
+                  <i className="fa-solid fa-spinner fa-spin text-emerald-600"></i>
+                  <span>Evaluating 7-day category return policy & hygiene guidelines...</span>
+                </div>
+              ) : eligibilityData ? (
+                <div
+                  className={`p-3 rounded-2xl border text-xs space-y-1 ${
+                    eligibilityData.is_order_eligible
+                      ? 'bg-emerald-50/90 border-emerald-200 text-emerald-950'
+                      : 'bg-rose-50/90 border-rose-200 text-rose-950'
+                  }`}
+                >
+                  <div className="flex items-center justify-between font-extrabold">
+                    <span className="flex items-center gap-1.5">
+                      <i
+                        className={`fa-solid ${
+                          eligibilityData.is_order_eligible
+                            ? 'fa-shield-halved text-emerald-600'
+                            : 'fa-triangle-exclamation text-rose-600'
+                        }`}
+                      ></i>
+                      <span>
+                        {eligibilityData.is_order_eligible
+                          ? `Eligible for Return (${eligibilityData.days_remaining} days remaining)`
+                          : 'Order Ineligible for Return'}
+                      </span>
+                    </span>
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/80 border border-emerald-300">
+                      Policy: {eligibilityData.return_window_days}-Day Window
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-gray-600">
+                    {eligibilityData.is_order_eligible
+                      ? `Return window active until ${new Date(
+                          eligibilityData.return_window_expiry
+                        ).toLocaleDateString('en-IN')}. Eligible items qualify for free doorstep courier pickup.`
+                      : 'This order has either passed the 7-day return period or contains non-returnable hygiene items.'}
+                  </p>
+                </div>
+              ) : null}
+
               {/* Step 2: Item Selection */}
               <div className="space-y-1.5">
                 <label className="text-xs font-extrabold text-gray-700">
@@ -857,23 +1177,43 @@ export default function ReturnsView({
                       const maxQty = item.quantity || 1;
                       const selectedQty = selectedItems[item.id] || 1;
 
+                      // Check item eligibility from Phase 5 API 36 evaluation
+                      const itemEval = eligibilityData?.items?.find(
+                        (e) => e.order_item_id === item.id || e.listing_id === item.listing_id
+                      );
+                      const isItemDisabled = itemEval && itemEval.is_eligible === false;
+
                       return (
                         <div
                           key={item.id}
                           className={`flex items-center justify-between p-2 rounded-lg border transition ${
-                            isChecked ? 'bg-white border-brand-green/40 shadow-xs' : 'border-gray-200 bg-white'
+                            isItemDisabled
+                              ? 'bg-gray-100 border-gray-200 opacity-60'
+                              : isChecked
+                              ? 'bg-white border-brand-green/40 shadow-xs'
+                              : 'border-gray-200 bg-white'
                           }`}
                         >
                           <label className="flex items-center gap-2.5 cursor-pointer flex-1 mr-2">
                             <input
                               type="checkbox"
                               checked={isChecked}
+                              disabled={isItemDisabled}
                               onChange={() => handleToggleItem(item.id)}
                               className="accent-brand-green rounded cursor-pointer"
                             />
                             <div>
-                              <div className="text-xs font-bold text-gray-900 leading-tight">
-                                {item.product_name || 'Item'}
+                              <div className="text-xs font-bold text-gray-900 leading-tight flex items-center gap-1.5">
+                                <span>{item.product_name || 'Item'}</span>
+                                {isItemDisabled ? (
+                                  <span className="text-[9px] font-bold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">
+                                    Non-returnable per policy
+                                  </span>
+                                ) : (
+                                  <span className="text-[9px] font-bold text-emerald-800 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                                    7-Day Return
+                                  </span>
+                                )}
                               </div>
                               <div className="text-[10px] text-gray-500">
                                 ₹{parseFloat(item.price_at_order || item.unit_price || 0).toFixed(2)} each (Qty ordered: {maxQty})
@@ -1172,6 +1512,454 @@ export default function ReturnsView({
                   <span className="font-bold text-gray-900">₹{parseFloat(it.refund_amount || 0).toFixed(2)}</span>
                 </div>
               ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* 6. PHASE 5 API 37: PRINTABLE RETURN SHIPPING LABEL MODAL      */}
+      {/* ============================================================== */}
+      {labelModalData && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto space-y-4 animate-scaleIn">
+            <div className="flex justify-between items-center border-b pb-3 border-gray-100">
+              <div className="flex items-center gap-2">
+                <i className="fa-solid fa-barcode text-brand-green text-xl"></i>
+                <div>
+                  <h3 className="font-extrabold text-sm text-gray-900">Return Shipping Label</h3>
+                  <span className="text-[10px] text-gray-400 font-mono">AWB: {labelModalData.tracking_number}</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLabelModalData(null)}
+                className="w-8 h-8 rounded-full bg-gray-100 text-gray-500 hover:text-gray-800 flex items-center justify-center cursor-pointer"
+              >
+                <i className="fa-solid fa-xmark text-sm"></i>
+              </button>
+            </div>
+
+            {/* Printable Courier Slip Container */}
+            <div className="border-2 border-dashed border-gray-300 rounded-2xl p-4 bg-gray-50/50 space-y-3.5 text-xs text-gray-800">
+              <div className="flex justify-between items-center border-b border-gray-200 pb-2">
+                <div>
+                  <div className="font-black text-sm text-emerald-900">ADAB REVERSE LOGISTICS</div>
+                  <div className="text-[10px] text-gray-500">Service: {labelModalData.service_type || 'Doorstep Pickup'}</div>
+                </div>
+                <div className="text-right">
+                  <div className="font-bold text-xs">{labelModalData.courier_partner}</div>
+                  <div className="text-[10px] font-mono text-gray-500">{new Date(labelModalData.generated_at).toLocaleDateString('en-IN')}</div>
+                </div>
+              </div>
+
+              {/* Barcode Mock Rendering */}
+              <div className="bg-white border border-gray-300 rounded-xl p-3 text-center space-y-1 shadow-2xs">
+                <div className="font-mono text-2xl tracking-[0.25em] font-black text-gray-900 select-all py-1">
+                  ||| | |||| | ||| || ||||
+                </div>
+                <div className="text-[11px] font-mono font-bold text-gray-700 tracking-wider">
+                  {labelModalData.label_barcode}
+                </div>
+              </div>
+
+              {/* Addresses Grid */}
+              <div className="grid grid-cols-2 gap-3 pt-1 text-[11px]">
+                <div className="bg-white p-2.5 rounded-xl border border-gray-200 space-y-0.5">
+                  <div className="font-bold text-gray-900 uppercase text-[10px]">Pickup From:</div>
+                  <div className="font-semibold text-gray-800">
+                    {labelModalData.customer_pickup_address?.address_line || 'Customer Residence'}
+                  </div>
+                  <div className="text-gray-500">
+                    {labelModalData.customer_pickup_address?.city || 'Ahmedabad'}, PIN {labelModalData.customer_pickup_address?.pin || labelModalData.customer_pickup_address?.pincode || '380051'}
+                  </div>
+                </div>
+
+                <div className="bg-white p-2.5 rounded-xl border border-gray-200 space-y-0.5">
+                  <div className="font-bold text-gray-900 uppercase text-[10px]">Return Facility:</div>
+                  <div className="font-semibold text-emerald-900">
+                    {labelModalData.return_warehouse?.hub_name}
+                  </div>
+                  <div className="text-gray-500">
+                    {labelModalData.return_warehouse?.address_line}, {labelModalData.return_warehouse?.city} - {labelModalData.return_warehouse?.pincode}
+                  </div>
+                </div>
+              </div>
+
+              {/* Manifest Items */}
+              <div className="space-y-1 pt-1 border-t border-gray-200">
+                <div className="font-bold text-[10px] uppercase text-gray-600">Enclosed Manifest:</div>
+                {(labelModalData.items_manifest || []).map((it, i) => (
+                  <div key={i} className="flex justify-between text-[11px] bg-white p-1.5 rounded-lg border border-gray-100">
+                    <span>{it.item_name} (×{it.quantity})</span>
+                    <span className="font-bold text-gray-900">₹{it.refund_amount.toFixed(2)}</span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Instructions */}
+              <div className="space-y-0.5 text-[10px] text-gray-500 border-t border-gray-200 pt-2">
+                <div className="font-bold text-gray-700">Instructions:</div>
+                {(labelModalData.instructions || []).map((ins, i) => (
+                  <div key={i}>• {ins}</div>
+                ))}
+              </div>
+            </div>
+
+            {/* Actions */}
+            <div className="flex gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="flex-1 py-3 bg-[#18753C] hover:bg-[#156030] text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer shadow-sm"
+              >
+                <i className="fa-solid fa-print"></i>
+                <span>Print Shipping Label</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setLabelModalData(null)}
+                className="px-4 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-bold transition cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* 7. PHASE 5 API 38: SCHEDULE DOORSTEP PICKUP MODAL              */}
+      {/* ============================================================== */}
+      {pickupModalReturn && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-scaleIn">
+            <div className="flex justify-between items-center border-b pb-3 border-gray-100">
+              <div className="flex items-center gap-2">
+                <i className="fa-solid fa-calendar-check text-brand-green text-lg"></i>
+                <div>
+                  <h3 className="font-extrabold text-sm text-gray-900">Schedule Doorstep Pickup</h3>
+                  <span className="text-[10px] text-gray-500">Free pickup by reverse logistics courier agent</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPickupModalReturn(null)}
+                className="w-8 h-8 rounded-full bg-gray-100 text-gray-500 hover:text-gray-800 flex items-center justify-center cursor-pointer"
+              >
+                <i className="fa-solid fa-xmark text-sm"></i>
+              </button>
+            </div>
+
+            <div className="space-y-3.5 text-xs">
+              {/* Pickup Date Picker */}
+              <div className="space-y-1">
+                <label className="font-bold text-gray-700">Select Pickup Date</label>
+                <input
+                  type="date"
+                  value={pickupDateChoice}
+                  min={new Date().toISOString().split('T')[0]}
+                  onChange={(e) => setPickupDateChoice(e.target.value)}
+                  className="w-full border border-gray-200 rounded-xl p-2.5 text-xs text-gray-800 font-semibold focus:border-brand-green outline-none"
+                />
+              </div>
+
+              {/* Time Slot Picker */}
+              <div className="space-y-1">
+                <label className="font-bold text-gray-700">Choose Convenient Time Slot</label>
+                <select
+                  value={pickupSlotChoice}
+                  onChange={(e) => setPickupSlotChoice(e.target.value)}
+                  className="w-full border border-gray-200 rounded-xl p-2.5 text-xs text-gray-800 font-semibold focus:border-brand-green outline-none"
+                >
+                  <option value="09:00 AM - 12:00 PM">Morning (09:00 AM - 12:00 PM)</option>
+                  <option value="10:00 AM - 01:00 PM">Mid-day (10:00 AM - 01:00 PM)</option>
+                  <option value="02:00 PM - 05:00 PM">Afternoon (02:00 PM - 05:00 PM)</option>
+                  <option value="05:00 PM - 08:00 PM">Evening (05:00 PM - 08:00 PM)</option>
+                </select>
+              </div>
+
+              {/* Assigned Agent Guarantee Notice */}
+              <div className="p-3 bg-emerald-50 rounded-2xl border border-emerald-200/80 space-y-1 text-[11px] text-emerald-950">
+                <div className="font-bold flex items-center gap-1.5">
+                  <i className="fa-solid fa-circle-check text-emerald-600"></i>
+                  <span>Doorstep Inspection & Handover</span>
+                </div>
+                <p className="text-gray-600">
+                  Our verified partner <strong>Shadowfax Logistics</strong> will dispatch a dedicated rider to your doorstep. Keep items packed in original box.
+                </p>
+              </div>
+            </div>
+
+            {/* Confirm CTA */}
+            <div className="flex gap-2 pt-2">
+              <button
+                type="button"
+                disabled={isSchedulingPickup}
+                onClick={handleConfirmPickup}
+                className="flex-1 py-3 bg-[#18753C] hover:bg-[#156030] text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                {isSchedulingPickup ? (
+                  <>
+                    <i className="fa-solid fa-spinner fa-spin"></i>
+                    <span>Booking Courier Agent...</span>
+                  </>
+                ) : (
+                  <span>Confirm Pickup Appointment</span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setPickupModalReturn(null)}
+                className="px-4 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-bold transition cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* 8. PHASE 5 API 39: CANCEL RETURN REQUEST MODAL                 */}
+      {/* ============================================================== */}
+      {cancelModalReturn && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-scaleIn">
+            <div className="flex justify-between items-center border-b pb-3 border-gray-100">
+              <div className="flex items-center gap-2 text-rose-600">
+                <i className="fa-solid fa-triangle-exclamation text-xl"></i>
+                <h3 className="font-extrabold text-sm text-gray-900">Cancel Return Request?</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCancelModalReturn(null)}
+                className="w-8 h-8 rounded-full bg-gray-100 text-gray-500 hover:text-gray-800 flex items-center justify-center cursor-pointer"
+              >
+                <i className="fa-solid fa-xmark text-sm"></i>
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs text-gray-600">
+              <div className="p-3 bg-rose-50 border border-rose-200 rounded-2xl text-[11px] text-rose-900 space-y-1">
+                <div className="font-bold">Decided to keep your items?</div>
+                <p>
+                  Cancelling this return will immediately release your courier pickup appointment and void any pending refund requests. You can continue enjoying your purchase!
+                </p>
+              </div>
+
+              <div className="space-y-1">
+                <label className="font-bold text-gray-700">Reason for Keeping (Optional)</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Item fixed / Decided to gift to family"
+                  value={cancelReasonInput}
+                  onChange={(e) => setCancelReasonInput(e.target.value)}
+                  className="w-full border border-gray-200 rounded-xl p-2.5 text-xs text-gray-800 focus:border-rose-500 outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="flex gap-2 pt-2">
+              <button
+                type="button"
+                disabled={isCancellingReturn}
+                onClick={handleConfirmCancelReturn}
+                className="flex-1 py-3 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                {isCancellingReturn ? (
+                  <>
+                    <i className="fa-solid fa-spinner fa-spin"></i>
+                    <span>Cancelling Return...</span>
+                  </>
+                ) : (
+                  <span>Yes, Cancel Return & Keep Items</span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setCancelModalReturn(null)}
+                className="px-4 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-bold transition cursor-pointer"
+              >
+                Go Back
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* 9. PHASE 5 API 40: RETURN STATUS HISTORY TIMELINE MODAL        */}
+      {/* ============================================================== */}
+      {timelineModalData && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl max-h-[85vh] overflow-y-auto space-y-4 animate-scaleIn">
+            <div className="flex justify-between items-center border-b pb-3 border-gray-100">
+              <div className="flex items-center gap-2">
+                <i className="fa-solid fa-timeline text-brand-green text-lg"></i>
+                <div>
+                  <h3 className="font-extrabold text-sm text-gray-900">
+                    Return Journey · Order #{timelineModalData.order_number || 'N/A'}
+                  </h3>
+                  <span className="text-[10px] text-gray-400 font-mono">
+                    ID: #{timelineModalData.return_id.slice(0, 8).toUpperCase()}
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTimelineModalData(null)}
+                className="w-8 h-8 rounded-full bg-gray-100 text-gray-500 hover:text-gray-800 flex items-center justify-center cursor-pointer"
+              >
+                <i className="fa-solid fa-xmark text-sm"></i>
+              </button>
+            </div>
+
+            {/* Milestone Matrix */}
+            <div className="space-y-3 pt-1">
+              <div className="text-xs font-extrabold text-gray-700 uppercase tracking-wider">
+                Full Reverse Logistics Lifecycle
+              </div>
+              <div className="relative border-l-2 border-emerald-500/30 pl-5 ml-3 space-y-4">
+                {(timelineModalData.milestones || []).map((m) => (
+                  <div key={m.key} className="relative text-xs">
+                    <div
+                      className={`w-3.5 h-3.5 rounded-full absolute -left-[27px] top-0.5 flex items-center justify-center ${
+                        m.is_completed
+                          ? 'bg-emerald-600 text-white ring-4 ring-emerald-100'
+                          : 'bg-gray-200 text-gray-400'
+                      }`}
+                    >
+                      {m.is_completed && <i className="fa-solid fa-check text-[8px]"></i>}
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className={`font-bold ${m.is_completed ? 'text-gray-900' : 'text-gray-400'}`}>
+                        {m.label}
+                      </span>
+                      {m.timestamp && (
+                        <span className="text-[10px] text-gray-400 font-mono">
+                          {new Date(m.timestamp).toLocaleDateString('en-IN', {
+                            day: 'numeric',
+                            month: 'short',
+                            hour: '2-digit',
+                            minute: '2-digit'
+                          })}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-gray-500 mt-0.5">{m.description}</p>
+                    {m.notes && (
+                      <div className="text-[10px] text-emerald-800 bg-emerald-50/80 p-1.5 rounded-lg border border-emerald-200/60 mt-1">
+                        Note: {m.notes}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setTimelineModalData(null)}
+              className="w-full py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold rounded-xl transition cursor-pointer"
+            >
+              Close Timeline
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* 10. PHASE 5 API 42: RAISE REFUND DISPUTE MODAL                 */}
+      {/* ============================================================== */}
+      {disputeModalRefund && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-scaleIn">
+            <div className="flex justify-between items-center border-b pb-3 border-gray-100">
+              <div className="flex items-center gap-2 text-amber-600">
+                <i className="fa-solid fa-flag text-lg"></i>
+                <div>
+                  <h3 className="font-extrabold text-sm text-gray-900">Raise Refund Dispute</h3>
+                  <span className="text-[10px] text-gray-500">
+                    Escalate to priority marketplace grievance desk
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDisputeModalRefund(null)}
+                className="w-8 h-8 rounded-full bg-gray-100 text-gray-500 hover:text-gray-800 flex items-center justify-center cursor-pointer"
+              >
+                <i className="fa-solid fa-xmark text-sm"></i>
+              </button>
+            </div>
+
+            <div className="space-y-3.5 text-xs">
+              <div className="p-3 bg-amber-50 rounded-2xl border border-amber-200 text-[11px] text-amber-950 space-y-0.5">
+                <div className="font-bold">Refund Under Inquiry: ₹{parseFloat(disputeModalRefund.amount || 0).toFixed(2)}</div>
+                <p className="text-gray-600">
+                  Refund ID: #{disputeModalRefund.id.slice(0, 8).toUpperCase()} · Order #{disputeModalRefund.order_number || 'N/A'}
+                </p>
+              </div>
+
+              {/* Dispute Reason */}
+              <div className="space-y-1">
+                <label className="font-bold text-gray-700">Reason for Dispute</label>
+                <select
+                  value={disputeReasonChoice}
+                  onChange={(e) => setDisputeReasonChoice(e.target.value)}
+                  className="w-full border border-gray-200 rounded-xl p-2.5 text-xs text-gray-800 font-semibold focus:border-brand-green outline-none"
+                >
+                  <option value="REFUND_DELAYED">Refund delayed past 7 business days</option>
+                  <option value="AMOUNT_MISMATCH">Refund amount mismatch or incorrect deductions</option>
+                  <option value="RETURN_REJECTED_UNFAIRLY">Return rejected unfairly by warehouse / seller</option>
+                  <option value="BANK_NOT_CREDITED">Bank statement confirms credit not received</option>
+                  <option value="OTHER_DISPUTE">Other payment or reversal grievance</option>
+                </select>
+              </div>
+
+              {/* Dispute Notes */}
+              <div className="space-y-1">
+                <label className="font-bold text-gray-700">Detailed Explanation</label>
+                <textarea
+                  rows={3}
+                  value={disputeNotes}
+                  onChange={(e) => setDisputeNotes(e.target.value)}
+                  placeholder="Provide any transaction references, bank remarks, or pickup details to expedite resolution..."
+                  className="w-full border border-gray-200 rounded-xl p-2.5 text-xs text-gray-800 focus:border-brand-green outline-none resize-none"
+                />
+              </div>
+
+              {/* Priority SLA badge */}
+              <div className="p-2.5 bg-emerald-50 rounded-xl border border-emerald-200/80 text-[11px] text-emerald-950 flex items-center gap-2">
+                <i className="fa-solid fa-shield-check text-emerald-600"></i>
+                <span><strong>24-Hour Resolution SLA:</strong> A dedicated senior supervisor will review and respond within 24 hours.</span>
+              </div>
+            </div>
+
+            <div className="flex gap-2 pt-2">
+              <button
+                type="button"
+                disabled={isSubmittingDispute}
+                onClick={handleConfirmDispute}
+                className="flex-1 py-3 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 shadow-sm"
+              >
+                {isSubmittingDispute ? (
+                  <>
+                    <i className="fa-solid fa-spinner fa-spin"></i>
+                    <span>Submitting Priority Ticket...</span>
+                  </>
+                ) : (
+                  <span>Submit Dispute Ticket</span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setDisputeModalRefund(null)}
+                className="px-4 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-bold transition cursor-pointer"
+              >
+                Cancel
+              </button>
             </div>
           </div>
         </div>

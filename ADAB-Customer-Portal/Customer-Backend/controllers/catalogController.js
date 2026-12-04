@@ -294,6 +294,16 @@ exports.getHome = async (req, res) => {
   }
 };
 
+// GET /api/v1/catalog/banners - Admin Marketing Banners (adab/marketing/banners)
+exports.getBanners = async (req, res) => {
+  try {
+    const data = await catalogService.getAdminBanners();
+    res.json({ success: true, data });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 // 24. GET /api/v1/catalog/recommended
 exports.getRecommended = async (req, res) => {
   try {
@@ -391,7 +401,15 @@ exports.getDealById = async (req, res) => {
 // 29. GET /api/v1/catalog/sellers & GET /api/v1/catalog/stores
 exports.getSellers = async (req, res) => {
   try {
-    const data = await catalogService.getSellers();
+    const userId = req.headers['x-user-id'] || req.headers['x-customer-id'] || req.user?.id || null;
+    const query = {
+      ...req.query,
+      latitude: req.query.latitude || req.query.lat || req.headers['x-customer-latitude'],
+      longitude: req.query.longitude || req.query.lng || req.headers['x-customer-longitude'],
+      pincode: req.query.pincode || req.query.pin || req.headers['x-customer-pincode'],
+      city: req.query.city || req.headers['x-customer-city']
+    };
+    const data = await catalogService.getSellers(query, userId);
     res.json({ success: true, data });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -402,7 +420,15 @@ exports.getStores = exports.getSellers;
 // 30. GET /api/v1/catalog/sellers/:id
 exports.getSellerById = async (req, res) => {
   try {
-    const data = await catalogService.getSellerById(req.params.id);
+    const userId = req.headers['x-user-id'] || req.headers['x-customer-id'] || req.user?.id || null;
+    const query = {
+      ...req.query,
+      latitude: req.query.latitude || req.query.lat || req.headers['x-customer-latitude'],
+      longitude: req.query.longitude || req.query.lng || req.headers['x-customer-longitude'],
+      pincode: req.query.pincode || req.query.pin || req.headers['x-customer-pincode'],
+      city: req.query.city || req.headers['x-customer-city']
+    };
+    const data = await catalogService.getSellerById(req.params.id, query, userId);
     if (!data) return res.status(404).json({ success: false, message: 'Seller not found' });
     res.json({ success: true, data });
   } catch (error) {

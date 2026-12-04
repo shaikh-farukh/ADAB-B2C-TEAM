@@ -1,7 +1,7 @@
 import { useCallback, useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { api } from '../api/api';
-import { RewardAPI, AuthAPI, CustomerAPI } from '../services/api';
+import { RewardAPI, AuthAPI, CustomerAPI, PaymentAPI } from '../services/api';
 import { lookupPincode, getOfflinePincodeHint } from '../utils/pincode';
 import AccountSidebar from '../components/AccountSidebar';
 
@@ -33,7 +33,13 @@ export default function AccountPage({
 }) {
   const isUserLoggedInInitial = Boolean(
     currentUser ||
-    (typeof localStorage !== 'undefined' && localStorage.getItem('adab_user'))
+    (typeof localStorage !== 'undefined' && (
+      localStorage.getItem('adab_user') ||
+      localStorage.getItem('adab_auth_token') ||
+      localStorage.getItem('token') ||
+      localStorage.getItem('userId') ||
+      localStorage.getItem('user')
+    ))
   );
 
   const [profile, setProfile] = useState(accountDataCache?.profile || null);
@@ -56,6 +62,27 @@ export default function AccountPage({
   const [settingDefaultId, setSettingDefaultId] = useState(null);
   const [checkingServiceabilityId, setCheckingServiceabilityId] = useState(null);
   const [serviceabilityErrors, setServiceabilityErrors] = useState({});
+
+  // Saved Payment Methods & Gateway Providers State (Phase 3 Enterprise Payments)
+  const [paymentMethods, setPaymentMethods] = useState([]);
+  const [loadingPaymentMethods, setLoadingPaymentMethods] = useState(false);
+  const [paymentGateways, setPaymentGateways] = useState([]);
+  const [isAddingCard, setIsAddingCard] = useState(false);
+  const [editingCardId, setEditingCardId] = useState(null);
+  const [cardNicknameInput, setCardNicknameInput] = useState('');
+  const [cardBillingCityInput, setCardBillingCityInput] = useState('');
+  const [cardForm, setCardForm] = useState({
+    method_type: 'CARD',
+    provider: 'HDFC Bank',
+    token_reference: '',
+    last4: '',
+    expiry_month: 12,
+    expiry_year: 2028,
+    nickname: '',
+    is_default: false
+  });
+  const [savingCard, setSavingCard] = useState(false);
+  const [cardError, setCardError] = useState('');
 
   const isMountedRef = useRef(true);
   const hasFetchedRef = useRef(Boolean(accountDataCache) || !isUserLoggedInInitial);
@@ -394,6 +421,123 @@ export default function AccountPage({
     fetchData(false);
   }, [fetchData]);
 
+  // Saved Payment Methods & Live Gateway Providers Lifecycle (Phase 3 Enterprise Payments)
+  const fetchPaymentMethods = useCallback(async () => {
+    const isAuthed = Boolean(
+      isUserLoggedInInitial ||
+      currentUser ||
+      (typeof localStorage !== 'undefined' && (
+        localStorage.getItem('adab_user') ||
+        localStorage.getItem('adab_auth_token') ||
+        localStorage.getItem('token') ||
+        localStorage.getItem('userId') ||
+        localStorage.getItem('user')
+      ))
+    );
+    if (!isAuthed) return;
+    setLoadingPaymentMethods(true);
+    try {
+      const [pmRes, provRes] = await Promise.allSettled([
+        CustomerAPI.getPaymentMethods(),
+        PaymentAPI.getProviders()
+      ]);
+      if (pmRes.status === 'fulfilled' && pmRes.value) {
+        const raw = pmRes.value.data || pmRes.value;
+        setPaymentMethods(Array.isArray(raw) ? raw : []);
+      }
+      if (provRes.status === 'fulfilled' && provRes.value) {
+        const providers = provRes.value.data?.providers || provRes.value.providers || [];
+        setPaymentGateways(Array.isArray(providers) ? providers : []);
+      }
+    } catch (err) {
+      console.warn('Failed to load saved payment methods:', err.message);
+    } finally {
+      setLoadingPaymentMethods(false);
+    }
+  }, [isUserLoggedInInitial, currentUser]);
+
+  useEffect(() => {
+    if (activeView === 'payments') {
+      fetchPaymentMethods();
+    }
+  }, [activeView, fetchPaymentMethods]);
+
+  const handleSaveCard = async (e) => {
+    if (e) e.preventDefault();
+    const l4 = String(cardForm.last4 || '').trim();
+    if (!l4 || l4.length !== 4 || !/^\d{4}$/.test(l4)) {
+      setCardError('Please enter a valid 4-digit card ending (e.g. 4242).');
+      return;
+    }
+    setSavingCard(true);
+    setCardError('');
+    try {
+      await CustomerAPI.addPaymentMethod({
+        method_type: cardForm.method_type || 'CARD',
+        provider: cardForm.provider || 'HDFC Bank',
+        token_reference: 'tok_' + Date.now() + '_' + l4,
+        last4: l4,
+        expiry_month: Number(cardForm.expiry_month) || 12,
+        expiry_year: Number(cardForm.expiry_year) || 2028,
+        nickname: cardForm.nickname || null,
+        is_default: Boolean(cardForm.is_default)
+      });
+      await fetchPaymentMethods();
+      setIsAddingCard(false);
+      setCardForm({
+        method_type: 'CARD',
+        provider: 'HDFC Bank',
+        token_reference: '',
+        last4: '',
+        expiry_month: 12,
+        expiry_year: 2028,
+        nickname: '',
+        is_default: false
+      });
+      showToast('Payment card saved successfully!');
+    } catch (err) {
+      setCardError(err.message || 'Failed to save payment card.');
+    } finally {
+      setSavingCard(false);
+    }
+  };
+
+  const handleUpdateCardNickname = async (id) => {
+    try {
+      await CustomerAPI.updatePaymentMethod(id, {
+        nickname: cardNicknameInput.trim() || undefined,
+        billing_address: cardBillingCityInput.trim() ? { city: cardBillingCityInput.trim() } : undefined
+      });
+      await fetchPaymentMethods();
+      setEditingCardId(null);
+      setCardNicknameInput('');
+      setCardBillingCityInput('');
+      showToast('Card details updated successfully!');
+    } catch (err) {
+      showToast(err.message || 'Failed to update card details');
+    }
+  };
+
+  const handleSetDefaultCard = async (id) => {
+    try {
+      await CustomerAPI.setDefaultPaymentMethod(id);
+      await fetchPaymentMethods();
+      showToast('Primary default card updated!');
+    } catch (err) {
+      showToast(err.message || 'Failed to set default payment method');
+    }
+  };
+
+  const handleDeleteCard = async (id) => {
+    try {
+      await CustomerAPI.deletePaymentMethod(id);
+      await fetchPaymentMethods();
+      showToast('Payment method removed.');
+    } catch (err) {
+      showToast(err.message || 'Failed to remove payment method');
+    }
+  };
+
   // Clean up blob preview URLs on unmount or when pending avatar changes
   useEffect(() => {
     return () => {
@@ -696,7 +840,16 @@ export default function AccountPage({
     setActiveView('placeholder');
   };
 
-  const isLoggedIn = Boolean(currentUser || (typeof localStorage !== 'undefined' && localStorage.getItem('adab_user')));
+  const isLoggedIn = Boolean(
+    currentUser ||
+    (typeof localStorage !== 'undefined' && (
+      localStorage.getItem('adab_user') ||
+      localStorage.getItem('adab_auth_token') ||
+      localStorage.getItem('token') ||
+      localStorage.getItem('userId') ||
+      localStorage.getItem('user')
+    ))
+  );
   const effectiveUser = profile || currentUser || (() => {
     try {
       const saved = localStorage.getItem('adab_user');
@@ -906,7 +1059,7 @@ export default function AccountPage({
         icon: 'fa-credit-card',
         iconColor: 'text-blue-600',
         iconBg: 'bg-blue-50',
-        onClick: () => showPlaceholder('Payment Methods: Manage your saved credit/debit cards, UPI IDs, and preferred payment gateways.', 'Payment Methods')
+        onClick: () => setActiveView('payments')
       },
       {
         id: 'coupons',
@@ -1919,6 +2072,393 @@ export default function AccountPage({
     </div>
   );
 
+  // Render Payment Methods & Gateway Providers View (Phase 3 Enterprise Payments)
+  const renderPayments = () => {
+    if (!isLoggedIn) {
+      return (
+        <div className="w-full bg-white rounded-3xl border border-gray-100 p-12 text-center shadow-xs">
+          <div className="w-16 h-16 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center text-2xl mx-auto mb-4">
+            <i className="fa-solid fa-credit-card"></i>
+          </div>
+          <h2 className="text-xl font-black text-gray-900 mb-2">Login Required for Payment Methods</h2>
+          <p className="text-xs text-gray-500 mb-6 max-w-sm mx-auto leading-relaxed">
+            Please log in or create an account to view, save, and manage your credit/debit cards and checkout instruments.
+          </p>
+          <button
+            type="button"
+            onClick={() => onOpenLogin ? onOpenLogin() : (onNavigate && onNavigate('login'))}
+            className="px-6 py-2.5 bg-[#18753C] hover:bg-[#156030] text-white font-extrabold text-xs rounded-xl shadow-xs transition-colors cursor-pointer"
+          >
+            Login / Register
+          </button>
+        </div>
+      );
+    }
+
+    return (
+      <div className="w-full space-y-5">
+        {/* Payments Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2 border-b border-gray-200/60">
+          <div>
+            <div className="flex items-center gap-1.5 text-xs font-bold text-gray-400 mb-0.5">
+              <button
+                type="button"
+                onClick={() => setActiveView('dashboard')}
+                className="hover:text-gray-700 cursor-pointer"
+              >
+                Dashboard
+              </button>
+              <span>/</span>
+              <span className="text-gray-700">Payment Methods</span>
+            </div>
+            <h2 className="text-lg sm:text-xl font-black text-gray-900">
+              Payment Methods &amp; Cards <span className="text-xs text-gray-500 font-semibold">({paymentMethods.length} saved)</span>
+            </h2>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsAddingCard(prev => !prev)}
+              className="px-4 py-2 bg-[#18753C] hover:bg-[#156030] text-white text-xs sm:text-sm font-extrabold rounded-xl shadow-2xs transition cursor-pointer flex items-center gap-2"
+            >
+              <i className={`fa-solid ${isAddingCard ? 'fa-xmark' : 'fa-plus'} text-xs`}></i>
+              <span>{isAddingCard ? 'Cancel' : 'Add New Card'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveView('dashboard')}
+              className="text-xs sm:text-sm font-bold text-gray-700 hover:text-gray-950 bg-white border border-gray-200 px-3.5 py-2 rounded-xl transition cursor-pointer"
+            >
+              ← Back to Dashboard
+            </button>
+          </div>
+        </div>
+
+        {/* Live Payment Gateway Providers Status Banner (API 14) */}
+        <div className="bg-gradient-to-r from-blue-50 via-indigo-50 to-emerald-50 border border-blue-200/70 rounded-2xl p-4 shadow-2xs">
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center text-lg shadow-2xs shrink-0">
+                <i className="fa-solid fa-shield-halved"></i>
+              </div>
+              <div>
+                <h4 className="text-xs sm:text-sm font-black text-gray-900 flex items-center gap-2">
+                  <span>Production Payment Engine &amp; Webhooks</span>
+                  <span className="bg-emerald-100 text-emerald-800 text-[10px] font-extrabold px-2 py-0.5 rounded-full border border-emerald-300">
+                    Live Verified
+                  </span>
+                </h4>
+                <p className="text-[11px] text-gray-600 mt-0.5">
+                  HMAC SHA256 Signature Verification • Idempotency-locked checkout • Automated instant refunds
+                </p>
+              </div>
+            </div>
+
+            {/* Supported Providers Badges */}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {paymentGateways.length > 0 ? (
+                paymentGateways.map((gw) => (
+                  <span
+                    key={gw.id || gw.provider}
+                    className="bg-white/90 border border-gray-200 text-gray-800 text-[11px] font-bold px-2.5 py-1 rounded-lg flex items-center gap-1.5 shadow-2xs"
+                  >
+                    <i className="fa-solid fa-circle-check text-[10px] text-emerald-500"></i>
+                    <span>{gw.name || gw.provider}</span>
+                  </span>
+                ))
+              ) : (
+                <>
+                  <span className="bg-white/90 border border-gray-200 text-gray-800 text-[11px] font-bold px-2.5 py-1 rounded-lg flex items-center gap-1.5 shadow-2xs">
+                    <i className="fa-solid fa-circle-check text-[10px] text-emerald-500"></i>
+                    <span>Razorpay Live</span>
+                  </span>
+                  <span className="bg-white/90 border border-gray-200 text-gray-800 text-[11px] font-bold px-2.5 py-1 rounded-lg flex items-center gap-1.5 shadow-2xs">
+                    <i className="fa-solid fa-circle-check text-[10px] text-emerald-500"></i>
+                    <span>Cash on Delivery</span>
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Inline Add Card Form */}
+        {isAddingCard && (
+          <div className="bg-white rounded-2xl border-2 border-[#18753C]/30 p-5 sm:p-6 shadow-sm space-y-4 animate-in fade-in duration-200">
+            <div className="flex items-center justify-between pb-2 border-b border-gray-100">
+              <h3 className="text-sm sm:text-base font-black text-gray-900 flex items-center gap-2">
+                <i className="fa-solid fa-credit-card text-[#18753C]"></i>
+                <span>Save New Payment Card</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsAddingCard(false)}
+                className="text-xs text-gray-400 hover:text-gray-700 font-bold"
+              >
+                Cancel
+              </button>
+            </div>
+
+            {cardError && (
+              <div className="bg-red-50 border border-red-200 text-red-700 text-xs px-3.5 py-2.5 rounded-xl font-medium">
+                {cardError}
+              </div>
+            )}
+
+            <form onSubmit={handleSaveCard} className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Card Nickname</label>
+                <input
+                  type="text"
+                  placeholder="e.g. My HDFC Shopping Card"
+                  value={cardForm.nickname}
+                  onChange={(e) => setCardForm(prev => ({ ...prev, nickname: e.target.value }))}
+                  className="w-full px-3 py-2 text-xs border border-gray-300 rounded-xl focus:border-[#18753C] focus:ring-1 focus:ring-[#18753C] outline-hidden"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Bank / Provider</label>
+                <select
+                  value={cardForm.provider}
+                  onChange={(e) => setCardForm(prev => ({ ...prev, provider: e.target.value }))}
+                  className="w-full px-3 py-2 text-xs border border-gray-300 rounded-xl focus:border-[#18753C] focus:ring-1 focus:ring-[#18753C] outline-hidden bg-white"
+                >
+                  <option value="HDFC Bank">HDFC Bank</option>
+                  <option value="SBI Card">State Bank of India</option>
+                  <option value="ICICI Bank">ICICI Bank</option>
+                  <option value="Axis Bank">Axis Bank</option>
+                  <option value="Kotak Mahindra">Kotak Mahindra Bank</option>
+                  <option value="Visa">Visa Card</option>
+                  <option value="Mastercard">Mastercard</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Last 4 Digits *</label>
+                <input
+                  type="text"
+                  maxLength="4"
+                  placeholder="e.g. 4242"
+                  value={cardForm.last4}
+                  onChange={(e) => setCardForm(prev => ({ ...prev, last4: e.target.value.replace(/\D/g, '') }))}
+                  className="w-full px-3 py-2 text-xs border border-gray-300 rounded-xl focus:border-[#18753C] focus:ring-1 focus:ring-[#18753C] outline-hidden font-mono font-bold"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Expiry Month</label>
+                <select
+                  value={cardForm.expiry_month}
+                  onChange={(e) => setCardForm(prev => ({ ...prev, expiry_month: Number(e.target.value) }))}
+                  className="w-full px-3 py-2 text-xs border border-gray-300 rounded-xl focus:border-[#18753C] focus:ring-1 focus:ring-[#18753C] outline-hidden bg-white"
+                >
+                  {Array.from({ length: 12 }, (_, i) => i + 1).map(m => (
+                    <option key={m} value={m}>{String(m).padStart(2, '0')}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Expiry Year</label>
+                <select
+                  value={cardForm.expiry_year}
+                  onChange={(e) => setCardForm(prev => ({ ...prev, expiry_year: Number(e.target.value) }))}
+                  className="w-full px-3 py-2 text-xs border border-gray-300 rounded-xl focus:border-[#18753C] focus:ring-1 focus:ring-[#18753C] outline-hidden bg-white"
+                >
+                  {[2026, 2027, 2028, 2029, 2030, 2031, 2032, 2033, 2034, 2035].map(y => (
+                    <option key={y} value={y}>{y}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex items-center gap-2 pt-6">
+                <input
+                  type="checkbox"
+                  id="card_is_default"
+                  checked={cardForm.is_default}
+                  onChange={(e) => setCardForm(prev => ({ ...prev, is_default: e.target.checked }))}
+                  className="w-4 h-4 text-[#18753C] rounded border-gray-300 focus:ring-[#18753C]"
+                />
+                <label htmlFor="card_is_default" className="text-xs font-bold text-gray-700 cursor-pointer">
+                  Set as primary checkout card
+                </label>
+              </div>
+
+              <div className="sm:col-span-2 md:col-span-3 flex justify-end gap-2 pt-2 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => setIsAddingCard(false)}
+                  className="px-4 py-2 border border-gray-300 text-gray-700 text-xs font-bold rounded-xl hover:bg-gray-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingCard}
+                  className="px-5 py-2 bg-[#18753C] hover:bg-[#156030] text-white text-xs font-extrabold rounded-xl shadow-xs transition cursor-pointer flex items-center gap-2 disabled:opacity-50"
+                >
+                  {savingCard ? (
+                    <>
+                      <i className="fa-solid fa-spinner fa-spin text-xs"></i>
+                      <span>Saving Card...</span>
+                    </>
+                  ) : (
+                    <>
+                      <i className="fa-solid fa-check text-xs"></i>
+                      <span>Save Card Instrument</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {/* Saved Cards List */}
+        {loadingPaymentMethods ? (
+          <div className="p-12 text-center bg-white rounded-2xl border border-gray-200">
+            <i className="fa-solid fa-spinner fa-spin text-2xl text-[#18753C] mb-2"></i>
+            <p className="text-xs text-gray-500 font-medium">Loading saved payment instruments...</p>
+          </div>
+        ) : paymentMethods.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-gray-200/80 p-8 text-center space-y-3">
+            <div className="w-14 h-14 rounded-2xl bg-gray-50 text-gray-400 flex items-center justify-center text-2xl mx-auto">
+              <i className="fa-solid fa-credit-card"></i>
+            </div>
+            <h3 className="text-sm sm:text-base font-black text-gray-900">No Saved Cards Yet</h3>
+            <p className="text-xs text-gray-500 max-w-sm mx-auto">
+              Save your credit or debit card for instant 1-click checkout and automated refunds.
+            </p>
+            <button
+              type="button"
+              onClick={() => setIsAddingCard(true)}
+              className="mt-2 px-5 py-2.5 bg-[#18753C] hover:bg-[#156030] text-white text-xs font-extrabold rounded-xl shadow-xs transition cursor-pointer"
+            >
+              + Add First Card
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {paymentMethods.map((pm) => (
+              <div
+                key={pm.id}
+                className={`bg-white rounded-2xl border p-4.5 sm:p-5 shadow-2xs transition-all relative ${
+                  pm.is_default ? 'border-[#18753C] ring-2 ring-[#18753C]/10' : 'border-gray-200/80 hover:border-gray-300'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-3 mb-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl shrink-0">
+                      <i className="fa-solid fa-credit-card"></i>
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h4 className="text-xs sm:text-sm font-black text-gray-900">
+                          {pm.nickname || pm.provider || 'Saved Card'}
+                        </h4>
+                        {pm.is_default && (
+                          <span className="bg-emerald-100 text-emerald-800 text-[10px] font-black px-2 py-0.5 rounded-full border border-emerald-300">
+                            DEFAULT
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-gray-500 font-semibold">{pm.provider || 'Bank Card'}</p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteCard(pm.id)}
+                    className="text-gray-400 hover:text-red-600 p-1 rounded-lg transition"
+                    title="Delete payment method"
+                  >
+                    <i className="fa-regular fa-trash-can text-xs"></i>
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between py-2 border-y border-gray-100 text-xs">
+                  <span className="font-mono font-bold text-gray-800 tracking-wider">
+                    •••• •••• •••• {pm.last4 || '••••'}
+                  </span>
+                  <span className="text-gray-500 text-[11px] font-medium">
+                    Exp: {pm.expiry_month ? String(pm.expiry_month).padStart(2, '0') : '--'}/{pm.expiry_year ? String(pm.expiry_year).slice(-2) : '--'}
+                  </span>
+                </div>
+
+                {/* Nickname & Billing Edit Mode (API 26) */}
+                {editingCardId === pm.id ? (
+                  <div className="mt-3 p-3 bg-gray-50 rounded-xl space-y-2 border border-gray-200">
+                    <label className="block text-[11px] font-bold text-gray-700">Update Nickname</label>
+                    <input
+                      type="text"
+                      value={cardNicknameInput}
+                      onChange={(e) => setCardNicknameInput(e.target.value)}
+                      placeholder="e.g. Shopping Card"
+                      className="w-full px-2.5 py-1.5 text-xs bg-white border border-gray-300 rounded-lg outline-hidden"
+                    />
+                    <label className="block text-[11px] font-bold text-gray-700">Billing City</label>
+                    <input
+                      type="text"
+                      value={cardBillingCityInput}
+                      onChange={(e) => setCardBillingCityInput(e.target.value)}
+                      placeholder="e.g. Surat"
+                      className="w-full px-2.5 py-1.5 text-xs bg-white border border-gray-300 rounded-lg outline-hidden"
+                    />
+                    <div className="flex justify-end gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setEditingCardId(null)}
+                        className="px-2.5 py-1 text-[11px] text-gray-600 font-bold hover:bg-gray-200 rounded-lg"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleUpdateCardNickname(pm.id)}
+                        className="px-3 py-1 bg-[#18753C] text-white text-[11px] font-extrabold rounded-lg shadow-2xs hover:bg-[#156030]"
+                      >
+                        Save
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between pt-3 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingCardId(pm.id);
+                        setCardNicknameInput(pm.nickname || '');
+                        setCardBillingCityInput(pm.billing_address?.city || '');
+                      }}
+                      className="text-gray-500 hover:text-gray-800 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                    >
+                      <i className="fa-solid fa-pen text-[10px]"></i>
+                      <span>{pm.nickname ? 'Edit Nickname' : 'Add Nickname'}</span>
+                    </button>
+
+                    {!pm.is_default && (
+                      <button
+                        type="button"
+                        onClick={() => handleSetDefaultCard(pm.id)}
+                        className="text-[#18753C] hover:text-[#156030] text-[11px] font-extrabold flex items-center gap-1 cursor-pointer"
+                      >
+                        <i className="fa-solid fa-check text-[10px]"></i>
+                        <span>Set as Default</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   // Render Placeholder / Coming Soon View
   const renderPlaceholder = () => (
     <div className="w-full space-y-4">
@@ -1974,13 +2514,27 @@ export default function AccountPage({
               <>
                 <span>/</span>
                 <span className="text-gray-700 capitalize">
-                  {activeView === 'addresses' ? 'Delivery Addresses' : (activeView === 'profile' ? 'Profile & Security' : placeholderTitle)}
+                  {activeView === 'addresses'
+                    ? 'Delivery Addresses'
+                    : (activeView === 'profile'
+                      ? 'Profile & Security'
+                      : (activeView === 'payments'
+                        ? 'Payment Methods'
+                        : placeholderTitle))}
                 </span>
               </>
             )}
           </div>
           <h1 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight">
-            {activeView === 'dashboard' ? 'Customer Account' : (activeView === 'addresses' ? 'Delivery Addresses' : (activeView === 'profile' ? 'Profile & Security' : placeholderTitle))}
+            {activeView === 'dashboard'
+              ? 'Customer Account'
+              : (activeView === 'addresses'
+                ? 'Delivery Addresses'
+                : (activeView === 'profile'
+                  ? 'Profile & Security'
+                  : (activeView === 'payments'
+                    ? 'Payment Methods & Cards'
+                    : placeholderTitle)))}
           </h1>
         </div>
 
@@ -2040,6 +2594,7 @@ export default function AccountPage({
           {activeView === 'dashboard' && renderDashboard()}
           {activeView === 'addresses' && renderAddresses()}
           {activeView === 'profile' && renderProfile()}
+          {activeView === 'payments' && renderPayments()}
           {activeView === 'placeholder' && renderPlaceholder()}
         </main>
       </div>

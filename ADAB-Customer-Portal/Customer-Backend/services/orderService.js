@@ -28,10 +28,24 @@ function normalizeDeliveryMode(mode) {
 
 // Find or create customer user (to satisfy orders.customer_id FK to users)
 async function getOrCreateCustomerUser(client, { customerId, customerName, customerPhone, customerEmail }) {
+  const rawPhone = (customerPhone || '').trim();
+  const digits = rawPhone ? rawPhone.replace(/[^0-9]/g, '') : '';
+  const last10 = digits.slice(-10);
+  const formattedInputPhone = rawPhone.startsWith('+') ? rawPhone : (last10 ? `+91${last10}` : rawPhone);
+
   // 1. Look for existing user by UUID if provided
   if (customerId) {
     const res = await client.query(`SELECT id, full_name, phone, email FROM users WHERE id = $1 LIMIT 1`, [customerId]);
-    if (res.rows.length > 0) return res.rows[0];
+    if (res.rows.length > 0) {
+      const u = res.rows[0];
+      if (formattedInputPhone && !u.phone) {
+        try {
+          await client.query(`UPDATE users SET phone = $1, updated_at = NOW() WHERE id = $2`, [formattedInputPhone, u.id]);
+          u.phone = formattedInputPhone;
+        } catch {}
+      }
+      return u;
+    }
   }
 
   // 2. Look for existing user by email if provided
@@ -42,15 +56,18 @@ async function getOrCreateCustomerUser(client, { customerId, customerName, custo
       [emailCandidate]
     );
     if (resByEmail.rows.length > 0) {
-      return resByEmail.rows[0];
+      const u = resByEmail.rows[0];
+      if (formattedInputPhone && !u.phone) {
+        try {
+          await client.query(`UPDATE users SET phone = $1, updated_at = NOW() WHERE id = $2`, [formattedInputPhone, u.id]);
+          u.phone = formattedInputPhone;
+        } catch {}
+      }
+      return u;
     }
   }
 
   // 3. Look for existing user by phone (with flexible matching for +91 / 10 digits)
-  const rawPhone = (customerPhone || '').trim();
-  const digits = rawPhone ? rawPhone.replace(/[^0-9]/g, '') : '';
-  const last10 = digits.slice(-10);
-
   if (rawPhone) {
     const resByPhone = await client.query(
       `SELECT id, full_name, phone, email FROM users
@@ -1661,6 +1678,638 @@ async function updateOrderStatus(orderId, newStatus, options = {}) {
   }
 }
 
+// ============================================================================
+// PHASE 4 ENTERPRISE ORDER LIFECYCLE & MULTI-PACKAGE TRACKING SERVICES
+// ============================================================================
+
+// 1. API 28: Get Payment Receipt Breakdown for Order
+async function getOrderPaymentDetails(orderId, customerId = null) {
+  const orderRes = await pool.query(`SELECT * FROM orders WHERE id = $1`, [orderId]);
+  if (orderRes.rows.length === 0) {
+    const err = new Error(`Order #${orderId} not found`);
+    err.statusCode = 404;
+    throw err;
+  }
+  const order = orderRes.rows[0];
+
+  if (customerId && order.customer_id && order.customer_id !== customerId) {
+    const err = new Error('Access denied. You do not have permission to view payment details for this order.');
+    err.statusCode = 403;
+    throw err;
+  }
+
+  const payRes = await pool.query(
+    `SELECT * FROM payments WHERE order_id = $1 ORDER BY created_at DESC LIMIT 1`,
+    [orderId]
+  );
+  const payment = payRes.rows[0] || null;
+
+  const refundRes = await pool.query(
+    `SELECT * FROM refunds WHERE order_id = $1 ORDER BY created_at DESC`,
+    [orderId]
+  );
+  const refundsList = refundRes.rows;
+  const totalRefunded = refundsList.reduce((sum, r) => sum + (parseFloat(r.amount) || 0), 0);
+
+  const grandTotal = parseFloat(order.grand_total) || 0;
+  const isPaid = (order.payment_status || '').toUpperCase() === 'PAID';
+  const amountPaid = isPaid ? grandTotal : 0;
+  const netPaid = Math.max(0, amountPaid - totalRefunded);
+
+  return {
+    order_id: order.id,
+    order_number: order.order_number,
+    payment_method: order.payment_method || 'CASH_ON_DELIVERY',
+    payment_status: order.payment_status || 'PENDING',
+    currency: payment?.currency || 'INR',
+    amount_paid: amountPaid,
+    total_payable: grandTotal,
+    gateway_transaction_id: payment?.id || `TXN-${order.order_number}`,
+    receipt_number: `REC-${order.order_number}`,
+    paid_at: payment?.created_at || (isPaid ? order.created_at : null),
+    refund_deductions: totalRefunded,
+    net_paid: netPaid,
+    refunds: refundsList,
+    pricing_breakdown: {
+      items_subtotal: parseFloat(order.total_mrp || 0) - parseFloat(order.total_discount || 0),
+      delivery_fee: parseFloat(order.delivery_fee || 0),
+      coupon_discount: parseFloat(order.total_discount || 0),
+      grand_total: grandTotal
+    },
+    payment_timeline: [
+      { event: 'ORDER_INITIATED', timestamp: order.created_at, status: 'COMPLETED' },
+      { event: 'PAYMENT_STATUS_SYNC', timestamp: payment?.created_at || order.created_at, status: order.payment_status || 'PENDING' }
+    ]
+  };
+}
+
+// 2. API 29: Get Tax Invoice Download Data
+async function getOrderInvoiceDownload(orderId, customerId = null) {
+  const invoiceData = await getOrderInvoice(orderId);
+  const order = await getOrderById(orderId);
+
+  if (customerId && order.customer_id && order.customer_id !== customerId) {
+    const err = new Error('Access denied. You do not have permission to download this invoice.');
+    err.statusCode = 403;
+    throw err;
+  }
+
+  const grandTotal = parseFloat(order.grand_total) || 0;
+  const taxableAmount = parseFloat((grandTotal / 1.05).toFixed(2));
+  const taxAmount = parseFloat((grandTotal - taxableAmount).toFixed(2));
+  const cgst = parseFloat((taxAmount / 2).toFixed(2));
+  const sgst = parseFloat((taxAmount / 2).toFixed(2));
+
+  return {
+    order_id: order.id,
+    order_number: order.order_number,
+    invoice_number: invoiceData.invoice.invoice_number,
+    invoice_date: invoiceData.invoice.generated_at,
+    filename: `ADAB_Tax_Invoice_${order.order_number}.pdf`,
+    download_url: `/api/v1/orders/${order.id}/invoice/download`,
+    is_download_ready: true,
+    seller: invoiceData.seller,
+    buyer: invoiceData.buyer,
+    tax_summary: {
+      taxable_amount: taxableAmount,
+      tax_percentage: 5,
+      cgst_rate: '2.5%',
+      cgst_amount: cgst,
+      sgst_rate: '2.5%',
+      sgst_amount: sgst,
+      total_tax: taxAmount,
+      grand_total: grandTotal
+    },
+    items: invoiceData.items.map(it => ({
+      item_id: it.id,
+      product_name: it.product_name,
+      hsn_code: '1905',
+      quantity: Number(it.quantity),
+      unit_price: parseFloat(it.unit_price),
+      total_price: parseFloat(it.total_price),
+      taxable_amount: parseFloat((parseFloat(it.total_price) / 1.05).toFixed(2)),
+      tax_amount: parseFloat((parseFloat(it.total_price) * 0.05 / 1.05).toFixed(2))
+    }))
+  };
+}
+
+// 3. API 30: Preview Order Cancellation (Penalty & Refund Calculation)
+async function previewOrderCancellation(orderId, customerId = null, options = {}) {
+  const orderRes = await pool.query(`SELECT * FROM orders WHERE id = $1`, [orderId]);
+  if (orderRes.rows.length === 0) {
+    const err = new Error(`Order #${orderId} not found`);
+    err.statusCode = 404;
+    throw err;
+  }
+  const order = orderRes.rows[0];
+
+  if (customerId && order.customer_id && order.customer_id !== customerId) {
+    const err = new Error('Access denied. You do not have permission to preview cancellation for this order.');
+    err.statusCode = 403;
+    throw err;
+  }
+
+  const nonCancellable = ['OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED', 'RETURNED'];
+  const currentStatus = (order.order_status || '').toUpperCase();
+  const canCancel = !nonCancellable.includes(currentStatus);
+
+  const grandTotal = parseFloat(order.grand_total) || 0;
+  const isPaid = (order.payment_status || '').toUpperCase() === 'PAID';
+  const refundableAmount = isPaid ? grandTotal : 0;
+
+  const refundDestination = isPaid
+    ? `Original Payment Method (${order.payment_method || 'Online Payment'})`
+    : 'No charge incurred (Cash on Delivery)';
+
+  const itemsRes = await pool.query(
+    `SELECT oi.id, oi.product_name, oi.quantity, oi.unit_price, oi.total_price, so.store_id, s.store_name
+     FROM order_items oi
+     JOIN seller_orders so ON oi.seller_order_id = so.id
+     LEFT JOIN stores s ON so.store_id = s.id
+     WHERE so.parent_order_id = $1`,
+    [orderId]
+  );
+
+  return {
+    order_id: order.id,
+    order_number: order.order_number,
+    current_status: order.order_status,
+    can_cancel: canCancel,
+    reason: canCancel ? 'Eligible for instant cancellation' : `Order cannot be cancelled because it is already ${order.order_status}`,
+    refundable_amount: refundableAmount,
+    penalty_amount: 0,
+    refund_destination: refundDestination,
+    estimated_refund_time: isPaid ? '3-5 business days' : 'Immediate',
+    items_to_cancel: itemsRes.rows,
+    cancellation_reasons: [
+      'Ordered by mistake',
+      'Found a better price elsewhere',
+      'Delivery time is too long',
+      'Want to change delivery address',
+      'Need to modify items in basket',
+      'Other reason'
+    ]
+  };
+}
+
+// 4. API 31: Confirm Order Cancellation with Atomic Stock Restock & Refund Queue
+async function confirmOrderCancellation(orderId, customerId = null, payload = {}) {
+  const { reason = 'Cancelled by customer', cancellation_notes = null } = payload;
+  const preview = await previewOrderCancellation(orderId, customerId);
+  if (!preview.can_cancel) {
+    const err = new Error(preview.reason);
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const orderRes = await client.query(`SELECT * FROM orders WHERE id = $1 FOR UPDATE`, [orderId]);
+    const order = orderRes.rows[0];
+    const prevStatus = order.order_status;
+
+    // 1. Update orders table
+    const updateOrderRes = await client.query(
+      `UPDATE orders 
+       SET order_status = 'CANCELLED', 
+           cancellation_reason = $1, 
+           cancelled_at = NOW(), 
+           updated_at = NOW() 
+       WHERE id = $2 
+       RETURNING *`,
+      [reason, orderId]
+    );
+    const updatedOrder = updateOrderRes.rows[0];
+
+    // 2. Update seller orders
+    await client.query(
+      `UPDATE seller_orders SET status = 'CANCELLED' WHERE parent_order_id = $1`,
+      [orderId]
+    );
+
+    // 3. Update order items status
+    await client.query(
+      `UPDATE order_items 
+       SET status = 'CANCELLED' 
+       WHERE seller_order_id IN (SELECT id FROM seller_orders WHERE parent_order_id = $1)`,
+      [orderId]
+    );
+
+    // 4. Restock inventory in seller_listings
+    const itemsRes = await client.query(
+      `SELECT oi.listing_id, oi.quantity 
+       FROM order_items oi
+       JOIN seller_orders so ON oi.seller_order_id = so.id
+       WHERE so.parent_order_id = $1`,
+      [orderId]
+    );
+
+    for (const item of itemsRes.rows) {
+      if (item.listing_id) {
+        await client.query(
+          `UPDATE seller_listings 
+           SET stock = COALESCE(stock, 0) + $1 
+           WHERE id = $2`,
+          [Number(item.quantity || 1), item.listing_id]
+        );
+      }
+    }
+
+    // 5. Append order status history
+    await client.query(
+      `INSERT INTO order_status_history (
+        order_id, previous_status, new_status, changed_by_user_id, notes, created_at
+      ) VALUES ($1, $2, 'CANCELLED', $3, $4, NOW())`,
+      [orderId, prevStatus, customerId || order.customer_id, cancellation_notes || reason]
+    );
+
+    // 6. Queue refund if paid
+    let refundRecord = null;
+    const isPaid = (order.payment_status || '').toUpperCase() === 'PAID';
+    const grandTotal = parseFloat(order.grand_total) || 0;
+
+    if (isPaid && grandTotal > 0) {
+      const gwRefundId = `RFND-CANC-${Date.now()}`;
+      const validRefundMode = ['ORIGINAL_PAYMENT', 'WALLET', 'CREDIT_OFFSET'].includes(order.refund_mode)
+        ? order.refund_mode
+        : 'ORIGINAL_PAYMENT';
+      const refundInsertRes = await client.query(
+        `INSERT INTO refunds (
+          order_id, amount, refund_mode, gateway_refund_id, status, created_at
+        ) VALUES ($1, $2, $3, $4, 'INITIATED', NOW())
+        RETURNING *`,
+        [orderId, grandTotal, validRefundMode, gwRefundId]
+      );
+      refundRecord = refundInsertRes.rows[0];
+    }
+
+    // 7. Notification
+    if (order.customer_id) {
+      await client.query(
+        `INSERT INTO notifications (
+          user_id, title, message, type, is_read, action_url, created_at
+        ) VALUES ($1, 'Order Cancelled', $2, 'ORDER_STATUS', false, '/orders', NOW())`,
+        [
+          order.customer_id,
+          `Your order #${order.order_number} has been cancelled.${isPaid ? ` Refund of ₹${grandTotal} initiated.` : ''}`
+        ]
+      );
+    }
+
+    await client.query('COMMIT');
+
+    return {
+      order_id: updatedOrder.id,
+      order_number: updatedOrder.order_number,
+      order_status: 'CANCELLED',
+      cancellation_reason: reason,
+      cancelled_at: updatedOrder.cancelled_at,
+      refund_id: refundRecord?.id || null,
+      refund: {
+        refund_id: refundRecord?.id || null,
+        amount: isPaid ? grandTotal : 0,
+        status: refundRecord ? 'INITIATED' : 'NOT_APPLICABLE',
+        destination: preview.refund_destination,
+        estimated_settlement: isPaid ? '3-5 business days' : 'Immediate'
+      },
+      restocked_items_count: itemsRes.rows.length
+    };
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+// 5. API 32: Validate Past Order for Reordering (Stock & Price Checks)
+async function validateOrderReorder(orderId, customerId = null) {
+  const orderRes = await pool.query(`SELECT * FROM orders WHERE id = $1`, [orderId]);
+  if (orderRes.rows.length === 0) {
+    const err = new Error(`Order #${orderId} not found`);
+    err.statusCode = 404;
+    throw err;
+  }
+  const order = orderRes.rows[0];
+
+  const itemsRes = await pool.query(
+    `SELECT oi.id as order_item_id, oi.listing_id, oi.product_name, oi.quantity, oi.unit_price as historical_unit_price,
+            sl.title as current_title, sl.stock_qty, sl.sell_price as current_sell_price, sl.is_active, sl.store_id,
+            s.store_name, s.is_online
+     FROM order_items oi
+     JOIN seller_orders so ON oi.seller_order_id = so.id
+     LEFT JOIN seller_listings sl ON oi.listing_id = sl.id
+     LEFT JOIN stores s ON so.store_id = s.id
+     WHERE so.parent_order_id = $1`,
+    [orderId]
+  );
+
+  const availableItems = [];
+  const unavailableItems = [];
+  const priceChanges = [];
+
+  for (const item of itemsRes.rows) {
+    const isListingAvailable = Boolean(item.is_active !== false && item.listing_id);
+    const availableStock = item.stock_qty !== null && item.stock_qty !== undefined ? Number(item.stock_qty) : 50;
+    const requestedQty = Number(item.quantity) || 1;
+    const isStockSufficient = availableStock > 0;
+
+    const historicalPrice = parseFloat(item.historical_unit_price) || 0;
+    const currentPrice = item.current_sell_price !== null && item.current_sell_price !== undefined 
+      ? parseFloat(item.current_sell_price) 
+      : historicalPrice;
+
+    if (isListingAvailable && isStockSufficient) {
+      const allowedQty = Math.min(requestedQty, availableStock);
+      const isPriceChanged = Math.abs(currentPrice - historicalPrice) > 0.01;
+
+      if (isPriceChanged) {
+        priceChanges.push({
+          listing_id: item.listing_id,
+          product_name: item.product_name,
+          old_price: historicalPrice,
+          new_price: currentPrice,
+          difference: Number((currentPrice - historicalPrice).toFixed(2))
+        });
+      }
+
+      availableItems.push({
+        listing_id: item.listing_id,
+        product_name: item.product_name,
+        store_name: item.store_name || 'ADAB Store',
+        reorder_quantity: allowedQty,
+        unit_price: currentPrice,
+        price_changed: isPriceChanged,
+        available_stock: availableStock
+      });
+    } else {
+      unavailableItems.push({
+        listing_id: item.listing_id,
+        product_name: item.product_name,
+        store_name: item.store_name || 'ADAB Store',
+        reason: !isListingAvailable ? 'Seller listing no longer active' : 'Currently out of stock'
+      });
+    }
+  }
+
+  return {
+    order_id: order.id,
+    order_number: order.order_number,
+    can_reorder: availableItems.length > 0,
+    total_original_items: itemsRes.rows.length,
+    available_count: availableItems.length,
+    unavailable_count: unavailableItems.length,
+    has_price_changes: priceChanges.length > 0,
+    price_changes: priceChanges,
+    available_items: availableItems,
+    unavailable_items: unavailableItems,
+    cart_ready_payload: availableItems.map(it => ({
+      listing_id: it.listing_id,
+      quantity: it.reorder_quantity,
+      sell_price: it.unit_price
+    }))
+  };
+}
+
+// 6. API 33: Get Granular Item-Level Tracking for Order
+async function getOrderItemsGranular(orderId, customerId = null) {
+  const orderRes = await pool.query(`SELECT * FROM orders WHERE id = $1`, [orderId]);
+  if (orderRes.rows.length === 0) {
+    const err = new Error(`Order #${orderId} not found`);
+    err.statusCode = 404;
+    throw err;
+  }
+  const order = orderRes.rows[0];
+
+  const itemsRes = await pool.query(
+    `SELECT oi.id, oi.listing_id, oi.product_name, oi.quantity, oi.unit_price, oi.total_price,
+            COALESCE(oi.status, so.status, 'PLACED') as item_status,
+            so.id as seller_order_id, so.store_id, s.store_name, s.phone as store_phone,
+            sh.id as shipment_id, sh.carrier_name, sh.tracking_number, sh.status as shipment_status
+     FROM order_items oi
+     JOIN seller_orders so ON oi.seller_order_id = so.id
+     LEFT JOIN stores s ON so.store_id = s.id
+     LEFT JOIN shipments sh ON so.id = sh.seller_order_id
+     WHERE so.parent_order_id = $1
+     ORDER BY oi.id ASC`,
+    [orderId]
+  );
+
+  return {
+    order_id: order.id,
+    order_number: order.order_number,
+    order_status: order.order_status,
+    delivery_mode: order.delivery_mode,
+    total_items_count: itemsRes.rows.length,
+    items: itemsRes.rows.map(it => ({
+      id: it.id,
+      listing_id: it.listing_id,
+      product_name: it.product_name,
+      quantity: Number(it.quantity),
+      unit_price: parseFloat(it.unit_price),
+      total_price: parseFloat(it.total_price),
+      status: (it.item_status || order.order_status).toUpperCase(),
+      item_status: (it.item_status || order.order_status).toUpperCase(),
+      store: {
+        id: it.store_id,
+        name: it.store_name || 'ADAB Verified Store',
+        phone: it.store_phone
+      },
+      package: {
+        shipment_id: it.shipment_id,
+        carrier_name: it.carrier_name || 'ADAB Hyperlocal Express',
+        tracking_number: it.tracking_number,
+        status: it.shipment_status || it.item_status
+      }
+    }))
+  };
+}
+
+// 7. API 34: Get Dedicated Courier Shipment Package Details
+async function getShipmentPackageDetails(orderId, shipmentId, customerId = null) {
+  const orderRes = await pool.query(`SELECT * FROM orders WHERE id = $1`, [orderId]);
+  if (orderRes.rows.length === 0) {
+    const err = new Error(`Order #${orderId} not found`);
+    err.statusCode = 404;
+    throw err;
+  }
+  const order = orderRes.rows[0];
+
+  const shipRes = await pool.query(
+    `SELECT sh.*, so.store_id, s.store_name, s.address_line as store_address, s.phone as store_phone
+     FROM shipments sh
+     JOIN seller_orders so ON sh.seller_order_id = so.id
+     LEFT JOIN stores s ON so.store_id = s.id
+     WHERE so.parent_order_id = $1 AND (sh.id::text = $2::text OR sh.seller_order_id::text = $2::text OR sh.tracking_number = $2)
+     LIMIT 1`,
+    [orderId, shipmentId]
+  );
+
+  let shipment = shipRes.rows[0];
+  if (!shipment) {
+    const directRes = await pool.query(`SELECT * FROM shipments WHERE id::text = $1::text OR tracking_number = $1 LIMIT 1`, [shipmentId]);
+    shipment = directRes.rows[0] || null;
+  }
+
+  // Self-healing: if no physical shipment was manifested yet, check seller_orders for this order
+  if (!shipment) {
+    const soRes = await pool.query(
+      `SELECT so.*, s.store_name, s.address_line as store_address, s.phone as store_phone
+       FROM seller_orders so
+       LEFT JOIN stores s ON so.store_id = s.id
+       WHERE so.parent_order_id = $1 AND (so.id::text = $2::text OR $2::text = $1::text)
+       LIMIT 1`,
+      [orderId, shipmentId]
+    );
+
+    let fallbackSo = soRes.rows[0];
+    if (!fallbackSo) {
+      const firstSoRes = await pool.query(
+        `SELECT so.*, s.store_name, s.address_line as store_address, s.phone as store_phone
+         FROM seller_orders so
+         LEFT JOIN stores s ON so.store_id = s.id
+         WHERE so.parent_order_id = $1
+         LIMIT 1`,
+        [orderId]
+      );
+      fallbackSo = firstSoRes.rows[0] || null;
+    }
+
+    if (fallbackSo) {
+      const targetShipmentStatus = fallbackSo.status === 'DELIVERED'
+        ? 'DELIVERED'
+        : (fallbackSo.status === 'DISPATCHED' ? 'OUT_FOR_DELIVERY' : (order.order_status === 'DELIVERED' ? 'DELIVERED' : (order.order_status === 'OUT_FOR_DELIVERY' ? 'OUT_FOR_DELIVERY' : 'CREATED')));
+      const generatedTrk = `TRK-${order.order_number}-${fallbackSo.id.slice(0, 4).toUpperCase()}`;
+
+      const isDelivered = targetShipmentStatus === 'DELIVERED';
+      const isShipped = ['OUT_FOR_DELIVERY', 'DELIVERED', 'IN_TRANSIT'].includes(targetShipmentStatus);
+      const shippedAt = isShipped ? new Date() : null;
+      const deliveredAt = isDelivered ? new Date() : null;
+
+      // Insert or manifest shipment entry on the fly
+      const insRes = await pool.query(
+        `INSERT INTO shipments (
+          seller_order_id, carrier_name, tracking_number, status, shipped_at, delivered_at, created_at
+        ) VALUES ($1, $2, $3, $4, $5, $6, NOW())
+        ON CONFLICT (tracking_number) DO UPDATE
+        SET status = EXCLUDED.status, delivered_at = EXCLUDED.delivered_at
+        RETURNING *`,
+        [fallbackSo.id, 'ADAB Hyperlocal Express', generatedTrk, targetShipmentStatus, shippedAt, deliveredAt]
+      );
+
+      shipment = {
+        ...insRes.rows[0],
+        store_id: fallbackSo.store_id,
+        store_name: fallbackSo.store_name,
+        store_address: fallbackSo.store_address,
+        store_phone: fallbackSo.store_phone
+      };
+    }
+  }
+
+  if (!shipment) {
+    const err = new Error(`Shipment package #${shipmentId} not found for Order #${orderId}`);
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const itemsRes = await pool.query(
+    `SELECT oi.id, oi.listing_id, oi.product_name, oi.quantity, oi.unit_price, oi.total_price
+     FROM order_items oi
+     WHERE oi.seller_order_id = $1`,
+    [shipment.seller_order_id]
+  );
+
+  const teRes = await pool.query(
+    `SELECT * FROM tracking_events WHERE order_id = $1 ORDER BY timestamp ASC`,
+    [orderId]
+  );
+
+  let timeline = teRes.rows;
+  if (!timeline || timeline.length === 0) {
+    timeline = [
+      {
+        event_name: 'ORDER_PLACED',
+        event_description: 'Order placed and confirmed by store',
+        timestamp: order.created_at || new Date().toISOString()
+      },
+      {
+        event_name: shipment.status || 'IN_TRANSIT',
+        event_description: `Package status: ${shipment.status || 'IN_TRANSIT'}`,
+        timestamp: shipment.shipped_at || order.updated_at || new Date().toISOString()
+      }
+    ];
+  }
+
+  return {
+    shipment_id: shipment.id,
+    order_id: order.id,
+    order_number: order.order_number,
+    seller_order_id: shipment.seller_order_id,
+    carrier: {
+      carrier_name: shipment.carrier_name || 'ADAB Hyperlocal Express',
+      tracking_number: shipment.tracking_number,
+      tracking_url: shipment.tracking_url || `https://track.adab.market/${shipment.tracking_number}`,
+      label_url: shipment.label_url
+    },
+    status: shipment.status || 'IN_TRANSIT',
+    store_name: shipment.store_name || 'ADAB Verified Store',
+    shipped_at: shipment.shipped_at,
+    delivered_at: shipment.delivered_at,
+    items: itemsRes.rows,
+    timeline: timeline
+  };
+}
+
+// 8. API 35: Get Dynamic Real-time Delivery ETA & Promise
+async function getOrderDeliveryEta(orderId, customerId = null) {
+  const orderRes = await pool.query(`SELECT * FROM orders WHERE id = $1`, [orderId]);
+  if (orderRes.rows.length === 0) {
+    const err = new Error(`Order #${orderId} not found`);
+    err.statusCode = 404;
+    throw err;
+  }
+  const order = orderRes.rows[0];
+
+  const deliveryMode = order.delivery_mode || 'STANDARD';
+  const defaultMinutes = deliveryMode === 'EXPRESS_30M' ? 30 : (deliveryMode === 'SAME_DAY' ? 240 : 1440);
+  const etaMinutes = order.eta_minutes && Number(order.eta_minutes) > 0 ? Number(order.eta_minutes) : defaultMinutes;
+
+  const orderTime = new Date(order.created_at || Date.now());
+  const estimatedDeliveryTime = new Date(orderTime.getTime() + etaMinutes * 60 * 1000);
+
+  let formattedEta = 'Today by 9:00 PM';
+  if (deliveryMode === 'EXPRESS_30M') {
+    formattedEta = 'Within 30-45 minutes';
+  } else if (deliveryMode === 'SAME_DAY') {
+    formattedEta = 'Today by 9:00 PM';
+  } else if (deliveryMode === 'STANDARD') {
+    formattedEta = 'Within 2-3 business days';
+  } else if (deliveryMode === 'STORE_PICKUP') {
+    formattedEta = 'Ready for pickup in 15 minutes';
+  }
+
+  const isDelivered = (order.order_status || '').toUpperCase() === 'DELIVERED';
+  const isCancelled = (order.order_status || '').toUpperCase() === 'CANCELLED';
+  const isDelayed = !isDelivered && !isCancelled && Date.now() > estimatedDeliveryTime.getTime();
+
+  return {
+    order_id: order.id,
+    order_number: order.order_number,
+    order_status: order.order_status,
+    delivery_mode: deliveryMode,
+    eta_minutes: etaMinutes,
+    estimated_delivery_time: estimatedDeliveryTime.toISOString(),
+    formatted_eta: formattedEta,
+    is_delivered: isDelivered,
+    is_delayed: isDelayed,
+    delay_reason: isDelayed ? 'High transit traffic / carrier routing update' : null,
+    delivery_promise: deliveryMode === 'EXPRESS_30M' ? '30-Min Hyperlocal Guarantee' : 'ADAB Verified Delivery Promise'
+  };
+}
+
 module.exports = {
   normalizePaymentMethod,
   normalizeDeliveryMode,
@@ -1673,5 +2322,14 @@ module.exports = {
   getOrderShipments,
   getOrderTracking,
   getOrderInvoice,
-  updateOrderStatus
+  updateOrderStatus,
+  // Phase 4 Enterprise Order Services
+  getOrderPaymentDetails,
+  getOrderInvoiceDownload,
+  previewOrderCancellation,
+  confirmOrderCancellation,
+  validateOrderReorder,
+  getOrderItemsGranular,
+  getShipmentPackageDetails,
+  getOrderDeliveryEta
 };

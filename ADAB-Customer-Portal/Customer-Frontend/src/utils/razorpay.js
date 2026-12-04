@@ -44,7 +44,8 @@ export function loadRazorpaySDK() {
 }
 
 /**
- * Normalizes phone number into E.164 / Razorpay international format (+91XXXXXXXXXX)
+ * Normalizes phone number for Razorpay Checkout
+ * Formats standard Indian numbers with international prefix (+91)
  * @param {string|number} phone
  * @returns {string}
  */
@@ -52,11 +53,12 @@ export function formatRazorpayPhone(phone) {
   if (!phone) return '';
   const cleaned = String(phone).trim();
   const digits = cleaned.replace(/\D/g, '');
-  if (digits.length === 10) {
-    return `+91${digits}`;
-  }
+  if (!digits) return '';
   if (digits.length === 12 && digits.startsWith('91')) {
     return `+${digits}`;
+  }
+  if (digits.length === 10) {
+    return `+91${digits}`;
   }
   if (cleaned.startsWith('+')) {
     return `+${digits}`;
@@ -72,8 +74,9 @@ export function formatRazorpayPhone(phone) {
  * @param {string} config.currency - Currency (e.g. 'INR')
  * @param {string} config.orderId - Razorpay Order ID (e.g. 'order_xxx')
  * @param {string} config.orderNumber - ADAB Order reference number
+ * @param {string} [config.customerId] - Razorpay Customer ID (cust_xxx) for card saving & prefill
  * @param {Object} [config.prefill] - Customer display info
- * @param {Object|boolean} [config.readonly] - Readonly lock on prefilled fields (defaults to locking contact, name, email)
+ * @param {Object|boolean} [config.readonly] - Readonly lock on prefilled fields (defaults to true)
  * @param {Function} config.onSuccess - Callback on payment success: ({ razorpay_payment_id, razorpay_order_id, razorpay_signature })
  * @param {Function} config.onDismiss - Callback when customer dismisses/cancels checkout
  * @param {Function} config.onError - Callback on checkout failure
@@ -88,6 +91,7 @@ export async function openRazorpayCheckout({
   prefill = {},
   readonly = null,
   config = null,
+  customerId = null,
   onSuccess,
   onDismiss,
   onError
@@ -102,6 +106,7 @@ export async function openRazorpayCheckout({
   const RazorpayConstructor = await loadRazorpaySDK();
 
   const formattedContact = formatRazorpayPhone(prefill.phone || prefill.contact || '');
+  const rzpCustomerId = customerId || prefill.customer_id || undefined;
 
   const options = {
     key,
@@ -110,6 +115,7 @@ export async function openRazorpayCheckout({
     name: 'ADAB',
     description: orderNumber ? `Order #${orderNumber}` : 'ADAB B2C Purchase',
     order_id: orderId,
+    ...(rzpCustomerId ? { customer_id: rzpCustomerId } : {}),
     prefill: {
       name: prefill.name || '',
       email: prefill.email || '',
@@ -143,7 +149,7 @@ export async function openRazorpayCheckout({
 
   // If an explicit config is passed, apply it to options.
   // Otherwise, if a specific payment method was requested (e.g. 'upi', 'card', 'netbanking', 'wallet'),
-  // configure display blocks so Razorpay automatically prioritizes and opens that payment interface.
+  // configure display blocks so Razorpay automatically prioritizes that payment interface while keeping customer details visible.
   if (config) {
     options.config = config;
   } else if (method) {

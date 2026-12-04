@@ -87,8 +87,9 @@ exports.getProfile = async (rawUserId) => {
 
   const res = await pool.query(`
     SELECT
-      c.id,
-      c.user_id as "userId",
+      u.id,
+      u.id as "userId",
+      c.id as customer_profile_id,
       u.email,
       u.full_name as name,
       u.phone,
@@ -107,7 +108,15 @@ exports.getProfile = async (rawUserId) => {
   `, [userId]);
 
   if (res.rows.length === 0) {
-    return { id: userId, name: 'Pooja Sharma', email: 'customer@adab.com', phone: '+91 98765 12340', points: 0, wallet_balance: 0 };
+    const userOnlyRes = await pool.query(
+      `SELECT id, full_name as name, email, phone FROM users WHERE id = $1 LIMIT 1`,
+      [userId]
+    );
+    if (userOnlyRes.rows.length > 0) {
+      const u = userOnlyRes.rows[0];
+      return { id: u.id, userId: u.id, name: u.name || 'Customer', email: u.email || '', phone: u.phone || '', points: 0, wallet_balance: 0 };
+    }
+    return { id: userId, userId: userId, name: 'Customer', email: '', phone: '', points: 0, wallet_balance: 0 };
   }
 
   // Get active reward points and tier from canonical rewards_accounts (falling back to orders)
@@ -150,6 +159,8 @@ exports.getProfile = async (rawUserId) => {
 
   return {
     ...row,
+    id: userId,
+    userId: userId,
     avatarUrl,
     profile_picture_url: avatarUrl,
     publicId,
@@ -248,15 +259,26 @@ exports.updateProfile = async (rawUserId, body) => {
 
 /**
  * Generate signed upload signature for direct client-to-Cloudinary upload
+ * Supports any customer service: 'profile', 'reviews', 'returns', 'support'
  */
-exports.getAvatarUploadSignature = async (rawUserId, body = {}) => {
+exports.getUploadSignature = async (rawUserId, body = {}) => {
   const userId = await resolveCustomerUserId(rawUserId);
   if (!userId) {
     const err = new Error('Authentication required');
     err.status = 401;
     throw err;
   }
-  return cloudinary.generateUploadSignature(userId, body.fileType, body.fileSize);
+  return cloudinary.generateUploadSignature(
+    userId,
+    body.fileType,
+    body.fileSize,
+    body.service || 'profile',
+    body.contextId
+  );
+};
+
+exports.getAvatarUploadSignature = async (rawUserId, body = {}) => {
+  return exports.getUploadSignature(rawUserId, { ...body, service: 'profile' });
 };
 
 /**
@@ -1276,7 +1298,7 @@ exports.moveWishlistItemToCart = async (rawUserId, id) => {
 exports.getPaymentMethods = async (rawUserId) => {
   const userId = await resolveCustomerUserId(rawUserId);
   const res = await pool.query(
-    `SELECT id, user_id, method_type, provider, token_reference, last4, expiry_month, expiry_year, is_default, created_at
+    `SELECT id, user_id, method_type, provider, token_reference, last4, expiry_month, expiry_year, is_default, nickname, billing_address, created_at, updated_at
      FROM payment_methods
      WHERE user_id = $1
      ORDER BY is_default DESC, created_at DESC`,
@@ -1293,11 +1315,12 @@ exports.addPaymentMethod = async (rawUserId, body) => {
     await pool.query(`UPDATE payment_methods SET is_default = false WHERE user_id = $1`, [userId]);
   }
 
+  const generatedTokenRef = token_reference || ('tok_' + Date.now() + '_' + Math.random().toString(36).substring(2, 9));
   const res = await pool.query(
     `INSERT INTO payment_methods (user_id, method_type, provider, token_reference, last4, expiry_month, expiry_year, is_default, created_at)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
      RETURNING *`,
-    [userId, method_type, provider, token_reference || null, last4 || null, expiry_month || null, expiry_year || null, Boolean(is_default)]
+    [userId, method_type, provider, generatedTokenRef, last4 || null, expiry_month || null, expiry_year || null, Boolean(is_default)]
   );
   return res.rows[0];
 };
@@ -1307,6 +1330,77 @@ exports.deletePaymentMethod = async (rawUserId, id) => {
   const userId = await resolveCustomerUserId(rawUserId);
   await pool.query(`DELETE FROM payment_methods WHERE id = $1 AND user_id = $2`, [id, userId]);
   return true;
+};
+
+/**
+ * 25. GET /api/v1/customers/me/payment-methods/:id
+ */
+exports.getPaymentMethodById = async (rawUserId, id) => {
+  if (!isValidUuid(String(id || ''))) throw createHttpError(400, 'Invalid payment method ID');
+  const userId = await resolveCustomerUserId(rawUserId);
+  const res = await pool.query(
+    `SELECT id, user_id, method_type, provider, token_reference, last4, expiry_month, expiry_year, is_default, nickname, billing_address, created_at, updated_at
+     FROM payment_methods
+     WHERE id = $1 AND user_id = $2`,
+    [id, userId]
+  );
+  if (res.rows.length === 0) {
+    throw createHttpError(404, 'Payment method not found');
+  }
+  return res.rows[0];
+};
+
+/**
+ * 26. PATCH /api/v1/customers/me/payment-methods/:id
+ */
+exports.updatePaymentMethod = async (rawUserId, id, body = {}) => {
+  if (!isValidUuid(String(id || ''))) throw createHttpError(400, 'Invalid payment method ID');
+  const userId = await resolveCustomerUserId(rawUserId);
+
+  if (body.is_default) {
+    await pool.query(`UPDATE payment_methods SET is_default = false WHERE user_id = $1`, [userId]);
+  }
+
+  const res = await pool.query(
+    `UPDATE payment_methods 
+     SET nickname = COALESCE($1, nickname),
+         billing_address = COALESCE($2, billing_address),
+         is_default = COALESCE($3, is_default),
+         updated_at = NOW()
+     WHERE id = $4 AND user_id = $5
+     RETURNING *`,
+    [
+      body.nickname || null,
+      body.billing_address ? JSON.stringify(body.billing_address) : null,
+      body.is_default !== undefined ? Boolean(body.is_default) : null,
+      id,
+      userId
+    ]
+  );
+
+  if (res.rows.length === 0) {
+    throw createHttpError(404, 'Payment method not found');
+  }
+  return res.rows[0];
+};
+
+/**
+ * 27. POST /api/v1/customers/me/payment-methods/:id/default
+ */
+exports.setDefaultPaymentMethod = async (rawUserId, id) => {
+  if (!isValidUuid(String(id || ''))) throw createHttpError(400, 'Invalid payment method ID');
+  const userId = await resolveCustomerUserId(rawUserId);
+
+  await pool.query(`UPDATE payment_methods SET is_default = false WHERE user_id = $1`, [userId]);
+  const res = await pool.query(
+    `UPDATE payment_methods SET is_default = true, updated_at = NOW() WHERE id = $1 AND user_id = $2 RETURNING *`,
+    [id, userId]
+  );
+
+  if (res.rows.length === 0) {
+    throw createHttpError(404, 'Payment method not found');
+  }
+  return res.rows[0];
 };
 
 exports.getWallet = async (rawUserId) => {

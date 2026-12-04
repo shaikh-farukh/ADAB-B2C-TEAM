@@ -109,6 +109,22 @@ exports.getAvatarUploadSignature = async (req, res) => {
   }
 };
 
+// 3a-2. POST /api/v1/customers/me/upload/sign (Unified endpoint for all services)
+exports.getUploadSignature = async (req, res) => {
+  try {
+    const userId = requireAuth(req, res);
+    if (!userId) return;
+    const data = await customerService.getUploadSignature(userId, req.body);
+    res.json({ success: true, data });
+  } catch (error) {
+    res.status(error.status || error.statusCode || 500).json({
+      success: false,
+      code: error.code || 'SIGNATURE_FAILED',
+      message: error.message
+    });
+  }
+};
+
 // 3b. POST /api/v1/customers/me/profile/avatar
 exports.uploadAvatar = async (req, res) => {
   try {
@@ -431,6 +447,51 @@ exports.deletePaymentMethod = async (req, res) => {
     if (!userId) return;
     await customerService.deletePaymentMethod(userId, req.params.id);
     res.json({ status: 'success', success: true, message: 'Payment method removed' });
+  } catch (error) {
+    const { statusCode, response } = formatError(error);
+    res.status(statusCode || 500).json(response || { success: false, message: error.message });
+  }
+};
+
+/**
+ * 25. GET /api/v1/customers/me/payment-methods/:id
+ */
+exports.getPaymentMethodById = async (req, res) => {
+  try {
+    const userId = requireAuth(req, res);
+    if (!userId) return;
+    const data = await customerService.getPaymentMethodById(userId, req.params.id);
+    res.json({ status: 'success', success: true, data });
+  } catch (error) {
+    const { statusCode, response } = formatError(error);
+    res.status(statusCode || 500).json(response || { success: false, message: error.message });
+  }
+};
+
+/**
+ * 26. PATCH /api/v1/customers/me/payment-methods/:id
+ */
+exports.updatePaymentMethod = async (req, res) => {
+  try {
+    const userId = requireAuth(req, res);
+    if (!userId) return;
+    const data = await customerService.updatePaymentMethod(userId, req.params.id, req.body);
+    res.json({ status: 'success', success: true, message: 'Payment method updated', data });
+  } catch (error) {
+    const { statusCode, response } = formatError(error);
+    res.status(statusCode || 500).json(response || { success: false, message: error.message });
+  }
+};
+
+/**
+ * 27. POST /api/v1/customers/me/payment-methods/:id/default
+ */
+exports.setDefaultPaymentMethod = async (req, res) => {
+  try {
+    const userId = requireAuth(req, res);
+    if (!userId) return;
+    const data = await customerService.setDefaultPaymentMethod(userId, req.params.id);
+    res.json({ status: 'success', success: true, message: 'Default payment method set', data });
   } catch (error) {
     const { statusCode, response } = formatError(error);
     res.status(statusCode || 500).json(response || { success: false, message: error.message });

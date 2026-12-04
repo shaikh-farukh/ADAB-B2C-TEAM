@@ -5,32 +5,6 @@ import { AlertCircle, RefreshCw } from 'lucide-react';
 
 let homeDataCache = {};
 
-const DEFAULT_CATEGORIES = [
-  { id: 'cat-veg', name: 'Fresh Vegetables', slug: 'vegetables' },
-  { id: 'cat-dairy', name: 'Dairy & Breakfast', slug: 'dairy' },
-  { id: 'cat-staples', name: 'Atta, Rice & Dals', slug: 'staples' },
-  { id: 'cat-oils', name: 'Oil & Spices', slug: 'oils' },
-  { id: 'cat-snacks', name: 'Snacks & Munchies', slug: 'snacks' },
-  { id: 'cat-bakery', name: 'Bakery & Breads', slug: 'bakery' },
-  { id: 'cat-drinks', name: 'Drinks & Tea', slug: 'beverages' },
-  { id: 'cat-care', name: 'Household & Care', slug: 'personal' }
-];
-
-const DEFAULT_STORES = [
-  { id: 'store-1', name: 'Shabbir Grocery Shop', area: 'Vesu Main Road', rating: 4.8, distance: '1.2 km', tags: ['Fresh Groceries', 'Daily Dairy', 'Kirana Rates'] },
-  { id: 'store-2', name: 'Maya Provision Store', area: 'Adajan Gam', rating: 4.7, distance: '2.1 km', tags: ['Grains & Pulses', 'Atta & Dals', 'Spices'] },
-  { id: 'store-3', name: 'Faruk Super Market', area: 'Rander Road', rating: 4.9, distance: '2.8 km', tags: ['Daily Staples', 'Snacks', 'Beverages'] }
-];
-
-const DEFAULT_TRENDING = [
-  { id: 'p1', name: 'Fresh Farm Tomatoes (1 kg)', price: 34, mrp: 45, rating: 4.8, reviews: 38, sellerName: 'Shabbir Grocery Shop' },
-  { id: 'p2', name: 'Amul Taaza Homogenised Milk 1L', price: 74, mrp: 76, rating: 4.9, reviews: 112, sellerName: 'Maya Provision Store' },
-  { id: 'p3', name: 'Aashirvaad Shudh Chakki Atta 5kg', price: 235, mrp: 270, rating: 4.9, reviews: 84, sellerName: 'Faruk Super Market' },
-  { id: 'p4', name: 'Balaji Wafers Simply Salted 135g', price: 30, mrp: 30, rating: 4.6, reviews: 52, sellerName: 'Shabbir Grocery Shop' },
-  { id: 'p5', name: 'Tata Salt Vaccum Evaporated 1kg', price: 28, mrp: 30, rating: 4.9, reviews: 90, sellerName: 'Maya Provision Store' },
-  { id: 'p6', name: 'Fortune Sunlite Refined Oil 1L', price: 145, mrp: 165, rating: 4.7, reviews: 43, sellerName: 'Faruk Super Market' }
-];
-
 /* =========================================================================
    1. VISUAL CATEGORY CARD (Professional Merchandising - Zero Raw Emojis)
    ========================================================================= */
@@ -458,8 +432,18 @@ function HomeStoreCard({ shop, onNavigate }) {
 /* =========================================================================
    MAIN HOMEPAGE COMPONENT
    ========================================================================= */
-export default function HomePage({ onAddToCart, onNavigate, onToggleWishlist, wishlist, selectedAddress }) {
+export default function HomePage({
+  onAddToCart,
+  onNavigate,
+  onToggleWishlist,
+  wishlist,
+  selectedAddress,
+  activeOrder,
+  ordersList
+}) {
   const cityName = selectedAddress?.city || '';
+  const [banners, setBanners] = useState(homeDataCache.banners || []);
+  const [activeBannerIdx, setActiveBannerIdx] = useState(0);
   const [recommended, setRecommended] = useState(homeDataCache.recommended || []);
   const [categories, setCategories] = useState(homeDataCache.categories || []);
   const [stores, setStores] = useState(homeDataCache.stores || []);
@@ -484,6 +468,7 @@ export default function HomePage({ onAddToCart, onNavigate, onToggleWishlist, wi
   const [ordersLoaded, setOrdersLoaded] = useState(Boolean(homeDataCache.ordersChecked));
 
   const fetchedRefs = useRef({
+    banners: Boolean(homeDataCache.banners),
     stores: Boolean(homeDataCache.stores),
     categories: Boolean(homeDataCache.categories),
     deals: Boolean(homeDataCache.promotions),
@@ -491,6 +476,7 @@ export default function HomePage({ onAddToCart, onNavigate, onToggleWishlist, wi
     orders: Boolean(homeDataCache.ordersChecked)
   });
   const inFlightRefs = useRef({
+    banners: false,
     stores: false,
     categories: false,
     deals: false,
@@ -507,6 +493,34 @@ export default function HomePage({ onAddToCart, onNavigate, onToggleWishlist, wi
     };
   }, []);
 
+  const loadBanners = useCallback(async (force = false) => {
+    if (inFlightRefs.current.banners) return;
+    if (!force && fetchedRefs.current.banners) return;
+    fetchedRefs.current.banners = true;
+    inFlightRefs.current.banners = true;
+    try {
+      const res = await api.get('/catalog/banners');
+      if (!isMountedRef.current) return;
+      const list = res?.data?.data ?? res?.data;
+      if (Array.isArray(list) && list.length > 0) {
+        homeDataCache.banners = list;
+        setBanners(list);
+      }
+    } catch {
+      // Keep existing/default fallback banners safely
+    } finally {
+      inFlightRefs.current.banners = false;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!banners || banners.length <= 1) return;
+    const timer = setInterval(() => {
+      setActiveBannerIdx(prev => (prev + 1) % banners.length);
+    }, 5500);
+    return () => clearInterval(timer);
+  }, [banners]);
+
   const loadStores = useCallback(async (force = false) => {
     if (inFlightRefs.current.stores) return;
     if (!force && fetchedRefs.current.stores) return;
@@ -518,7 +532,13 @@ export default function HomePage({ onAddToCart, onNavigate, onToggleWishlist, wi
       setStoresError(null);
     }
     try {
-      const res = await api.get('/catalog/sellers');
+      const locationParams = {};
+      if (selectedAddress?.latitude) locationParams.latitude = selectedAddress.latitude;
+      if (selectedAddress?.longitude) locationParams.longitude = selectedAddress.longitude;
+      if (selectedAddress?.pincode) locationParams.pincode = selectedAddress.pincode;
+      if (selectedAddress?.city) locationParams.city = selectedAddress.city;
+
+      const res = await api.get('/catalog/sellers', { params: locationParams });
       if (!isMountedRef.current) return;
       const list = res?.data?.data ?? res?.data;
       const sts = Array.isArray(list) ? list : [];
@@ -535,7 +555,7 @@ export default function HomePage({ onAddToCart, onNavigate, onToggleWishlist, wi
       inFlightRefs.current.stores = false;
       if (isMountedRef.current) setStoresLoading(false);
     }
-  }, []);
+  }, [selectedAddress]);
 
   const loadCategories = useCallback(async (force = false) => {
     if (inFlightRefs.current.categories) return;
@@ -639,6 +659,27 @@ export default function HomePage({ onAddToCart, onNavigate, onToggleWishlist, wi
   }, []);
 
   const loadActiveOrder = useCallback(async () => {
+    // If activeOrder prop or ordersList is provided from App.jsx, reuse directly without fetching
+    if (activeOrder !== undefined) {
+      homeDataCache.latestOrder = activeOrder;
+      homeDataCache.ordersChecked = true;
+      fetchedRefs.current.orders = true;
+      setLatestOrder(activeOrder);
+      setOrdersLoaded(true);
+      return;
+    }
+    if (Array.isArray(ordersList)) {
+      const active = ordersList.find(o =>
+        ['PLACED', 'CONFIRMED', 'ACCEPTED', 'PREPARING', 'PACKED', 'DISPATCHED', 'OUT_FOR_DELIVERY', 'IN_TRANSIT'].includes(o.order_status?.toUpperCase())
+      ) || null;
+      homeDataCache.latestOrder = active;
+      homeDataCache.ordersChecked = true;
+      fetchedRefs.current.orders = true;
+      setLatestOrder(active);
+      setOrdersLoaded(true);
+      return;
+    }
+
     if (inFlightRefs.current.orders || fetchedRefs.current.orders) return;
     const isAuthenticated = Boolean(
       typeof localStorage !== 'undefined' &&
@@ -656,14 +697,14 @@ export default function HomePage({ onAddToCart, onNavigate, onToggleWishlist, wi
       const res = await api.get('/customers/me/orders');
       if (!isMountedRef.current) return;
       const orders = res?.data?.data ?? res?.data ?? [];
-      const activeOrder = Array.isArray(orders)
+      const active = Array.isArray(orders)
         ? (orders.find(o =>
             ['PLACED', 'CONFIRMED', 'ACCEPTED', 'PREPARING', 'PACKED', 'DISPATCHED', 'OUT_FOR_DELIVERY', 'IN_TRANSIT'].includes(o.order_status?.toUpperCase())
           ) || null)
         : null;
-      homeDataCache.latestOrder = activeOrder;
+      homeDataCache.latestOrder = active;
       homeDataCache.ordersChecked = true;
-      setLatestOrder(activeOrder);
+      setLatestOrder(active);
       setOrdersLoaded(true);
     } catch {
       if (isMountedRef.current) {
@@ -673,16 +714,32 @@ export default function HomePage({ onAddToCart, onNavigate, onToggleWishlist, wi
     } finally {
       inFlightRefs.current.orders = false;
     }
-  }, []);
+  }, [activeOrder, ordersList]);
+
+  useEffect(() => {
+    if (activeOrder !== undefined) {
+      setLatestOrder(activeOrder);
+    }
+  }, [activeOrder]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadBanners(false);
     loadStores(false);
     loadCategories(false);
     loadDeals(false);
     loadRecommended(false);
     loadActiveOrder();
-  }, [loadStores, loadCategories, loadDeals, loadRecommended, loadActiveOrder]);
+  }, [loadBanners, loadStores, loadCategories, loadDeals, loadRecommended, loadActiveOrder]);
+
+  const lastAddressKeyRef = useRef(null);
+  useEffect(() => {
+    const addrKey = selectedAddress ? `${selectedAddress.id || ''}_${selectedAddress.latitude || ''}_${selectedAddress.longitude || ''}_${selectedAddress.pincode || ''}_${selectedAddress.city || ''}` : 'guest';
+    if (lastAddressKeyRef.current !== null && lastAddressKeyRef.current !== addrKey) {
+      loadStores(true);
+    }
+    lastAddressKeyRef.current = addrKey;
+  }, [selectedAddress, loadStores]);
 
   const go = (path, extra) => {
     if (onNavigate) {
@@ -702,6 +759,123 @@ export default function HomePage({ onAddToCart, onNavigate, onToggleWishlist, wi
 
   return (
     <div className="pt-2 pb-3 md:pb-2 space-y-7">
+      {/* ========================================================
+          0. ADMIN MARKETING BANNERS (Cloudinary CDN Powered)
+      ======================================================== */}
+      {banners && banners.length > 0 && (
+        <div className="relative rounded-2xl md:rounded-3xl overflow-hidden shadow-xs border border-gray-100 bg-gray-900 group">
+          <div className="relative h-44 sm:h-52 md:h-64 lg:h-72 w-full overflow-hidden">
+            {banners.map((banner, idx) => {
+              const isActive = idx === activeBannerIdx;
+              const hasImage = Boolean(banner.image_url);
+              return (
+                <div
+                  key={banner.id || idx}
+                  className={`absolute inset-0 transition-opacity duration-700 ease-in-out cursor-pointer ${
+                    isActive ? 'opacity-100 z-10 pointer-events-auto' : 'opacity-0 z-0 pointer-events-none'
+                  }`}
+                  onClick={() => {
+                    if (banner.target_url) {
+                      window.open(banner.target_url, '_blank', 'noopener,noreferrer');
+                    } else if (banner.target_screen) {
+                      go(banner.target_screen);
+                    }
+                  }}
+                >
+                  {hasImage ? (
+                    <img
+                      src={banner.image_url}
+                      alt={banner.title || 'Special Promotion'}
+                      className="w-full h-full object-cover object-center transform scale-100 group-hover:scale-105 transition-transform duration-700"
+                      onError={(e) => {
+                        e.target.style.display = 'none';
+                      }}
+                    />
+                  ) : (
+                    <div className="w-full h-full bg-linear-to-r from-emerald-800 via-teal-800 to-green-900" />
+                  )}
+
+                  {/* Gradient Scrim for readable text */}
+                  <div className="absolute inset-0 bg-linear-to-t md:bg-linear-to-r from-black/85 via-black/45 to-transparent flex items-center">
+                    <div className="p-6 md:p-10 max-w-xl text-white">
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold tracking-wide uppercase bg-emerald-500/90 text-white backdrop-blur-xs mb-3 shadow-xs">
+                        <i className="fa-solid fa-sparkles text-[10px]" />
+                        {banner.badge || 'Admin Spotlight'}
+                      </span>
+                      <h2 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight leading-tight line-clamp-2">
+                        {banner.title}
+                      </h2>
+                      {banner.subtitle && (
+                        <p className="mt-2 text-xs sm:text-sm text-gray-200 font-medium line-clamp-2 max-w-md">
+                          {banner.subtitle}
+                        </p>
+                      )}
+                      <div className="mt-4 flex items-center gap-3">
+                        <span className="inline-flex items-center gap-2 bg-white text-gray-950 font-bold text-xs sm:text-sm px-4 py-2 rounded-xl shadow-md hover:bg-emerald-50 transition">
+                          Shop Now
+                          <i className="fa-solid fa-arrow-right text-[11px]" />
+                        </span>
+                        {banner.target_screen && (
+                          <span className="text-[11px] text-gray-300 font-medium hidden sm:inline-block capitalize">
+                            Direct to {banner.target_screen}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Carousel Navigation Arrows */}
+          {banners.length > 1 && (
+            <>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setActiveBannerIdx((prev) => (prev === 0 ? banners.length - 1 : prev - 1));
+                }}
+                className="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/40 hover:bg-black/70 text-white flex items-center justify-center backdrop-blur-xs transition shadow-md opacity-80 sm:opacity-0 sm:group-hover:opacity-100"
+                aria-label="Previous Banner"
+              >
+                <i className="fa-solid fa-chevron-left text-xs" />
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setActiveBannerIdx((prev) => (prev + 1) % banners.length);
+                }}
+                className="absolute right-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/40 hover:bg-black/70 text-white flex items-center justify-center backdrop-blur-xs transition shadow-md opacity-80 sm:opacity-0 sm:group-hover:opacity-100"
+                aria-label="Next Banner"
+              >
+                <i className="fa-solid fa-chevron-right text-xs" />
+              </button>
+
+              {/* Dots Indicators */}
+              <div className="absolute bottom-3 right-5 z-20 flex items-center gap-1.5 bg-black/40 px-2.5 py-1 rounded-full backdrop-blur-xs">
+                {banners.map((_, dotIdx) => (
+                  <button
+                    key={dotIdx}
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setActiveBannerIdx(dotIdx);
+                    }}
+                    className={`h-1.5 rounded-full transition-all duration-300 ${
+                      dotIdx === activeBannerIdx ? 'w-5 bg-white' : 'w-1.5 bg-white/50 hover:bg-white/80'
+                    }`}
+                    aria-label={`Go to slide ${dotIdx + 1}`}
+                  />
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
       {/* ========================================================
           1. 4-PILL E-COMMERCE TRUST & VALUE STRIP (Amazon/Blinkit)
       ======================================================== */}
@@ -784,9 +958,9 @@ export default function HomePage({ onAddToCart, onNavigate, onToggleWishlist, wi
               <RefreshCw className={`w-3 h-3 ${storesLoading ? 'animate-spin' : ''}`} /> Retry
             </button>
           </div>
-        ) : (
+        ) : stores.length > 0 ? (
           <div className="flex gap-3 overflow-x-auto hide-scroll pb-1">
-            {(stores.length > 0 ? stores : DEFAULT_STORES).map((shop, i) => {
+            {stores.map((shop, i) => {
               const colors = ['bg-emerald-600', 'bg-blue-600', 'bg-orange-500', 'bg-cyan-600', 'bg-purple-600'];
               const initial = (shop.name || 'Store').substring(0, 2).toUpperCase();
               return (
@@ -814,9 +988,13 @@ export default function HomePage({ onAddToCart, onNavigate, onToggleWishlist, wi
                 <i className="fa-solid fa-plus text-base"></i>
               </div>
               <span className="text-[11px] font-bold text-gray-600 group-hover:text-emerald-700 transition-colors">
-                {stores.length > 0 ? `${stores.length} Shops` : '7 Shops'}
+                {`${stores.length} Shops`}
               </span>
             </button>
+          </div>
+        ) : (
+          <div className="py-3 px-4 text-xs text-gray-400 font-medium bg-gray-50/70 rounded-2xl border border-dashed border-gray-200 text-center">
+            No verified shops currently active in this zone.
           </div>
         )}
       </div>
@@ -843,7 +1021,7 @@ export default function HomePage({ onAddToCart, onNavigate, onToggleWishlist, wi
               </span>
             </div>
             <div className="font-extrabold text-sm mt-0.5 truncate text-white">
-              Arriving in ~{latestOrder.eta_minutes || 18} min · {latestOrder.seller_orders?.[0]?.store_name || stores[0]?.name || 'Shabbir Grocery Shop'}
+              Arriving in ~{latestOrder.eta_minutes || 18} min · {latestOrder.seller_orders?.[0]?.store_name || stores[0]?.name || 'Local Store'}
             </div>
           </div>
           <span className="px-3.5 py-1.5 rounded-xl bg-white text-emerald-800 font-extrabold text-xs shrink-0 shadow-sm flex items-center gap-1">
@@ -1045,9 +1223,9 @@ export default function HomePage({ onAddToCart, onNavigate, onToggleWishlist, wi
               <RefreshCw className={`w-3 h-3 ${categoriesLoading ? 'animate-spin' : ''}`} /> Retry
             </button>
           </div>
-        ) : (
+        ) : categories.length > 0 ? (
           <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3 sm:gap-3.5">
-            {(categories.length > 0 ? categories.slice(0, 8) : DEFAULT_CATEGORIES).map((cat, i) => (
+            {categories.slice(0, 8).map((cat, i) => (
               <VisualCategoryCard
                 key={cat.id || i}
                 cat={cat}
@@ -1055,6 +1233,10 @@ export default function HomePage({ onAddToCart, onNavigate, onToggleWishlist, wi
                 onClick={() => go(`browse?category=${encodeURIComponent(cat.slug || cat.name)}`)}
               />
             ))}
+          </div>
+        ) : (
+          <div className="py-6 text-center text-xs text-gray-400 bg-gray-50/50 rounded-2xl border border-dashed border-gray-200">
+            No product categories available at this time.
           </div>
         )}
       </div>
@@ -1076,7 +1258,7 @@ export default function HomePage({ onAddToCart, onNavigate, onToggleWishlist, wi
             onClick={() => go('stores', { storeId: null, store: null })}
             className="text-brand-green text-xs font-extrabold hover:underline cursor-pointer flex items-center gap-1"
           >
-            <span>All {stores.length || 7} shops</span>
+            <span>All {stores.length} shops</span>
             <span>→</span>
           </button>
         </div>
@@ -1101,15 +1283,19 @@ export default function HomePage({ onAddToCart, onNavigate, onToggleWishlist, wi
               <RefreshCw className={`w-3 h-3 ${storesLoading ? 'animate-spin' : ''}`} /> Retry
             </button>
           </div>
-        ) : (
+        ) : stores.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {(stores.length > 0 ? stores.slice(0, 3) : DEFAULT_STORES).map((shop) => (
+            {stores.slice(0, 3).map((shop) => (
               <HomeStoreCard
                 key={shop.id}
                 shop={shop}
                 onNavigate={go}
               />
             ))}
+          </div>
+        ) : (
+          <div className="py-8 text-center text-xs text-gray-400 bg-gray-50/50 rounded-2xl border border-dashed border-gray-200">
+            No verified stores registered yet.
           </div>
         )}
       </div>
@@ -1155,9 +1341,9 @@ export default function HomePage({ onAddToCart, onNavigate, onToggleWishlist, wi
               <RefreshCw className={`w-3 h-3 ${recommendedLoading ? 'animate-spin' : ''}`} /> Retry
             </button>
           </div>
-        ) : (
+        ) : recommended.length > 0 ? (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3.5 sm:gap-4">
-            {(recommended.length > 0 ? recommended.slice(0, 6) : DEFAULT_TRENDING).map((product) => (
+            {recommended.slice(0, 6).map((product) => (
               <HomeProductCard
                 key={product.id}
                 product={product}
@@ -1169,13 +1355,18 @@ export default function HomePage({ onAddToCart, onNavigate, onToggleWishlist, wi
               />
             ))}
           </div>
+        ) : (
+          <div className="bg-gray-50/60 rounded-2xl border border-dashed border-gray-200 p-8 text-center text-xs text-gray-500">
+            <p className="font-bold text-gray-700">No products available yet</p>
+            <p className="mt-1 text-gray-400">Products will appear here once neighbourhood stores add them.</p>
+          </div>
         )}
       </div>
 
       {/* ========================================================
           8. BESTSELLERS & DAILY ESSENTIALS (Amazon / Flipkart Pattern)
       ======================================================== */}
-      {(recommended.length > 6 || recommended.length === 0) && (
+      {recommended.length > 6 && (
         <div>
           <div className="flex justify-between items-center mb-3">
             <div>
@@ -1187,7 +1378,7 @@ export default function HomePage({ onAddToCart, onNavigate, onToggleWishlist, wi
             </div>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3.5 sm:gap-4">
-            {(recommended.length > 6 ? recommended.slice(6, 12) : DEFAULT_TRENDING).map((product) => (
+            {recommended.slice(6, 12).map((product) => (
               <HomeProductCard
                 key={product.id}
                 product={product}

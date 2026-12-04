@@ -20,6 +20,9 @@ const supportRoutes = require('./routes/supportRoutes');
 const rewardRoutes = require('./routes/rewardRoutes');
 const returnRoutes = require('./routes/returnRoutes');
 const refundRoutes = require('./routes/refundRoutes');
+const webhookRoutes = require('./routes/webhookRoutes');
+const swaggerUi = require('swagger-ui-express');
+const swaggerDocument = require('./docs/swagger');
 
 const app = express();
 const PORT = process.env.PORT || 5002;
@@ -73,6 +76,8 @@ app.use('/api/v1/orders', orderRoutes);
 app.use('/api/orders', deprecatedMount('/api/v1/orders'), orderRoutes);
 app.use('/api/v1/payments', paymentRoutes);
 app.use('/api/payments', deprecatedMount('/api/v1/payments'), paymentRoutes);
+app.use('/api/v1/webhooks', webhookRoutes);
+app.use('/api/webhooks', deprecatedMount('/api/v1/webhooks'), webhookRoutes);
 app.use('/api/v1/returns', returnRoutes);
 app.use('/api/returns', deprecatedMount('/api/v1/returns'), returnRoutes);
 app.use('/api/v1/refunds', refundRoutes);
@@ -85,6 +90,23 @@ app.use('/api/v1/support', supportRoutes);
 app.use('/api/support', deprecatedMount('/api/v1/support'), supportRoutes);
 app.use('/api/v1/rewards', rewardRoutes);
 app.use('/api/rewards', deprecatedMount('/api/v1/rewards'), rewardRoutes);
+
+// Swagger OpenAPI 3.0 Documentation UI & JSON Endpoints
+const swaggerUiOptions = {
+  customCss: `
+    .swagger-ui .topbar { background-color: #18753C; padding: 10px 0; }
+    .swagger-ui .topbar a span { display: inline-block; font-weight: 800; color: #ffffff; }
+    .swagger-ui .info .title { color: #18753C; }
+    .swagger-ui .btn.authorize { background-color: #18753C; color: #ffffff; border-color: #18753C; }
+    .swagger-ui .btn.authorize svg { fill: #ffffff; }
+  `,
+  customSiteTitle: 'ADAB Customer Portal — Interactive API Docs'
+};
+
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument, swaggerUiOptions));
+app.get('/api-docs.json', (req, res) => res.json(swaggerDocument));
+app.get('/api/v1/docs/swagger.json', (req, res) => res.json(swaggerDocument));
+app.get('/docs', (req, res) => res.redirect('/api-docs'));
 
 // Health check with DB test
 app.get('/api/health', async (req, res) => {

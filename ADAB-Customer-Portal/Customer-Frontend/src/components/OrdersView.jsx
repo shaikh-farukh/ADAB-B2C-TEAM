@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { OrderAPI } from '../services/api';
 
 /**
  * OrdersView Component (Day 4 Frontend Task 1)
@@ -25,6 +26,9 @@ export default function OrdersView({
   const [cancellingOrderId, setCancellingOrderId] = useState(null);
   const [reorderingOrderId, setReorderingOrderId] = useState(null);
   const [cancelModalOrder, setCancelModalOrder] = useState(null);
+  const [cancelPreviewData, setCancelPreviewData] = useState(null);
+  const [loadingCancelPreview, setLoadingCancelPreview] = useState(false);
+  const [cancelReason, setCancelReason] = useState('Found a better price elsewhere');
 
   // Sync currentView when initialView prop changes
   useEffect(() => {
@@ -119,14 +123,40 @@ export default function OrdersView({
     );
   };
 
-  // Handle Cancel confirmation
+  // Handle Cancel Click with Phase 4 Preview
+  const handleCancelClick = async (order, e) => {
+    if (e) e.stopPropagation();
+    setCancelModalOrder(order);
+    setCancelPreviewData(null);
+    try {
+      setLoadingCancelPreview(true);
+      const res = await OrderAPI.cancelPreview(order.id);
+      if (res?.data) {
+        setCancelPreviewData(res.data);
+        if (res.data.cancellation_reasons?.length > 0) {
+          setCancelReason(res.data.cancellation_reasons[0]);
+        }
+      }
+    } catch (err) {
+      console.warn('Cancel preview notice:', err.message);
+    } finally {
+      setLoadingCancelPreview(false);
+    }
+  };
+
+  // Handle Cancel confirmation with refund & inventory restock
   const handleConfirmCancel = async () => {
     if (!cancelModalOrder) return;
     try {
       setCancellingOrderId(cancelModalOrder.id);
-      await onCancelOrder(cancelModalOrder.id);
+      if (typeof onCancelOrder === 'function') {
+        await onCancelOrder(cancelModalOrder.id, cancelReason);
+      } else {
+        await OrderAPI.cancelConfirm(cancelModalOrder.id, { reason: cancelReason });
+      }
       showToast(`✓ Order #${cancelModalOrder.order_number || cancelModalOrder.id.slice(0, 8)} cancelled`);
       setCancelModalOrder(null);
+      if (onRefresh) onRefresh();
     } catch (err) {
       showToast(`⚠️ Cancellation failed: ${err.message}`);
     } finally {
@@ -134,11 +164,15 @@ export default function OrdersView({
     }
   };
 
-  // Handle Reorder action
+  // Handle Reorder action with Phase 4 Validation
   const handleReorderClick = async (order, e) => {
     e.stopPropagation();
     try {
       setReorderingOrderId(order.id);
+      const valRes = await OrderAPI.validateReorder(order.id).catch(() => null);
+      if (valRes?.data?.unavailable_items?.length > 0) {
+        showToast(`⚠️ Notice: ${valRes.data.unavailable_items.length} item(s) are currently out of stock`);
+      }
       await onReorder(order.id);
       showToast(`🎉 Items re-added to your cart!`);
     } catch (err) {
@@ -270,7 +304,8 @@ export default function OrdersView({
                 const storeName =
                   order.seller_orders?.[0]?.store_name ||
                   order.seller_orders?.[0]?.seller_name ||
-                  'Shabbir Grocery Shop';
+                  order.store_name ||
+                  'Verified Store';
                 const orderNum =
                   order.order_number ||
                   (order.id ? order.id.slice(0, 8).toUpperCase() : `ORD-${idx + 1000}`);
@@ -331,10 +366,7 @@ export default function OrdersView({
                           </span>
                           <button
                             type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setCancelModalOrder(order);
-                            }}
+                            onClick={(e) => handleCancelClick(order, e)}
                             className="text-red-600 hover:text-red-700 font-bold bg-white/80 hover:bg-white border border-red-200 px-3 py-1 rounded-lg transition-colors cursor-pointer text-[11px]"
                           >
                             Cancel order
@@ -376,10 +408,7 @@ export default function OrdersView({
                       <div className="mt-2 pt-2 border-t border-gray-50 flex justify-end">
                         <button
                           type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setCancelModalOrder(order);
-                          }}
+                          onClick={(e) => handleCancelClick(order, e)}
                           className="text-red-600 hover:text-red-700 font-bold text-xs cursor-pointer"
                         >
                           Cancel order
@@ -547,10 +576,7 @@ export default function OrdersView({
                   {canCancel && (
                     <button
                       type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setCancelModalOrder(order);
-                      }}
+                      onClick={(e) => handleCancelClick(order, e)}
                       className="text-red-600 hover:text-red-700 font-bold text-xs border border-red-200 hover:bg-red-50 px-3.5 py-1.5 rounded-lg transition-colors cursor-pointer shrink-0"
                     >
                       Cancel order
@@ -581,9 +607,48 @@ export default function OrdersView({
             <div className="text-center">
               <h3 className="font-black text-base text-gray-900">Cancel This Order?</h3>
               <p className="text-xs text-gray-500 mt-1">
-                Are you sure you want to cancel order #{cancelModalOrder.order_number || cancelModalOrder.id.slice(0, 8)}? Items and amounts will be updated automatically.
+                Are you sure you want to cancel order #{cancelModalOrder.order_number || cancelModalOrder.id.slice(0, 8)}?
               </p>
             </div>
+
+            {loadingCancelPreview ? (
+              <div className="py-4 text-center text-xs text-gray-500 flex items-center justify-center gap-2">
+                <i className="fa-solid fa-spinner fa-spin text-emerald-700"></i>
+                <span>Calculating refund &amp; fees...</span>
+              </div>
+            ) : cancelPreviewData && (
+              <div className="bg-emerald-50 border border-emerald-200 p-3 rounded-xl text-xs space-y-1">
+                <div className="flex justify-between font-bold text-gray-800">
+                  <span>Refund Amount:</span>
+                  <span className="text-brand-green font-mono">₹{Number(cancelPreviewData.refundable_amount || 0).toFixed(2)}</span>
+                </div>
+                <div className="text-[11px] text-gray-600">
+                  <span className="font-semibold">Destination:</span> {cancelPreviewData.refund_destination}
+                </div>
+              </div>
+            )}
+
+            {/* Select reason */}
+            <div>
+              <label className="block text-gray-700 font-extrabold text-[10px] uppercase mb-1">
+                Cancellation Reason:
+              </label>
+              <select
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                className="w-full p-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-medium text-gray-800"
+              >
+                {(cancelPreviewData?.cancellation_reasons || [
+                  'Found a better price elsewhere',
+                  'Ordered by mistake',
+                  'Delivery time is too long',
+                  'Changed my mind'
+                ]).map((r, idx) => (
+                  <option key={idx} value={r}>{r}</option>
+                ))}
+              </select>
+            </div>
+
             <div className="flex gap-2 pt-2">
               <button
                 type="button"

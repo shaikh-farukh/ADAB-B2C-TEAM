@@ -15,5 +15,15 @@ router.get('/:id/invoice', orderController.getOrderInvoice);
 router.patch('/:id/status', orderController.updateOrderStatus);
 router.post('/:id/status', orderController.updateOrderStatus);
 
+// Phase 4 Enterprise Order Endpoints
+router.get('/:id/payment', orderController.getOrderPayment);
+router.get('/:id/invoice/download', orderController.downloadInvoice);
+router.post('/:id/cancel/preview', orderController.cancelPreview);
+router.post('/:id/cancel/confirm', orderController.cancelConfirm);
+router.post('/:id/reorder/validate', orderController.validateReorder);
+router.get('/:id/items', orderController.getOrderItems);
+router.get('/:id/shipments/:shipmentId', orderController.getShipmentPackage);
+router.get('/:id/delivery-eta', orderController.getOrderDeliveryEta);
+
 module.exports = router;
 

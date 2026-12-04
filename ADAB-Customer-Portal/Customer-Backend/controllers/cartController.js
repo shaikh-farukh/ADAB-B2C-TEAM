@@ -44,7 +44,7 @@ async function getCart(req, res) {
     const cart = await cartService.getOrCreateCart({ customerId, sessionToken });
     const items = await cartService.getCartItems(cart.id);
     const summary = await checkoutService.calculateCheckoutPreview(cart.id, {
-      deliverySpeed: cart.delivery_speed || 'EXPRESS_30M',
+      deliverySpeed: cart.delivery_speed || 'STANDARD',
       couponCode: cart.coupon_code || null
     });
 
@@ -92,7 +92,7 @@ async function addItem(req, res) {
     const item = await cartService.addItemToCart(cart.id, listing_id, qtyCheck.value);
     const items = await cartService.getCartItems(cart.id);
     const summary = await checkoutService.calculateCheckoutPreview(cart.id, {
-      deliverySpeed: cart.delivery_speed || 'EXPRESS_30M',
+      deliverySpeed: cart.delivery_speed || 'STANDARD',
       couponCode: cart.coupon_code || null
     });
 
@@ -215,7 +215,7 @@ async function getCartSummary(req, res) {
       if (cartRes.rows.length > 0) cart = cartRes.rows[0];
     }
 
-    const effectiveSpeed = deliverySpeed || cart?.delivery_speed || 'EXPRESS_30M';
+    const effectiveSpeed = deliverySpeed || cart?.delivery_speed || 'STANDARD';
     const effectiveCoupon = couponCode !== null && couponCode !== undefined ? couponCode : (cart?.coupon_code || null);
 
     const summary = await checkoutService.calculateCheckoutPreview(targetCartId, {
@@ -406,7 +406,7 @@ async function mergeCart(req, res) {
     const cart = await cartService.getOrCreateCart({ customerId, sessionToken });
     const items = await cartService.getCartItems(cart.id);
     const summary = await checkoutService.calculateCheckoutPreview(cart.id, {
-      deliverySpeed: cart.delivery_speed || 'EXPRESS_30M',
+      deliverySpeed: cart.delivery_speed || 'STANDARD',
       couponCode: cart.coupon_code || null
     });
 
@@ -450,6 +450,224 @@ async function getAvailableCoupons(req, res) {
   }
 }
 
+/**
+ * Phase 1 Enterprise Cart APIs:
+ * 1. GET /api/v1/cart/items - Get cart items with seller grouping
+ * 2. POST /api/v1/cart/items/bulk - Add or update multiple cart items atomically
+ * 3. POST /api/v1/cart/items/merge - Merge guest cart into authenticated cart
+ * 4. DELETE /api/v1/cart/items - Clear entire cart
+ * 5. POST /api/v1/cart/validate-stock - Pre-checkout real-time warehouse inventory check
+ * 6. POST /api/v1/cart/estimate-delivery - Estimate delivery charges per seller based on pincode
+ */
+
+// 1. GET /api/v1/cart/items: Get cart items with seller grouping
+async function getGroupedItems(req, res) {
+  try {
+    const { customerId, sessionToken } = resolveSession(req);
+    const cart = await cartService.getOrCreateCart({ customerId, sessionToken });
+    const grouped = await cartService.getGroupedCartItems(cart.id);
+
+    res.setHeader('X-Session-Token', cart.session_token);
+    return res.json({
+      status: 'success',
+      data: {
+        cart_id: cart.id,
+        session_token: cart.session_token,
+        items: grouped.items,
+        sellers: grouped.sellers,
+        summary: grouped.summary
+      }
+    });
+  } catch (error) {
+    console.error('Error fetching grouped cart items:', error.message);
+    const { statusCode, response } = formatError(error);
+    return res.status(statusCode).json(response);
+  }
+}
+
+// 2. POST /api/v1/cart/items/bulk: Add or update multiple cart items atomically
+async function bulkAddItems(req, res) {
+  try {
+    const { items } = req.body || {};
+    if (!items || !Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'items array is required and must contain at least one item { listing_id, quantity }'
+      });
+    }
+
+    const { customerId, sessionToken } = resolveSession(req);
+    const cart = await cartService.getOrCreateCart({ customerId, sessionToken });
+
+    const updated = await cartService.bulkAddOrUpdateItems(cart.id, items, { customerId, sessionToken });
+    const grouped = await cartService.getGroupedCartItems(cart.id);
+
+    res.setHeader('X-Session-Token', cart.session_token);
+    return res.status(201).json({
+      status: 'success',
+      message: `${updated.length} items added/updated in cart`,
+      data: {
+        cart_id: cart.id,
+        updated_count: updated.length,
+        items: grouped.items,
+        sellers: grouped.sellers,
+        summary: grouped.summary
+      }
+    });
+  } catch (error) {
+    console.error('Error in bulk add items:', error.message);
+    const { statusCode, response } = formatError(error);
+    return res.status(statusCode).json(response);
+  }
+}
+
+// 3. POST /api/v1/cart/items/merge: Merge guest cart into authenticated cart
+async function mergeGuestCartItems(req, res) {
+  try {
+    const { customerId, sessionToken } = resolveSession(req);
+    const guestToken = req.body?.guest_session_token || sessionToken;
+
+    if (!customerId) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'customer_id is required to merge a guest cart into an account'
+      });
+    }
+
+    if (!guestToken) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'session_token or guest_session_token is required to merge guest cart'
+      });
+    }
+
+    const cart = await cartService.getOrCreateCart({ customerId, sessionToken: guestToken });
+    const grouped = await cartService.getGroupedCartItems(cart.id);
+
+    await cartService.recordCartEvent({
+      cartId: cart.id,
+      customerId,
+      action: 'MERGE_GUEST_CART',
+      payload: { guestToken, itemsCount: grouped.items.length }
+    });
+
+    res.setHeader('X-Session-Token', cart.session_token);
+    return res.json({
+      status: 'success',
+      message: 'Guest cart items successfully merged into your customer account',
+      data: {
+        cart_id: cart.id,
+        customer_id: customerId,
+        session_token: cart.session_token,
+        items: grouped.items,
+        sellers: grouped.sellers,
+        summary: grouped.summary
+      }
+    });
+  } catch (error) {
+    console.error('Error merging guest cart:', error.message);
+    const { statusCode, response } = formatError(error);
+    return res.status(statusCode).json(response);
+  }
+}
+
+// 4. DELETE /api/v1/cart/items: Clear entire cart
+async function clearCartItems(req, res) {
+  try {
+    const { customerId, sessionToken } = resolveSession(req);
+    const cart = await cartService.getOrCreateCart({ customerId, sessionToken });
+
+    await cartService.clearCart(cart.id, { customerId, sessionToken });
+
+    return res.json({
+      status: 'success',
+      message: 'All items removed from cart successfully',
+      data: {
+        cart_id: cart.id,
+        items: [],
+        sellers: [],
+        summary: {
+          total_items: 0,
+          total_unique_items: 0,
+          subtotal: 0,
+          total_delivery_fee: 0,
+          grand_total: 0
+        }
+      }
+    });
+  } catch (error) {
+    console.error('Error clearing cart:', error.message);
+    const { statusCode, response } = formatError(error);
+    return res.status(statusCode).json(response);
+  }
+}
+
+// 5. POST /api/v1/cart/validate-stock: Pre-checkout real-time warehouse inventory check
+async function validateStock(req, res) {
+  try {
+    const { customerId, sessionToken } = resolveSession(req);
+    const cartId = req.body?.cart_id || req.query?.cart_id;
+    let targetCartId = cartId;
+
+    if (!targetCartId) {
+      const cart = await cartService.getOrCreateCart({ customerId, sessionToken });
+      targetCartId = cart.id;
+    }
+
+    const validation = await cartService.validateCartInventory(targetCartId);
+
+    await cartService.recordCartEvent({
+      cartId: targetCartId,
+      customerId,
+      action: 'VALIDATE_STOCK',
+      payload: { isValid: validation.is_valid, issuesCount: validation.issues_count }
+    });
+
+    return res.json({
+      status: 'success',
+      data: validation
+    });
+  } catch (error) {
+    console.error('Error validating cart stock:', error.message);
+    const { statusCode, response } = formatError(error);
+    return res.status(statusCode).json(response);
+  }
+}
+
+// 6. POST /api/v1/cart/estimate-delivery: Estimate delivery charges per seller based on pincode
+async function estimateDeliveryCharges(req, res) {
+  try {
+    const { customerId, sessionToken } = resolveSession(req);
+    const body = req.body || {};
+    const pincode = body.pincode || req.query?.pincode;
+    const deliverySpeed = body.delivery_speed || req.query?.delivery_speed || body.deliverySpeed || body.speed || 'STANDARD';
+
+    if (!pincode) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'A 6-digit destination pincode is required to estimate delivery charges'
+      });
+    }
+
+    let targetCartId = body.cart_id || req.query?.cart_id;
+    if (!targetCartId) {
+      const cart = await cartService.getOrCreateCart({ customerId, sessionToken });
+      targetCartId = cart.id;
+    }
+
+    const estimate = await cartService.estimateDelivery(targetCartId, { pincode, deliverySpeed });
+
+    return res.json({
+      status: 'success',
+      data: estimate
+    });
+  } catch (error) {
+    console.error('Error estimating delivery:', error.message);
+    const { statusCode, response } = formatError(error);
+    return res.status(statusCode).json(response);
+  }
+}
+
 module.exports = {
   getCart,
   addItem,
@@ -460,5 +678,12 @@ module.exports = {
   applyCoupon,
   removeCoupon,
   getAvailableCoupons,
-  mergeCart
+  mergeCart,
+  // Phase 1 Enterprise Cart Handlers
+  getGroupedItems,
+  bulkAddItems,
+  mergeGuestCartItems,
+  clearCartItems,
+  validateStock,
+  estimateDeliveryCharges
 };

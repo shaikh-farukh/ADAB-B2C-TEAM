@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api/api';
 import { Store, Star, MapPin, Truck, ChevronRight, Search, ShieldCheck, RefreshCw, AlertCircle } from 'lucide-react';
 
-export default function ShopsPage({ onNavigate }) {
+export default function ShopsPage({ onNavigate, selectedAddress }) {
   const [stores, setStores] = useState([]);
   const [loading, setLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
@@ -33,7 +33,13 @@ export default function ShopsPage({ onNavigate }) {
     }
 
     try {
-      const res = await api.get('/catalog/sellers');
+      const locationParams = {};
+      if (selectedAddress?.latitude) locationParams.latitude = selectedAddress.latitude;
+      if (selectedAddress?.longitude) locationParams.longitude = selectedAddress.longitude;
+      if (selectedAddress?.pincode) locationParams.pincode = selectedAddress.pincode;
+      if (selectedAddress?.city) locationParams.city = selectedAddress.city;
+
+      const res = await api.get('/catalog/sellers', { params: locationParams });
       if (!isMountedRef.current) return;
       const list = res.data?.data ?? res.data;
       setStores(Array.isArray(list) ? list : []);
@@ -50,20 +56,21 @@ export default function ShopsPage({ onNavigate }) {
         setLoading(false);
       }
     }
-  }, []);
+  }, [selectedAddress]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchStores(false);
   }, [fetchStores]);
 
-  const storeImages = [
-    'https://images.unsplash.com/photo-1578916171728-46686eac8d58?auto=format&fit=crop&w=600&q=80',
-    'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=600&q=80',
-    'https://images.unsplash.com/photo-1604719312566-8912e9227c6a?auto=format&fit=crop&w=600&q=80',
-    'https://images.unsplash.com/photo-1583258292688-d0213dc5a3a8?auto=format&fit=crop&w=600&q=80',
-    'https://images.unsplash.com/photo-1534723452862-4c874018d66d?auto=format&fit=crop&w=600&q=80'
-  ];
+  const lastAddressRef = useRef(null);
+  useEffect(() => {
+    const key = selectedAddress ? `${selectedAddress.id || ''}_${selectedAddress.latitude || ''}_${selectedAddress.longitude || ''}_${selectedAddress.pincode || ''}_${selectedAddress.city || ''}` : 'guest';
+    if (lastAddressRef.current !== null && lastAddressRef.current !== key) {
+      fetchStores(true);
+    }
+    lastAddressRef.current = key;
+  }, [selectedAddress, fetchStores]);
 
   const filteredStores = stores.filter(shop => {
     const matchesSearch = !searchFilter ||
@@ -186,12 +193,20 @@ export default function ShopsPage({ onNavigate }) {
                 >
                   <div>
                     {/* Store Cover Image & Badges */}
-                    <div className="relative h-40 bg-gray-100 overflow-hidden">
-                      <img
-                        src={shop.image || storeImages[i % storeImages.length]}
-                        alt={shop.name}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                      />
+                    <div className="relative h-40 bg-gradient-to-br from-emerald-800 via-[#18753C] to-teal-900 overflow-hidden">
+                      {shop.image ? (
+                        <img
+                          src={shop.image}
+                          alt={shop.name}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex flex-col items-center justify-center p-4 text-white">
+                          <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-md border border-white/30 flex items-center justify-center font-black text-lg text-white shadow-md">
+                            {(shop.name || 'Store').substring(0, 2).toUpperCase()}
+                          </div>
+                        </div>
+                      )}
                       <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent"></div>
 
                       {/* Rating Badge */}
@@ -200,10 +215,15 @@ export default function ShopsPage({ onNavigate }) {
                         <span>{shop.rating ? Number(shop.rating).toFixed(1) : '4.8'}</span>
                       </div>
 
-                      {/* Delivery Distance */}
-                      <div className="absolute top-3 right-3 bg-black/60 backdrop-blur-sm text-white px-2.5 py-1 rounded-full text-[10px] font-bold flex items-center gap-1">
+                      {/* Delivery Distance & Serviceable Radius */}
+                      <div className="absolute top-3 right-3 bg-black/60 backdrop-blur-sm text-white px-2.5 py-1 rounded-full text-[10px] font-bold flex items-center gap-1.5">
                         <Truck className="w-3 h-3 text-emerald-400" />
-                        <span>{shop.distance || '1.2 km'}</span>
+                        <span>{shop.distance || 'Nearby'}</span>
+                        {shop.delivery_radius_km ? (
+                          <span className="text-emerald-300 font-semibold text-[9px] border-l border-white/20 pl-1.5">
+                            ≤ {shop.delivery_radius_km} km
+                          </span>
+                        ) : null}
                       </div>
 
                       {/* Store Name overlay at image bottom */}

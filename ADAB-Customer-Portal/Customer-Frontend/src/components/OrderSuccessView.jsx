@@ -17,6 +17,15 @@ export default function OrderSuccessView({
   const [orderData, setOrderData] = useState(order || null);
   const [loadingDetails, setLoadingDetails] = useState(false);
 
+  // Auto-reset scroll to top immediately on mount
+  useEffect(() => {
+    try {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    } catch {
+      window.scrollTo(0, 0);
+    }
+  }, [order?.id]);
+
   useEffect(() => {
     if (order) {
       setOrderData(order);
@@ -113,393 +122,301 @@ export default function OrderSuccessView({
   };
 
   return (
-    <section className="page active" id="sec-order-success">
-      <div className="wrap" style={{ maxWidth: '840px', margin: '0 auto', padding: '24px 16px' }}>
+    <section className="w-full max-w-7xl 2xl:max-w-[1440px] mx-auto pb-12" id="sec-order-success">
+      <div className="w-full space-y-5 px-1 sm:px-2 md:px-4">
         
-        {/* Hero Celebration Card */}
-        <div style={{
-          background: 'linear-gradient(135deg, #10B981, #059669)',
-          borderRadius: '20px',
-          padding: '32px 24px',
-          color: '#ffffff',
-          textAlign: 'center',
-          boxShadow: '0 12px 30px rgba(16, 185, 129, 0.25)',
-          marginBottom: '24px',
-          position: 'relative',
-          overflow: 'hidden'
-        }}>
-          <div style={{
-            width: '64px',
-            height: '64px',
-            background: 'rgba(255,255,255,0.2)',
-            borderRadius: '50%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: '32px',
-            margin: '0 auto 16px',
-            border: '2px solid rgba(255,255,255,0.4)'
-          }}>
-            ✓
-          </div>
-          <h1 style={{ fontSize: '28px', fontWeight: '800', margin: '0 0 8px', letterSpacing: '-0.02em' }}>
-            Order Placed Successfully! 🎉
-          </h1>
-          <p style={{ fontSize: '15px', color: '#D1FAE5', margin: '0 auto', maxWidth: '520px', lineHeight: 1.5 }}>
-            Thank you for shopping on ADAB! Your multi-seller order has been received and routed to the respective store fulfillment queues.
-          </p>
+        {/* Hero Celebration Card - Full container width with rich emerald gradient */}
+        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-600 p-6 sm:p-8 text-white shadow-xl shadow-emerald-600/20">
+          <div className="pointer-events-none absolute -right-12 -top-12 h-64 w-64 rounded-full bg-white/10 blur-2xl"></div>
+          <div className="pointer-events-none absolute -bottom-12 -left-12 h-64 w-64 rounded-full bg-emerald-400/20 blur-2xl"></div>
 
-          {/* Quick ETA Badge */}
-          <div style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '8px',
-            background: '#ffffff',
-            color: '#065F46',
-            fontWeight: '700',
-            fontSize: '13px',
-            borderRadius: '999px',
-            padding: '6px 16px',
-            marginTop: '18px',
-            boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
-          }}>
-            <span>⚡ Estimated Delivery:</span>
-            <span>14–30 Mins Express</span>
-          </div>
-        </div>
-
-        {/* Primary Meta Grid */}
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-          gap: '14px',
-          marginBottom: '20px'
-        }}>
-          {/* Order Reference Card */}
-          <div style={{
-            background: '#ffffff',
-            border: '1px solid #E2E8F0',
-            borderRadius: '16px',
-            padding: '18px',
-            boxShadow: '0 2px 6px rgba(15, 23, 42, 0.04)'
-          }}>
-            <div style={{ fontSize: '11px', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '6px' }}>
-              Order Reference ID
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-              <span style={{ fontSize: '16px', fontWeight: '800', color: '#0F172A', fontFamily: 'monospace' }}>
-                {orderNumber}
-              </span>
-              <button
-                type="button"
-                onClick={handleCopyOrderId}
-                style={{
-                  background: copied ? '#ECFDF5' : '#F1F5F9',
-                  color: copied ? '#059669' : '#475569',
-                  border: 'none',
-                  borderRadius: '6px',
-                  padding: '4px 8px',
-                  fontSize: '11px',
-                  fontWeight: '700',
-                  cursor: 'pointer'
-                }}
-              >
-                {copied ? '✓ Copied' : 'Copy'}
-              </button>
-            </div>
-            <div style={{ fontSize: '11px', color: '#94A3B8', marginTop: '6px', fontFamily: 'monospace', wordBreak: 'break-all' }}>
-              Ref: {orderId}
-            </div>
-            <div style={{ marginTop: '10px' }}>
-              <span style={{
-                background: '#ECFDF5',
-                color: '#059669',
-                borderRadius: '6px',
-                padding: '3px 8px',
-                fontSize: '11px',
-                fontWeight: '800'
-              }}>
-                ● {orderStatus}
-              </span>
-            </div>
-          </div>
-
-          {/* Payment Method Card */}
-          <div style={{
-            background: '#ffffff',
-            border: '1px solid #E2E8F0',
-            borderRadius: '16px',
-            padding: '18px',
-            boxShadow: '0 2px 6px rgba(15, 23, 42, 0.04)'
-          }}>
-            <div style={{ fontSize: '11px', fontWeight: '800', color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '6px' }}>
-              Payment Information
-            </div>
-            <div style={{ fontSize: '15px', fontWeight: '800', color: '#0F172A' }}>
-              {paymentMethod.replace(/_/g, ' ')}
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '6px' }}>
-              <span style={{ fontSize: '18px', fontWeight: '900', color: '#059669' }}>
-                ₹{grandTotal.toFixed(2)}
-              </span>
-              <span style={{
-                background: isPaid ? '#ECFDF5' : '#FEF3C7',
-                color: isPaid ? '#059669' : '#D97706',
-                borderRadius: '6px',
-                padding: '2px 8px',
-                fontSize: '11px',
-                fontWeight: '800'
-              }}>
-                {isPaid ? 'PAID ONLINE' : 'PAY ON DELIVERY'}
-              </span>
-            </div>
-            <div style={{ fontSize: '11px', color: '#64748B', marginTop: '8px' }}>
-              {isPaid ? 'Payment verified and transaction settled' : 'Please keep exact cash ready upon delivery'}
-            </div>
-          </div>
-        </div>
-
-        {/* Delivery Address Summary with Geocoded Coordinates */}
-        <div style={{
-          background: '#ffffff',
-          border: '1px solid #E2E8F0',
-          borderRadius: '16px',
-          padding: '20px',
-          boxShadow: '0 2px 6px rgba(15, 23, 42, 0.04)',
-          marginBottom: '20px'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-            <h3 style={{ fontSize: '15px', fontWeight: '800', color: '#0F172A', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span>📍</span> Delivery Address Summary
-            </h3>
-            <span style={{
-              background: '#F1F5F9',
-              color: '#334155',
-              fontSize: '11px',
-              fontWeight: '800',
-              padding: '3px 9px',
-              borderRadius: '999px'
-            }}>
-              {addressLabel}
-            </span>
-          </div>
-
-          <div style={{ fontSize: '14px', fontWeight: '700', color: '#1E293B', marginBottom: '4px' }}>
-            {recipientName} {recipientPhone && <span style={{ color: '#64748B', fontWeight: '400', fontSize: '13px' }}>({recipientPhone})</span>}
-          </div>
-          <p style={{ fontSize: '13px', color: '#475569', margin: '0 0 10px', lineHeight: 1.5 }}>
-            {addressLine}
-            {landmark && `, Near ${landmark}`}
-            {[city, state].filter(Boolean).length > 0 && `, ${[city, state].filter(Boolean).join(', ')}`}
-            {pincode && ` - ${pincode}`}
-          </p>
-
-          {/* Live Geocoded Coordinates Verification Pill */}
-          <div style={{
-            background: hasCoordinates ? '#ECFDF5' : '#F8FAFC',
-            border: hasCoordinates ? '1px solid #A7F3D0' : '1px solid #E2E8F0',
-            borderRadius: '10px',
-            padding: '8px 12px',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '8px',
-            fontSize: '12px',
-            color: hasCoordinates ? '#065F46' : '#64748B'
-          }}>
-            <span style={{ fontSize: '14px' }}>🧭</span>
-            <span>
-              {hasCoordinates ? (
-                <>
-                  <b>Geocoded Coordinates:</b> ({latitude.toFixed(6)}, {longitude.toFixed(6)})
-                  <span style={{ color: '#059669', marginLeft: '6px', fontWeight: '700' }}>✓ Verified Precision GPS Pin</span>
-                </>
-              ) : (
-                <span>Address geocoding synchronized with central routing</span>
-              )}
-            </span>
-          </div>
-        </div>
-
-        {/* Multi-Seller Item Breakdown */}
-        <div style={{
-          background: '#ffffff',
-          border: '1px solid #E2E8F0',
-          borderRadius: '16px',
-          padding: '20px',
-          boxShadow: '0 2px 6px rgba(15, 23, 42, 0.04)',
-          marginBottom: '24px'
-        }}>
-          <h3 style={{ fontSize: '15px', fontWeight: '800', color: '#0F172A', margin: '0 0 16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span>🛍️</span> Multi-Seller Ordered Items ({directItems.length || 'All Items'})
-          </h3>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            {storesGrouped.map((store, sIdx) => (
-              <div
-                key={store.storeId || sIdx}
-                style={{
-                  border: '1px solid #F1F5F9',
-                  borderRadius: '12px',
-                  background: '#F8FAFC',
-                  padding: '14px',
-                  borderLeft: '4px solid #10B981'
-                }}
-              >
-                {/* Store Header */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                  <div style={{ fontSize: '13px', fontWeight: '800', color: '#0F172A', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span>🏪</span> {store.storeName}
-                  </div>
-                  <span style={{
-                    fontSize: '10px',
-                    fontWeight: '800',
-                    background: '#E2E8F0',
-                    color: '#334155',
-                    borderRadius: '4px',
-                    padding: '2px 6px'
-                  }}>
-                    Store Status: {store.status}
-                  </span>
+          <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-6 text-center md:text-left">
+            <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-5">
+              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white/20 backdrop-blur-md border border-white/30 flex items-center justify-center text-3xl sm:text-4xl text-white shadow-inner shrink-0 animate-bounce">
+                ✓
+              </div>
+              <div>
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 backdrop-blur-xs text-xs font-bold text-emerald-100 mb-2">
+                  <span className="w-2 h-2 rounded-full bg-emerald-300 animate-ping"></span>
+                  <span>Order Handshake Verified</span>
                 </div>
+                <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white m-0">
+                  Order Placed Successfully! 🎉
+                </h1>
+                <p className="text-xs sm:text-sm text-emerald-100 mt-1 max-w-xl leading-relaxed">
+                  Thank you for shopping on ADAB! Your multi-seller order has been received and routed to the respective store fulfillment queues.
+                </p>
+              </div>
+            </div>
 
-                {/* Items in this store */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  {store.items && store.items.length > 0 ? (
-                    store.items.map((item, iIdx) => {
-                      const name = item.product_name || item.name || 'Product';
-                      const qty = Number(item.quantity || 1);
-                      const price = Number(item.unit_price || item.sell_price || item.price || 0);
-                      const lineTotal = Number(item.total_price || (price * qty));
-                      return (
-                        <div
-                          key={item.id || item.order_item_id || iIdx}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            background: '#ffffff',
-                            borderRadius: '8px',
-                            padding: '8px 12px',
-                            border: '1px solid #E2E8F0',
-                            fontSize: '12px'
-                          }}
-                        >
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <span style={{
-                              background: '#ECFDF5',
-                              color: '#065F46',
-                              fontWeight: '800',
-                              padding: '2px 6px',
-                              borderRadius: '4px',
-                              fontSize: '11px'
-                            }}>
-                              {qty}x
-                            </span>
-                            <span style={{ fontWeight: '600', color: '#1E293B' }}>{name}</span>
-                          </div>
-                          <div style={{ fontWeight: '700', color: '#0F172A' }}>
-                            ₹{lineTotal.toFixed(2)}
-                            {qty > 1 && (
-                              <span style={{ color: '#94A3B8', fontWeight: '400', fontSize: '10px', marginLeft: '4px' }}>
-                                (₹{price.toFixed(2)} ea)
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })
-                  ) : (
-                    <div style={{ fontSize: '12px', color: '#64748B', fontStyle: 'italic' }}>
-                      Items dispatched per store allocation.
+            {/* Quick ETA & Speed Pill */}
+            <div className="shrink-0 flex flex-col sm:flex-row md:flex-col items-center sm:items-end gap-2.5">
+              <div className="inline-flex items-center gap-2 bg-white text-emerald-900 font-extrabold text-xs sm:text-sm rounded-2xl px-4 py-2.5 shadow-md">
+                <span className="text-amber-500 text-sm">⚡</span>
+                <span>Estimated Delivery:</span>
+                <span className="text-emerald-700 font-black">14–30 Mins Express</span>
+              </div>
+              <div className="text-[11px] text-emerald-100 font-semibold flex items-center gap-2">
+                <span>Riders assigned upon packaging</span>
+                <span>•</span>
+                <span className="bg-emerald-700/60 px-2 py-0.5 rounded-md font-bold uppercase tracking-wider text-[10px]">
+                  ● {orderStatus}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Responsive 2-Column Dashboard Grid: Uses proper side blank space and avoids scroll fatigue */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 xl:gap-6 items-start">
+          
+          {/* ========================================================= */}
+          {/* LEFT RAIL (lg:col-span-7 xl:col-span-7): Items & Delivery */}
+          {/* ========================================================= */}
+          <div className="lg:col-span-7 xl:col-span-7 space-y-5">
+            
+            {/* Multi-Seller Item Breakdown Card */}
+            <div className="bg-white rounded-3xl p-5 sm:p-6 border border-gray-100 shadow-sm space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+                <h3 className="text-sm sm:text-base font-extrabold text-gray-900 flex items-center gap-2 m-0">
+                  <span className="text-lg">🛍️</span>
+                  <span>Multi-Seller Ordered Items ({directItems.length || 'All Items'})</span>
+                </h3>
+                <span className="text-xs font-bold text-gray-500 bg-gray-100 px-2.5 py-1 rounded-full">
+                  {storesGrouped.length} {storesGrouped.length === 1 ? 'Store' : 'Stores'}
+                </span>
+              </div>
+
+              <div className="space-y-4">
+                {storesGrouped.map((store, sIdx) => (
+                  <div
+                    key={store.storeId || sIdx}
+                    className="rounded-2xl border border-gray-100 bg-slate-50/70 p-4 border-l-4 border-l-emerald-500 space-y-3"
+                  >
+                    {/* Store Header */}
+                    <div className="flex justify-between items-center">
+                      <div className="text-xs sm:text-sm font-extrabold text-gray-900 flex items-center gap-1.5">
+                        <span>🏪</span>
+                        <span>{store.storeName}</span>
+                      </div>
+                      <span className="text-[10px] font-extrabold bg-slate-200 text-slate-700 rounded-md px-2 py-0.5">
+                        Store Status: {store.status}
+                      </span>
                     </div>
+
+                    {/* Items in this store */}
+                    <div className="space-y-2">
+                      {store.items && store.items.length > 0 ? (
+                        store.items.map((item, iIdx) => {
+                          const name = item.product_name || item.name || 'Product';
+                          const qty = Number(item.quantity || 1);
+                          const price = Number(item.unit_price || item.sell_price || item.price || 0);
+                          const lineTotal = Number(item.total_price || (price * qty));
+                          return (
+                            <div
+                              key={item.id || item.order_item_id || iIdx}
+                              className="flex items-center justify-between bg-white rounded-xl p-3 border border-gray-100 text-xs shadow-2xs"
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0 flex-1 pr-2">
+                                <span className="bg-emerald-50 text-emerald-800 font-extrabold px-2 py-0.5 rounded-md text-[11px] shrink-0 border border-emerald-100">
+                                  {qty}x
+                                </span>
+                                <span className="font-semibold text-gray-800 truncate">{name}</span>
+                              </div>
+                              <div className="font-extrabold text-gray-900 text-right shrink-0">
+                                <span>₹{lineTotal.toFixed(2)}</span>
+                                {qty > 1 && (
+                                  <span className="text-gray-400 font-normal text-[10px] ml-1">
+                                    (₹{price.toFixed(2)} ea)
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })
+                      ) : (
+                        <div className="text-xs text-gray-500 italic p-2 bg-white rounded-xl">
+                          Items dispatched per store allocation.
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Delivery Address Summary with Geocoded Coordinates Card */}
+            <div className="bg-white rounded-3xl p-5 sm:p-6 border border-gray-100 shadow-sm space-y-3.5">
+              <div className="flex items-center justify-between pb-2 border-b border-gray-100">
+                <h3 className="text-sm sm:text-base font-extrabold text-gray-900 flex items-center gap-2 m-0">
+                  <span className="text-lg">📍</span>
+                  <span>Delivery Address Summary</span>
+                </h3>
+                <span className="bg-slate-100 text-slate-700 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full">
+                  {addressLabel}
+                </span>
+              </div>
+
+              <div>
+                <div className="text-sm font-bold text-gray-900">
+                  {recipientName} {recipientPhone && <span className="text-gray-500 font-normal text-xs">({recipientPhone})</span>}
+                </div>
+                <p className="text-xs text-gray-600 mt-1 leading-relaxed">
+                  {addressLine}
+                  {landmark && `, Near ${landmark}`}
+                  {[city, state].filter(Boolean).length > 0 && `, ${[city, state].filter(Boolean).join(', ')}`}
+                  {pincode && ` - ${pincode}`}
+                </p>
+              </div>
+
+              {/* Live Geocoded Coordinates Verification Pill */}
+              <div className={`rounded-xl p-3 flex items-start sm:items-center gap-2 text-xs border ${
+                hasCoordinates
+                  ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
+                  : 'bg-slate-50 border-slate-200 text-slate-600'
+              }`}>
+                <span className="text-base shrink-0">🧭</span>
+                <div className="leading-snug">
+                  {hasCoordinates ? (
+                    <>
+                      <span className="font-bold">Geocoded Coordinates:</span> ({latitude.toFixed(6)}, {longitude.toFixed(6)})
+                      <span className="text-emerald-700 ml-1.5 font-extrabold">✓ Verified Precision GPS Pin</span>
+                    </>
+                  ) : (
+                    <span>Address geocoding synchronized with central routing</span>
                   )}
                 </div>
               </div>
-            ))}
+            </div>
+
           </div>
-        </div>
 
-        {/* Action Buttons */}
-        <div style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          gap: '12px',
-          justifyContent: 'center',
-          marginTop: '8px'
-        }}>
-          {onTrackOrder && (
-            <button
-              type="button"
-              onClick={() => onTrackOrder(orderData)}
-              style={{
-                flex: '1 1 200px',
-                background: '#10B981',
-                color: '#ffffff',
-                border: 'none',
-                borderRadius: '12px',
-                padding: '14px 20px',
-                fontSize: '14px',
-                fontWeight: '800',
-                cursor: 'pointer',
-                boxShadow: '0 4px 12px rgba(16, 185, 129, 0.3)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                transition: 'all 0.2s ease'
-              }}
-            >
-              <span>🛵</span> Track Live Delivery
-            </button>
-          )}
+          {/* ========================================================= */}
+          {/* RIGHT RAIL (lg:col-span-5 xl:col-span-5): Sticky Actions  */}
+          {/* ========================================================= */}
+          <div className="lg:col-span-5 xl:col-span-5 space-y-4 lg:sticky lg:top-20">
+            
+            {/* Quick Actions (At TOP of right rail: NO SCROLLING NEEDED!) */}
+            <div className="bg-white rounded-3xl p-5 border border-gray-100 shadow-sm space-y-3">
+              <div className="font-extrabold text-sm text-gray-900 flex items-center justify-between pb-2 border-b border-gray-100">
+                <div className="flex items-center gap-1.5">
+                  <i className="fa-solid fa-bolt text-amber-500"></i>
+                  <span>Quick Actions</span>
+                </div>
+                <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">
+                  Active Order
+                </span>
+              </div>
 
-          {onViewOrders && (
-            <button
-              type="button"
-              onClick={onViewOrders}
-              style={{
-                flex: '1 1 180px',
-                background: '#ffffff',
-                color: '#1E293B',
-                border: '1px solid #CBD5E1',
-                borderRadius: '12px',
-                padding: '14px 20px',
-                fontSize: '14px',
-                fontWeight: '700',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px'
-              }}
-            >
-              <span>📦</span> View All Orders
-            </button>
-          )}
+              <div className="space-y-2.5">
+                {onTrackOrder && (
+                  <button
+                    type="button"
+                    onClick={() => onTrackOrder(orderData)}
+                    className="w-full bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl py-3 px-4 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md shadow-emerald-600/20 transition cursor-pointer"
+                  >
+                    <span className="text-base">🛵</span>
+                    <span>Track Live Delivery</span>
+                  </button>
+                )}
 
-          {onContinueShopping && (
-            <button
-              type="button"
-              onClick={onContinueShopping}
-              style={{
-                flex: '1 1 160px',
-                background: '#F1F5F9',
-                color: '#475569',
-                border: 'none',
-                borderRadius: '12px',
-                padding: '14px 20px',
-                fontSize: '14px',
-                fontWeight: '700',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px'
-              }}
-            >
-              <span>🛍️</span> Continue Shopping
-            </button>
-          )}
+                {onViewOrders && (
+                  <button
+                    type="button"
+                    onClick={onViewOrders}
+                    className="w-full bg-white hover:bg-gray-50 text-gray-800 border border-gray-200 rounded-2xl py-2.5 px-4 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+                  >
+                    <span className="text-sm">📦</span>
+                    <span>View All Orders</span>
+                  </button>
+                )}
+
+                {onContinueShopping && (
+                  <button
+                    type="button"
+                    onClick={onContinueShopping}
+                    className="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-2xl py-2.5 px-4 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+                  >
+                    <span className="text-sm">🛍️</span>
+                    <span>Continue Shopping</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Order Reference Card */}
+            <div className="bg-white rounded-3xl p-5 border border-gray-100 shadow-sm space-y-3">
+              <div className="text-[11px] font-extrabold text-gray-500 uppercase tracking-wider">
+                Order Reference ID
+              </div>
+              <div className="flex items-center justify-between gap-2 bg-gray-50 p-2.5 rounded-2xl border border-gray-100">
+                <span className="font-mono font-black text-sm sm:text-base text-gray-900">
+                  {orderNumber}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleCopyOrderId}
+                  className={`text-[11px] font-bold px-2.5 py-1 rounded-xl transition cursor-pointer ${
+                    copied
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : 'bg-white text-gray-700 border border-gray-200 hover:bg-gray-100'
+                  }`}
+                >
+                  {copied ? '✓ Copied' : 'Copy'}
+                </button>
+              </div>
+              <div className="text-[11px] text-gray-400 font-mono break-all">
+                Ref: {orderId}
+              </div>
+              <div className="pt-2 border-t border-gray-100 flex items-center justify-between">
+                <span className="text-xs text-gray-500">Order Status:</span>
+                <span className="bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-lg px-2.5 py-0.5 text-xs font-black">
+                  ● {orderStatus}
+                </span>
+              </div>
+            </div>
+
+            {/* Payment Information Card */}
+            <div className="bg-white rounded-3xl p-5 border border-gray-100 shadow-sm space-y-3">
+              <div className="text-[11px] font-extrabold text-gray-500 uppercase tracking-wider">
+                Payment Information
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="font-extrabold text-sm text-gray-900">
+                  {paymentMethod.replace(/_/g, ' ')}
+                </span>
+                <span className={`text-[11px] font-extrabold px-2.5 py-0.5 rounded-lg border ${
+                  isPaid
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                    : 'bg-amber-50 text-amber-800 border-amber-200'
+                }`}>
+                  {isPaid ? 'PAID ONLINE' : 'PAY ON DELIVERY'}
+                </span>
+              </div>
+              <div className="flex items-baseline justify-between pt-1">
+                <span className="text-xs text-gray-500 font-medium">Total Paid / Due:</span>
+                <span className="text-xl font-black text-emerald-700">
+                  ₹{grandTotal.toFixed(2)}
+                </span>
+              </div>
+              <div className="text-[11px] text-gray-500 bg-gray-50 p-2.5 rounded-xl border border-gray-100">
+                {isPaid
+                  ? 'Payment verified and transaction settled'
+                  : 'Please keep exact cash ready upon delivery'}
+              </div>
+            </div>
+
+            {/* Need Help Assistance Card */}
+            <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-100 text-xs text-emerald-950 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <i className="fa-solid fa-headset text-emerald-700 text-sm"></i>
+                <span className="font-semibold">Need help with this order?</span>
+              </div>
+              <span className="text-[11px] font-bold text-emerald-700">24/7 Support</span>
+            </div>
+
+          </div>
+
         </div>
 
       </div>

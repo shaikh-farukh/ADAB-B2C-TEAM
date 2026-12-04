@@ -34,7 +34,7 @@ async function runDay6BackendTests() {
       `SELECT sl.id, sl.store_id, sl.title, sl.sell_price, sl.stock_qty, s.store_name
        FROM seller_listings sl
        JOIN stores s ON sl.store_id = s.id
-       WHERE sl.is_active = true AND sl.stock_qty >= 5
+       WHERE sl.is_active = true AND (sl.approval_status = 'APPROVED' OR sl.approval_status IS NULL) AND sl.stock_qty >= 5
        ORDER BY sl.created_at DESC
        LIMIT 2`
     );

@@ -30,6 +30,13 @@
   box-sizing: border-box;
 }
 
+html {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
+  background-color: var(--surface-bg);
+}
+
 body {
   font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   background-color: var(--surface-bg);
@@ -38,6 +45,9 @@ body {
   padding: 0;
   padding-bottom: 0;
   min-height: 100vh;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
 }
 
 /* Custom scrollbars */
@@ -277,18 +287,13 @@ body {
 
 /* Layout Page Container */
 .page {
-  max-width: 540px;
+  max-width: 100%;
   margin: 0 auto;
   width: 100%;
 }
-@media (min-width: 768px) {
+@media (max-width: 899px) {
   .page {
-    max-width: 780px;
-  }
-}
-@media (min-width: 1024px) {
-  .page {
-    max-width: 1020px;
+    max-width: 100%;
   }
   .bottom-nav,
   .float-cart {
@@ -551,6 +556,8 @@ img, video, svg {
 }
 .site-nav, .site-footer {
   display: none;
+  width: 100%;
+  max-width: 100%;
 }
 .hero-copy h1 {
   font-size: clamp(24px, 4.2vw, 46px);
@@ -616,55 +623,66 @@ img, video, svg {
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
     border-bottom: 1px solid #E2E8F0;
+    width: 100%;
+    max-width: 100%;
   }
   .site-nav-inner {
+    width: 100%;
     max-width: 1440px;
     margin: 0 auto;
-    padding: 0 28px;
-    height: 68px;
+    padding: 0 16px;
+    height: 60px;
     display: flex;
     align-items: center;
-    gap: 28px;
+    justify-content: space-between;
+    gap: 10px;
+    min-width: 0;
   }
   .site-logo {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     font-weight: 800;
-    font-size: 19px;
+    font-size: 17px;
     letter-spacing: -0.02em;
     color: #064E3B;
     cursor: pointer;
     background: none;
     border: 0;
+    flex-shrink: 0;
   }
   .site-logo i {
-    width: 38px;
-    height: 38px;
-    border-radius: 12px;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
     background: linear-gradient(135deg, #047857, #10B981);
     color: #fff;
     display: flex;
     align-items: center;
     justify-content: center;
     font-style: normal;
-    font-size: 18px;
+    font-size: 16px;
+    flex-shrink: 0;
   }
   .site-links {
     display: flex;
-    gap: 4px;
+    align-items: center;
+    gap: 2px;
     flex: 1;
+    min-width: 0;
   }
   .site-link {
-    padding: 9px 16px;
-    border-radius: 12px;
-    font-size: 14px;
+    padding: 6px 10px;
+    border-radius: 10px;
+    font-size: 13px;
     font-weight: 700;
     color: #475569;
     background: none;
     border: 0;
     cursor: pointer;
     transition: all 0.15s;
+    white-space: nowrap;
+    flex-shrink: 1;
   }
   .site-link:hover {
     background: #F0FDF4;
@@ -677,23 +695,26 @@ img, video, svg {
   .site-actions {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 6px;
+    flex-shrink: 0;
   }
   .site-btn {
-    height: 40px;
-    padding: 0 14px;
+    height: 36px;
+    padding: 0 10px;
     border-radius: 999px;
     border: 1.5px solid #E2E8F0;
     background: #fff;
     font-weight: 700;
-    font-size: 13px;
+    font-size: 12px;
     color: #0F172A;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     cursor: pointer;
     transition: all 0.15s;
     position: relative;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
   .site-btn:hover {
     border-color: #10B981;
@@ -724,17 +745,19 @@ img, video, svg {
   #appHeader {
     position: relative !important;
     top: auto !important;
+    width: 100%;
+    max-width: 100%;
   }
   #appHeader .page {
-    padding: 52px 28px 60px;
+    padding: 36px 20px 44px;
   }
   #appHeader .page > div:first-child {
     display: none;
   }
   #appHeader .search-pill {
     max-width: 100%;
-    padding-top: 18px;
-    padding-bottom: 18px;
+    padding-top: 16px;
+    padding-bottom: 16px;
   }
   #appHeader .page > button:nth-of-type(1) {
     max-width: 100%;
@@ -744,20 +767,25 @@ img, video, svg {
   }
   .page {
     max-width: 1440px !important;
+    width: 100%;
   }
   main.page {
-    padding-left: 28px;
-    padding-right: 28px;
+    padding-left: 20px;
+    padding-right: 20px;
+    width: 100%;
   }
   #sec-home {
-    padding-top: 32px;
+    padding-top: 24px;
   }
   .subpage-header {
-    top: 68px;
-    padding-left: max(24px, calc((100% - 1384px) / 2));
-    padding-right: max(24px, calc((100% - 1384px) / 2));
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    top: 60px;
+    padding-left: max(16px, calc((100% - 1384px) / 2));
+    padding-right: max(16px, calc((100% - 1384px) / 2));
   }
-  #sec-cart, #sec-orders, #sec-track, #sec-orderhistory,
+  #sec-orders, #sec-orderhistory,
   #sec-returns, #sec-credit, #sec-points, #sec-wallet,
   #sec-favorites, #sec-reviews, #sec-messages, #sec-notifications,
   #sec-addresses, #sec-settings, #sec-help, #sec-faq {
@@ -765,8 +793,9 @@ img, video, svg {
     margin-left: auto;
     margin-right: auto;
   }
-  #sec-checkout {
-    max-width: 1400px;
+  #sec-cart, #sec-checkout, #sec-track {
+    max-width: 1520px;
+    width: 100%;
     margin-left: auto;
     margin-right: auto;
   }
@@ -796,10 +825,10 @@ img, video, svg {
   }
   .float-cart, .float-cart.hidden-bar {
     left: auto;
-    right: 28px;
-    bottom: 28px;
-    width: 360px;
-    max-width: 360px;
+    right: 20px;
+    bottom: 20px;
+    width: 340px;
+    max-width: 340px;
   }
   .float-cart {
     transform: none;
@@ -815,14 +844,17 @@ img, video, svg {
     background: #052E22;
     color: #A7C4B8;
     margin-top: 24px;
+    width: 100%;
+    max-width: 100%;
   }
   .site-footer-inner {
+    width: 100%;
     max-width: 1440px;
     margin: 0 auto;
-    padding: 48px 28px 28px;
+    padding: 36px 20px 24px;
     display: grid;
-    grid-template-columns: 1.6fr 1fr 1fr 1fr;
-    gap: 40px;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 28px;
   }
   .site-footer h4 {
     color: #fff;
@@ -845,6 +877,103 @@ img, video, svg {
     border-top: 1px solid rgba(255, 255, 255, 0.1);
     padding-top: 20px;
     font-size: 12px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .site-nav-inner {
+    padding: 0 24px;
+    height: 66px;
+    gap: 18px;
+  }
+  .site-logo {
+    font-size: 18px;
+    gap: 9px;
+  }
+  .site-logo i {
+    width: 36px;
+    height: 36px;
+    font-size: 17px;
+  }
+  .site-links {
+    gap: 3px;
+  }
+  .site-link {
+    padding: 8px 13px;
+    font-size: 13.5px;
+    border-radius: 12px;
+  }
+  .site-actions {
+    gap: 8px;
+  }
+  .site-btn {
+    height: 38px;
+    padding: 0 12px;
+    font-size: 13px;
+    gap: 7px;
+  }
+  #appHeader .page {
+    padding: 46px 28px 54px;
+  }
+  #appHeader .search-pill {
+    padding-top: 18px;
+    padding-bottom: 18px;
+  }
+  main.page {
+    padding-left: 28px;
+    padding-right: 28px;
+  }
+  .subpage-header {
+    top: 66px;
+    padding-left: max(24px, calc((100% - 1384px) / 2));
+    padding-right: max(24px, calc((100% - 1384px) / 2));
+  }
+  .float-cart, .float-cart.hidden-bar {
+    right: 28px;
+    bottom: 28px;
+    width: 360px;
+    max-width: 360px;
+  }
+  .site-footer-inner {
+    padding: 48px 28px 28px;
+    grid-template-columns: 1.6fr 1fr 1fr 1fr;
+    gap: 40px;
+  }
+}
+
+@media (min-width: 1380px) {
+  .site-nav-inner {
+    padding: 0 28px;
+    height: 68px;
+    gap: 28px;
+  }
+  .site-logo {
+    font-size: 19px;
+    gap: 10px;
+  }
+  .site-logo i {
+    width: 38px;
+    height: 38px;
+    font-size: 18px;
+    border-radius: 12px;
+  }
+  .site-links {
+    gap: 4px;
+  }
+  .site-link {
+    padding: 9px 16px;
+    font-size: 14px;
+  }
+  .site-actions {
+    gap: 10px;
+  }
+  .site-btn {
+    height: 40px;
+    padding: 0 14px;
+    gap: 8px;
+  }
+  #appHeader .page {
+    padding: 52px 28px 60px;
   }
 }
 

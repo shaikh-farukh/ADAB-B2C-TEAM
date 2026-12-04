@@ -3,7 +3,9 @@ import { createPortal } from 'react-dom';
 import AddressModal from './AddressModal';
 import { CustomerAPI, CheckoutAPI, PaymentAPI, RewardAPI, generateIdempotencyKey } from '../services/api';
 import { openRazorpayCheckout } from '../utils/razorpay';
+import { detectCardBrand, detectCardIssuer, formatCardNumber, formatExpiry, validateLuhn } from '../utils/cardDetector';
 import { api } from '../api/api';
+import { clearAccountCache } from '../pages/AccountPage';
 
 /**
  * Checkout Screen Component (sec-checkout)
@@ -18,9 +20,28 @@ export default function CheckoutView({
   onSelectDeliveryAddress = null,
   currentUser = null,
   pointsBalance = null,
-  onPointsRedeemed = null
+  onPointsRedeemed = null,
+  initialDeliverySpeed = null,
+  deliverySpeed: deliverySpeedProp = null
 }) {
-  const [deliverySpeed, setDeliverySpeed] = useState('fast'); // 'fast', 'same', 'pickup'
+  const resolveSpeed = (s) => {
+    if (!s) return 'fast';
+    const str = String(s).toLowerCase();
+    if (str.includes('same')) return 'same';
+    if (str.includes('pickup') || str.includes('store')) return 'pickup';
+    if (str.includes('express') || str.includes('fast') || str.includes('30m')) return 'fast';
+    if (str.includes('standard') || str.includes('std')) return 'standard';
+    return 'fast';
+  };
+
+  const incomingSpeed = deliverySpeedProp || initialDeliverySpeed || cartData?.delivery_speed || cartData?.cart?.delivery_speed;
+  const [deliverySpeed, setDeliverySpeed] = useState(() => resolveSpeed(incomingSpeed));
+
+  useEffect(() => {
+    if (deliverySpeedProp || initialDeliverySpeed) {
+      setDeliverySpeed(resolveSpeed(deliverySpeedProp || initialDeliverySpeed));
+    }
+  }, [deliverySpeedProp, initialDeliverySpeed]);
   const [paymentMethod, setPaymentMethod] = useState('card'); // 'card' (Pay Online) | 'cod'
   const [selectedOnlineChannel, setSelectedOnlineChannel] = useState('card'); // 'card' | 'netbanking' | 'wallet' | 'upi'
   
@@ -87,6 +108,18 @@ export default function CheckoutView({
 
   // Payment Method Detail States
   const [savedCards, setSavedCards] = useState([]);
+
+  // Card Payment, Saved Cards & Auto-Detection States
+  const [cardTab, setCardTab] = useState('saved'); // 'saved' | 'new'
+  const [selectedSavedCardId, setSelectedSavedCardId] = useState(null);
+  const [savedCardCvv, setSavedCardCvv] = useState('');
+  const [newCardNumber, setNewCardNumber] = useState('');
+  const [newCardName, setNewCardName] = useState('');
+  const [newCardExpiry, setNewCardExpiry] = useState('');
+  const [newCardCvv, setNewCardCvv] = useState('');
+  const [saveCardForFuture, setSaveCardForFuture] = useState(true);
+  const [savingCardState, setSavingCardState] = useState(false);
+  const [cardActionFeedback, setCardActionFeedback] = useState(null);
 
   // UPI Sub-options (GPay, PhonePe, Paytm, VPA, QR)
   const [upiSubMethod, setUpiSubMethod] = useState('apps'); // 'apps' | 'vpa' | 'qr'
@@ -224,8 +257,15 @@ export default function CheckoutView({
         CustomerAPI.getProfile().catch(() => null)
       ]);
 
-      if (cardsRes?.data && Array.isArray(cardsRes.data)) {
-        setSavedCards(cardsRes.data);
+      const rawCards = Array.isArray(cardsRes?.data) ? cardsRes.data : (Array.isArray(cardsRes) ? cardsRes : []);
+      if (rawCards.length > 0) {
+        setSavedCards(rawCards);
+        const def = rawCards.find((c) => c.is_default) || rawCards[0];
+        setSelectedSavedCardId((prev) => prev || def.id);
+        setCardTab('saved');
+      } else {
+        setSavedCards([]);
+        setCardTab('new');
       }
       if (walletRes?.data) {
         setWalletData(walletRes.data);
@@ -553,12 +593,150 @@ export default function CheckoutView({
 
   const pointsEarned = Math.floor(totalPayable / 100);
 
+  // Authoritative fallback customer user resolution for card preview & prefill
+  const userFromStorage = (() => {
+    try {
+      const raw = localStorage.getItem('adab_user');
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  })();
+
+  const effectiveName =
+    currentUser?.name ||
+    currentUser?.full_name ||
+    userFromStorage?.name ||
+    userFromStorage?.full_name ||
+    accountProfile?.name ||
+    accountProfile?.full_name ||
+    address?.recipient_name ||
+    address?.full_name ||
+    'Customer';
+
+  const registeredUserPhone =
+    currentUser?.phone ||
+    currentUser?.mobile ||
+    currentUser?.phoneNumber ||
+    userFromStorage?.phone ||
+    userFromStorage?.mobile ||
+    userFromStorage?.phoneNumber ||
+    accountProfile?.phone ||
+    '';
+
+  const effectivePhone = registeredUserPhone || address?.phone || '';
+
+  const effectiveEmail =
+    currentUser?.email ||
+    userFromStorage?.email ||
+    accountProfile?.email ||
+    address?.email ||
+    '';
+
+  // Dynamic real-time card detection properties
+  const detectedBrand = detectCardBrand(newCardNumber);
+  const detectedIssuer = detectCardIssuer(newCardNumber);
+  const isCardLuhnValid = newCardNumber.replace(/\D/g, '').length >= 13 && validateLuhn(newCardNumber);
+
+  const handleSaveNewCardDirectly = async (e) => {
+    if (e) e.preventDefault();
+    setCardActionFeedback(null);
+
+    const digits = newCardNumber.replace(/\D/g, '');
+    if (digits.length < 15) {
+      setCardActionFeedback({ type: 'error', text: 'Please enter a valid 15 or 16-digit card number.' });
+      return;
+    }
+
+    const expDigits = newCardExpiry.replace(/\D/g, '');
+    if (expDigits.length < 4) {
+      setCardActionFeedback({ type: 'error', text: 'Please enter a valid expiry date (MM/YY).' });
+      return;
+    }
+
+    const expMonth = parseInt(expDigits.slice(0, 2), 10);
+    const expYear = 2000 + parseInt(expDigits.slice(2, 4), 10);
+    if (expMonth < 1 || expMonth > 12) {
+      setCardActionFeedback({ type: 'error', text: 'Please enter a valid expiry month (01-12).' });
+      return;
+    }
+
+    const currentYear = new Date().getFullYear();
+    const currentMonth = new Date().getMonth() + 1;
+    if (expYear < currentYear || (expYear === currentYear && expMonth < currentMonth)) {
+      setCardActionFeedback({ type: 'error', text: 'Card has already expired. Please check expiry date.' });
+      return;
+    }
+
+    if (!newCardName.trim()) {
+      setCardActionFeedback({ type: 'error', text: 'Please enter the cardholder name.' });
+      return;
+    }
+
+    setSavingCardState(true);
+    try {
+      const brandObj = detectCardBrand(newCardNumber);
+      const issuerObj = detectCardIssuer(newCardNumber);
+      const providerName = issuerObj?.bankName ? `${issuerObj.bankName} - ${brandObj.displayName}` : brandObj.displayName;
+      const last4 = digits.slice(-4);
+
+      const res = await CustomerAPI.addPaymentMethod({
+        method_type: 'CARD',
+        provider: providerName,
+        token_reference: 'tok_' + brandObj.brand + '_' + last4 + '_' + Date.now(),
+        last4,
+        expiry_month: expMonth,
+        expiry_year: expYear,
+        is_default: savedCards.length === 0
+      });
+
+      const newCard = res?.data || res;
+      setSavedCards((prev) => [newCard, ...prev.filter((c) => c.id !== newCard.id)]);
+      setSelectedSavedCardId(newCard.id);
+      setCardTab('saved');
+      setCardActionFeedback({
+        type: 'success',
+        text: `✓ ${providerName} ending in ${last4} saved successfully!`
+      });
+    } catch (err) {
+      setCardActionFeedback({
+        type: 'error',
+        text: err.message || 'Failed to save card. Please try again.'
+      });
+    } finally {
+      setSavingCardState(false);
+    }
+  };
+
+  const handleDeleteSavedCard = async (cardId, e) => {
+    if (e) e.stopPropagation();
+    try {
+      if (typeof CustomerAPI.deletePaymentMethod === 'function') {
+        await CustomerAPI.deletePaymentMethod(cardId).catch(() => {});
+      }
+      setSavedCards((prev) => {
+        const filtered = prev.filter((c) => c.id !== cardId);
+        if (selectedSavedCardId === cardId) {
+          setSelectedSavedCardId(filtered.length > 0 ? filtered[0].id : null);
+          if (filtered.length === 0) setCardTab('new');
+        }
+        return filtered;
+      });
+      setCardActionFeedback({ type: 'success', text: 'Card removed successfully.' });
+    } catch (err) {
+      setCardActionFeedback({ type: 'error', text: 'Failed to remove card.' });
+    }
+  };
+
   // Comprehensive Payment Intent Initiation & Order Submission Flow (Day 3 Frontend Task 3 & Task 5)
   // Direct online payment launcher for specific Razorpay channel (card, netbanking, wallet, upi)
   const handleInitiateOnlinePayment = async (channel) => {
     setSelectedOnlineChannel(channel);
     setPaymentMethod('card');
-    await handlePlaceOrderSubmit('card', channel);
+    // If selecting UPI/NetBanking/Wallet OR card with no saved cards, directly launch Razorpay
+    if (channel !== 'card' || savedCards.length === 0) {
+      await handlePlaceOrderSubmit('card', channel);
+    }
   };
 
   const handlePlaceOrderSubmit = async (overrideMethod = null, overrideChannel = null) => {
@@ -604,26 +782,20 @@ export default function CheckoutView({
         retryCount: 0
       });
 
-      const userFromStorage = (() => {
-        try {
-          const raw = localStorage.getItem('adab_user');
-          return raw ? JSON.parse(raw) : null;
-        } catch {
-          return null;
-        }
-      })();
-      const effectiveUser = accountProfile || currentUser || userFromStorage;
-      const effectiveName = effectiveUser?.name || effectiveUser?.full_name || address.recipient_name || address.full_name || 'Customer';
-      const effectivePhone = effectiveUser?.phone || address.phone || '+919876512340';
-      const effectiveEmail = effectiveUser?.email || currentUser?.email || userFromStorage?.email || address.email || '';
-      const effectiveCustomerId = effectiveUser?.id || undefined;
+      const effectiveCustomerId =
+        currentUser?.id ||
+        userFromStorage?.id ||
+        accountProfile?.userId ||
+        accountProfile?.user_id ||
+        accountProfile?.id ||
+        undefined;
 
       const orderIdempotencyKey = generateIdempotencyKey('ord');
       const orderPayload = {
         cart_id: cartData.cart ? cartData.cart.id : undefined,
         customer_id: effectiveCustomerId,
         customer_name: effectiveName,
-        customer_phone: effectivePhone,
+        customer_phone: registeredUserPhone || effectivePhone,
         customer_email: effectiveEmail,
         delivery_address: {
           ...address,
@@ -654,6 +826,36 @@ export default function CheckoutView({
       if (simulateFailure) {
         await new Promise((r) => setTimeout(r, 700));
         throw new Error('Bank Gateway 402: Card transaction declined by issuing bank (Simulated Test).');
+      }
+
+      // Auto-save card to customer account if requested
+      if (activeMethod === 'card' && activeChannel === 'card' && saveCardForFuture && newCardNumber.replace(/\D/g, '').length >= 15) {
+        try {
+          const brandObj = detectCardBrand(newCardNumber);
+          const issuerObj = detectCardIssuer(newCardNumber);
+          const providerName = issuerObj?.bankName ? `${issuerObj.bankName} - ${brandObj.displayName}` : brandObj.displayName;
+          const last4 = newCardNumber.replace(/\D/g, '').slice(-4);
+          const expDigits = newCardExpiry.replace(/\D/g, '');
+          const expMonth = expDigits.length >= 2 ? parseInt(expDigits.slice(0, 2), 10) : 12;
+          const expYear = expDigits.length >= 4 ? 2000 + parseInt(expDigits.slice(2, 4), 10) : 2030;
+          
+          CustomerAPI.addPaymentMethod({
+            method_type: 'CARD',
+            provider: providerName,
+            token_reference: 'tok_' + brandObj.brand + '_' + last4 + '_' + Date.now(),
+            last4,
+            expiry_month: expMonth,
+            expiry_year: expYear,
+            is_default: savedCards.length === 0
+          }).then(res => {
+            const added = res?.data || res;
+            if (added && added.id) {
+              setSavedCards(prev => [added, ...prev.filter(c => c.id !== added.id)]);
+            }
+          }).catch(e => console.warn('Card tokenization note:', e));
+        } catch (e) {
+          console.warn('Silent card auto-save note:', e);
+        }
       }
 
       // CASE 1: Cash on Delivery
@@ -715,27 +917,52 @@ export default function CheckoutView({
       }));
 
       // Step C: Open official Razorpay Checkout modal targeting the selected method
-      const resolvedCustName = placedOrder?.customer?.name || placedOrder?.customer?.full_name || effectiveName;
-      const resolvedCustPhone = placedOrder?.customer?.phone || effectivePhone;
-      const resolvedCustEmail = placedOrder?.customer?.email || effectiveEmail;
+      const resolvedCustName =
+        (effectiveName && effectiveName !== 'Customer' ? effectiveName : null) ||
+        placedOrder?.customer?.name ||
+        placedOrder?.customer?.full_name ||
+        currentUser?.full_name ||
+        currentUser?.name ||
+        userFromStorage?.full_name ||
+        userFromStorage?.name ||
+        effectiveName;
+
+      const resolvedCustPhone =
+        registeredUserPhone ||
+        placedOrder?.customer?.phone ||
+        currentUser?.phone ||
+        userFromStorage?.phone ||
+        effectivePhone ||
+        address.phone ||
+        '';
+
+      const resolvedCustEmail =
+        effectiveEmail ||
+        placedOrder?.customer?.email ||
+        currentUser?.email ||
+        userFromStorage?.email ||
+        '';
 
       await openRazorpayCheckout({
         key: razorpayKeyId,
         amountPaise: Math.round(Number(placedOrder.grand_total) * 100),
         currency: 'INR',
         orderId: razorpayOrderId,
+        customerId: placedOrder.razorpay_customer_id,
         orderNumber: placedOrder.order_number,
         method: activeChannel,
         prefill: {
           name: resolvedCustName,
+          contact: resolvedCustPhone,
           phone: resolvedCustPhone,
           email: resolvedCustEmail,
+          customer_id: placedOrder.razorpay_customer_id,
           method: activeChannel
         },
         readonly: {
-          contact: true,
-          email: true,
-          name: true
+          contact: false,
+          email: false,
+          name: false
         },
         onSuccess: async (razorpayResponse) => {
           // Step D: Verify payment signature on backend
@@ -753,9 +980,27 @@ export default function CheckoutView({
                 gateway_signature: razorpayResponse.razorpay_signature,
                 intent_id: razorpayResponse.razorpay_order_id,
                 payment_gateway: 'razorpay',
-                customer_id: placedOrder.customer_id || null
+                customer_id: placedOrder.customer_id || placedOrder.customer?.id || effectiveCustomerId || null,
+                save_card: true
               }
             );
+
+            // Invalidate cache and refresh saved cards so newly saved cards immediately appear
+            try {
+              clearAccountCache();
+              if (typeof CustomerAPI.getPaymentMethods === 'function') {
+                const freshCardsRes = await CustomerAPI.getPaymentMethods();
+                const freshCards = freshCardsRes?.data || freshCardsRes || [];
+                if (Array.isArray(freshCards)) {
+                  setSavedCards(freshCards);
+                  if (freshCards.length > 0 && !selectedSavedCardId) {
+                    setSelectedSavedCardId(freshCards[0].id);
+                  }
+                }
+              }
+            } catch (cardRefreshErr) {
+              console.warn('Note refreshing saved cards post-payment:', cardRefreshErr.message);
+            }
 
             // Step 3: Verified & Paid
             setPaymentProcessing((prev) => ({
@@ -1290,138 +1535,39 @@ export default function CheckoutView({
             )}
           </div>
 
-          {/* Card 2: Step 1 - Choose Delivery Speed */}
-          <div className="bg-white rounded-3xl p-5 border border-gray-100 shadow-sm space-y-3.5">
-            <div className="font-extrabold text-sm sm:text-base text-gray-900 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-800 text-xs flex items-center justify-center font-bold">
-                  1
-                </span>
-                <span>Choose Delivery Speed</span>
+          {/* Card 2: Step 1 - Delivery Time Slot (Only shown when same day delivery is chosen in cart) */}
+          {deliverySpeed === 'same' && (
+            <div className="bg-white rounded-3xl p-5 border border-gray-100 shadow-sm space-y-3.5">
+              <div className="font-extrabold text-sm sm:text-base text-gray-900 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-800 text-xs flex items-center justify-center font-bold">
+                    1
+                  </span>
+                  <span>Select Delivery Time Slot</span>
+                  <span className="text-xs bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full font-bold">
+                    Same-Day Delivery
+                  </span>
+                </div>
+                {loadingPreview && (
+                  <span className="text-xs text-gray-400 flex items-center gap-1 font-normal">
+                    <i className="fa-solid fa-spinner fa-spin text-emerald-600"></i> Calculating fees...
+                  </span>
+                )}
               </div>
-              {loadingPreview && (
-                <span className="text-xs text-gray-400 flex items-center gap-1 font-normal">
-                  <i className="fa-solid fa-spinner fa-spin text-emerald-600"></i> Calculating fees...
-                </span>
+
+              {subtotal >= 499 && (
+                <div className="px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-bold flex items-center gap-2">
+                  <i className="fa-solid fa-gift text-brand-coral"></i>
+                  <span>🎉 Free Delivery unlocked! Your order is over ₹499.</span>
+                </div>
               )}
-            </div>
 
-            {subtotal >= 499 && (
-              <div className="px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-bold flex items-center gap-2">
-                <i className="fa-solid fa-gift text-brand-coral"></i>
-                <span>🎉 Free Delivery unlocked! Your order is over ₹499.</span>
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {/* Fast Express (14–45 min) */}
-              <button
-                type="button"
-                disabled={serviceability && !serviceability.is_serviceable}
-                onClick={() => setDeliverySpeed('fast')}
-                className={`p-3.5 rounded-2xl text-left flex justify-between items-center transition cursor-pointer relative ${
-                  serviceability && !serviceability.is_serviceable
-                    ? 'opacity-50 cursor-not-allowed border border-gray-200 bg-gray-50'
-                    : deliverySpeed === 'fast'
-                    ? 'border-2 border-brand-green bg-green-50/70 shadow-sm ring-1 ring-emerald-500'
-                    : 'border border-gray-200 bg-white hover:border-gray-300'
-                }`}
-              >
-                <div>
-                  <div className="font-extrabold text-xs sm:text-sm text-gray-900 flex items-center">
-                    <i className="fa-solid fa-bolt text-amber-500 mr-1.5"></i>
-                    Express (14–45 min)
-                  </div>
-                  <div className="text-[11px] text-gray-500 mt-0.5">
-                    {serviceability && !serviceability.is_serviceable
-                      ? 'Unavailable for this pincode'
-                      : 'Dispatched instantly by store rider'}
-                  </div>
-                </div>
-                <div className="text-right shrink-0">
-                  {subtotal >= 499 ? (
-                    <div className="flex items-center gap-1">
-                      <span className="line-through text-gray-400 text-xs">₹29</span>
-                      <span className="font-extrabold text-xs text-emerald-800 bg-emerald-100 px-1.5 py-0.5 rounded-md">
-                        FREE
-                      </span>
-                    </div>
-                  ) : (
-                    <span className="font-extrabold text-xs sm:text-sm text-emerald-800">₹29</span>
-                  )}
-                </div>
-              </button>
-
-              {/* Same Day (Flexible Slot) */}
-              <button
-                type="button"
-                disabled={serviceability && !serviceability.is_serviceable}
-                onClick={() => setDeliverySpeed('same')}
-                className={`p-3.5 rounded-2xl text-left flex justify-between items-center transition cursor-pointer ${
-                  serviceability && !serviceability.is_serviceable
-                    ? 'opacity-50 cursor-not-allowed border border-gray-200 bg-gray-50'
-                    : deliverySpeed === 'same'
-                    ? 'border-2 border-brand-green bg-green-50/70 shadow-sm ring-1 ring-emerald-500'
-                    : 'border border-gray-200 bg-white hover:border-gray-300'
-                }`}
-              >
-                <div>
-                  <div className="font-extrabold text-xs sm:text-sm text-gray-900 flex items-center">
-                    <i className="fa-solid fa-clock text-blue-500 mr-1.5"></i>
-                    Same Day (by 8 PM)
-                  </div>
-                  <div className="text-[11px] text-gray-500 mt-0.5">
-                    {selectedSlot
-                      ? `${selectedSlot.date_label} · ${selectedSlot.label}`
-                      : 'Flexible scheduled slot'}
-                  </div>
-                </div>
-                <div className="text-right shrink-0">
-                  {subtotal >= 499 ? (
-                    <div className="flex items-center gap-1">
-                      <span className="line-through text-gray-400 text-xs">₹19</span>
-                      <span className="font-extrabold text-xs text-emerald-800 bg-emerald-100 px-1.5 py-0.5 rounded-md">
-                        FREE
-                      </span>
-                    </div>
-                  ) : (
-                    <span className="font-extrabold text-xs sm:text-sm text-gray-700">₹19</span>
-                  )}
-                </div>
-              </button>
-
-              {/* Self Pickup */}
-              <button
-                type="button"
-                onClick={() => setDeliverySpeed('pickup')}
-                className={`p-3.5 rounded-2xl text-left flex justify-between items-center transition cursor-pointer sm:col-span-2 ${
-                  deliverySpeed === 'pickup'
-                    ? 'border-2 border-brand-green bg-green-50/70 shadow-sm ring-1 ring-emerald-500'
-                    : 'border border-gray-200 bg-white hover:border-gray-300'
-                }`}
-              >
-                <div>
-                  <div className="font-extrabold text-xs sm:text-sm text-gray-900 flex items-center">
-                    <i className="fa-solid fa-store text-emerald-600 mr-1.5"></i>
-                    Self Pickup from Shop
-                  </div>
-                  <div className="text-[11px] text-gray-500 mt-0.5">
-                    Ready in 10 mins · Zero queue at counter
-                  </div>
-                </div>
-                <span className="font-extrabold text-xs text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
-                  FREE
-                </span>
-              </button>
-            </div>
-
-            {/* Delivery Slot Inspection & Picker (when Same-Day speed is chosen) */}
-            {deliverySpeed === 'same' && (
-              <div className="pt-3 border-t border-gray-100 space-y-3">
+              {/* Delivery Slot Inspection & Picker */}
+              <div className="pt-2 border-t border-gray-100 space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="font-extrabold text-xs sm:text-sm text-gray-900 flex items-center gap-1.5">
                     <i className="fa-solid fa-calendar-days text-emerald-700"></i>
-                    <span>Inspect &amp; Select Delivery Slot</span>
+                    <span>Available Time Slots</span>
                   </div>
                   <div className="flex gap-1 bg-gray-100 p-0.5 rounded-xl text-xs font-bold">
                     <button
@@ -1490,7 +1636,7 @@ export default function CheckoutView({
                                     slot.is_filling_fast ? 'text-amber-600' : 'text-emerald-700'
                                   }`}
                                 >
-                                  {slot.is_filling_fast ? 'Filling Fast' : 'Available'}
+                                  {slot.is_available ? 'Available' : 'Filling Fast'}
                                 </span>
                               </div>
                             </div>
@@ -1519,8 +1665,8 @@ export default function CheckoutView({
                   </div>
                 )}
               </div>
-            )}
-          </div>
+            </div>
+          )}
 
           {/* Card 3: Step 2 - Payment Method */}
           <div id="sec-payment-method" className="bg-white rounded-3xl p-5 border border-gray-100 shadow-sm space-y-3.5">
@@ -1767,6 +1913,258 @@ export default function CheckoutView({
                     </div>
                   </button>
                 </div>
+
+                {/* --- EXPANDED CARD PAYMENT & SAVED CARDS SECTION --- */}
+                {selectedOnlineChannel === 'card' && (
+                  <div className="p-4 rounded-2xl bg-white border-2 border-emerald-500/70 shadow-xs space-y-4 animate-fade-in" data-testid="card-payment-panel">
+                    {/* Header with Navigation Tabs */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-gray-100">
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => { setCardTab('saved'); setCardActionFeedback(null); }}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                            cardTab === 'saved'
+                              ? 'bg-emerald-600 text-white shadow-xs'
+                              : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                          }`}
+                        >
+                          <i className="fa-solid fa-credit-card text-[11px]"></i>
+                          <span>Saved Cards ({savedCards.length})</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => { setCardTab('new'); setCardActionFeedback(null); }}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                            cardTab === 'new'
+                              ? 'bg-emerald-600 text-white shadow-xs'
+                              : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                          }`}
+                        >
+                          <i className="fa-solid fa-plus text-[10px]"></i>
+                          <span>Add New Card</span>
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handlePlaceOrderSubmit('card', 'card')}
+                        className="text-[11px] font-bold text-emerald-700 hover:text-emerald-800 flex items-center gap-1 hover:underline cursor-pointer"
+                        title="Open official Razorpay modal directly"
+                      >
+                        <span>Open Razorpay Modal</span>
+                        <i className="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                      </button>
+                    </div>
+
+                    {/* Feedback Alert Notice */}
+                    {cardActionFeedback && (
+                      <div className={`p-3 rounded-xl text-xs font-medium flex items-center justify-between gap-2 ${
+                        cardActionFeedback.type === 'success'
+                          ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                          : 'bg-red-50 text-red-700 border border-red-200'
+                      }`}>
+                        <div className="flex items-center gap-2">
+                          <i className={cardActionFeedback.type === 'success' ? 'fa-solid fa-circle-check text-emerald-600' : 'fa-solid fa-circle-exclamation text-red-600'}></i>
+                          <span>{cardActionFeedback.text}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setCardActionFeedback(null)}
+                          className="text-gray-400 hover:text-gray-600 text-sm cursor-pointer"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    )}
+
+                    {/* TAB 1: SAVED CARDS LIST */}
+                    {cardTab === 'saved' && (
+                      <div className="space-y-3">
+                        {savedCards.length === 0 ? (
+                          <div className="p-6 rounded-2xl bg-slate-50 border border-dashed border-slate-300 text-center space-y-3">
+                            <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto text-lg">
+                              <i className="fa-solid fa-credit-card"></i>
+                            </div>
+                            <div>
+                              <div className="text-xs font-black text-gray-900">Secure Card Payment via Razorpay</div>
+                              <div className="text-[11px] text-gray-500 max-w-sm mx-auto mt-1 leading-relaxed">
+                                Enter your card details directly inside the official Razorpay payment dashboard. You can also save your card securely there for future checkouts.
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handlePlaceOrderSubmit('card', 'card')}
+                              disabled={loading || paymentProcessing.isOpen}
+                              className="mt-1 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition cursor-pointer inline-flex items-center gap-2 disabled:opacity-50"
+                            >
+                              <i className="fa-solid fa-lock text-xs"></i>
+                              <span>Pay ₹{summary.grand_total || totalPayable} with Card via Razorpay</span>
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="space-y-2.5">
+                            <div className="text-[11px] font-bold text-gray-600 uppercase tracking-wider flex items-center justify-between">
+                              <span>Select a card to pay</span>
+                              <span className="text-emerald-700 font-semibold lowercase">RBI Tokenized</span>
+                            </div>
+
+                            <div className="grid grid-cols-1 gap-2.5">
+                              {savedCards.map((card) => {
+                                const isSelected = selectedSavedCardId === card.id;
+                                const isVisa = (card.provider || '').toLowerCase().includes('visa');
+                                const isMaster = (card.provider || '').toLowerCase().includes('master');
+                                const isRupay = (card.provider || '').toLowerCase().includes('rupay');
+                                const isAmex = (card.provider || '').toLowerCase().includes('amex');
+
+                                return (
+                                  <div
+                                    key={card.id}
+                                    onClick={() => setSelectedSavedCardId(card.id)}
+                                    className={`p-3.5 rounded-2xl border transition flex items-center justify-between gap-3 cursor-pointer ${
+                                      isSelected
+                                        ? 'border-2 border-emerald-600 bg-emerald-50/50 shadow-xs ring-1 ring-emerald-500'
+                                        : 'border-gray-200 bg-white hover:border-emerald-300 hover:bg-gray-50/50'
+                                    }`}
+                                  >
+                                    <div className="flex items-center gap-3 min-w-0">
+                                      <input
+                                        type="radio"
+                                        name="selected_saved_card"
+                                        checked={isSelected}
+                                        onChange={() => setSelectedSavedCardId(card.id)}
+                                        className="w-4 h-4 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                                      />
+                                      <div className="w-10 h-8 rounded-lg bg-gray-100 border border-gray-200 flex items-center justify-center shrink-0">
+                                        {isVisa ? (
+                                          <i className="fa-brands fa-cc-visa text-blue-700 text-lg"></i>
+                                        ) : isMaster ? (
+                                          <i className="fa-brands fa-cc-mastercard text-red-500 text-lg"></i>
+                                        ) : isRupay ? (
+                                          <span className="text-[10px] font-black text-emerald-700 tracking-tighter">RuPay</span>
+                                        ) : isAmex ? (
+                                          <i className="fa-brands fa-cc-amex text-sky-600 text-lg"></i>
+                                        ) : (
+                                          <i className="fa-solid fa-credit-card text-gray-600 text-base"></i>
+                                        )}
+                                      </div>
+                                      <div className="min-w-0">
+                                        <div className="text-xs font-black text-gray-900 flex items-center gap-2">
+                                          <span>{card.provider || 'Bank Card'}</span>
+                                          {card.is_default && (
+                                            <span className="text-[9px] px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 font-extrabold">Default</span>
+                                          )}
+                                        </div>
+                                        <div className="text-[11px] text-gray-500 font-mono tracking-wider">
+                                          •••• •••• •••• {card.last4}
+                                          {card.expiry_month && card.expiry_year && (
+                                            <span className="ml-2 text-gray-400 font-sans">
+                                              (Exp {String(card.expiry_month).padStart(2, '0')}/{String(card.expiry_year).slice(-2)})
+                                            </span>
+                                          )}
+                                        </div>
+                                      </div>
+                                    </div>
+
+                                    <div className="flex items-center gap-2 shrink-0">
+                                      <button
+                                        type="button"
+                                        onClick={(e) => handleDeleteSavedCard(card.id, e)}
+                                        className="w-7 h-7 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition flex items-center justify-center cursor-pointer"
+                                        title="Remove saved card"
+                                      >
+                                        <i className="fa-regular fa-trash-can text-xs"></i>
+                                      </button>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+
+                            {/* Selected Card Action Box */}
+                            {selectedSavedCardId && (
+                              <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
+                                <div className="flex items-center gap-2 text-xs text-gray-600">
+                                  <label htmlFor="saved_card_cvv" className="font-semibold text-gray-700">Security CVV:</label>
+                                  <input
+                                    id="saved_card_cvv"
+                                    type="password"
+                                    maxLength={4}
+                                    placeholder="•••"
+                                    value={savedCardCvv}
+                                    onChange={(e) => setSavedCardCvv(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                                    className="w-16 px-2.5 py-1 rounded-xl border border-gray-300 text-center font-mono text-xs focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500"
+                                  />
+                                  <span className="text-[10px] text-gray-400">(3 or 4 digits)</span>
+                                </div>
+
+                                <button
+                                  type="button"
+                                  onClick={() => handlePlaceOrderSubmit('card', 'card')}
+                                  disabled={loading || paymentProcessing.isOpen}
+                                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                                >
+                                  <i className="fa-solid fa-lock text-[10px]"></i>
+                                  <span>Pay ₹{summary.grand_total || totalPayable} with Selected Card</span>
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* TAB 2: PAY VIA RAZORPAY SECURE CARD CHECKOUT */}
+                    {cardTab === 'new' && (
+                      <div className="space-y-4">
+                        <div className="p-5 rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-950 text-white shadow-md space-y-4">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <div className="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-sm font-black border border-emerald-500/30">
+                                <i className="fa-solid fa-shield-halved"></i>
+                              </div>
+                              <div>
+                                <div className="text-xs font-black tracking-wide uppercase text-white/95">
+                                  Official Razorpay Card Checkout
+                                </div>
+                                <div className="text-[10px] text-emerald-400/90 font-medium">
+                                  RBI Tokenization &amp; 3D-Secure Protected
+                                </div>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1.5 text-lg text-white/70">
+                              <i className="fa-brands fa-cc-visa text-blue-400"></i>
+                              <i className="fa-brands fa-cc-mastercard text-amber-400"></i>
+                              <span className="text-[10px] font-black text-emerald-400 px-1 py-0.5 rounded bg-white/10">RuPay</span>
+                            </div>
+                          </div>
+
+                          <div className="p-3.5 rounded-xl bg-white/5 border border-white/10 space-y-2 text-xs text-white/80">
+                            <div className="flex items-start gap-2">
+                              <i className="fa-solid fa-circle-check text-emerald-400 text-xs mt-0.5 shrink-0"></i>
+                              <span>Card details are entered directly inside <strong>Razorpay's</strong> encrypted banking modal.</span>
+                            </div>
+                            <div className="flex items-start gap-2">
+                              <i className="fa-solid fa-circle-check text-emerald-400 text-xs mt-0.5 shrink-0"></i>
+                              <span>Check <strong>"Save card for future payments"</strong> in Razorpay to automatically save your card to your ADAB account.</span>
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => handlePlaceOrderSubmit('card', 'card')}
+                            disabled={loading || paymentProcessing.isOpen}
+                            className="w-full py-3 px-5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-black text-xs sm:text-sm transition shadow-lg flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                          >
+                            <i className="fa-solid fa-lock text-xs"></i>
+                            <span>Proceed to Pay ₹{summary.grand_total || totalPayable} with Card on Razorpay</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {/* Seamless Flow Instruction Callout */}
                 <div className="p-3 rounded-2xl bg-gradient-to-r from-emerald-50/60 to-blue-50/60 border border-emerald-200/80 text-xs text-gray-700 flex items-center justify-between gap-3">

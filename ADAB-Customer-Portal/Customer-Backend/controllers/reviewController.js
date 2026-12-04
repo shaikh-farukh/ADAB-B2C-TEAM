@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const reviewService = require('../services/reviewService');
+const cloudinary = require('../utils/cloudinary');
 const { formatError } = require('../utils/errorHandler');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'adab_customer_portal_jwt_secret_2026';
@@ -151,6 +152,31 @@ async function updateReview(req, res) {
 }
 
 /**
+ * Generate Cloudinary signed upload parameters for review photos
+ * POST /api/v1/customers/me/reviews/upload-sign
+ */
+async function getReviewUploadSignature(req, res) {
+  try {
+    const customerId = getCustomerId(req);
+    const { fileType, fileSize, contextId } = req.body || {};
+    const signatureData = cloudinary.generateUploadSignature(customerId, fileType, fileSize, 'reviews', contextId);
+    return res.json({
+      status: 'success',
+      data: signatureData
+    });
+  } catch (error) {
+    console.error('Error generating review upload signature:', error.message);
+    const formatted = formatError(error);
+    const statusCode = error.status || error.statusCode || formatted.statusCode || 400;
+    return res.status(statusCode).json({
+      status: 'error',
+      code: error.code || 'SIGNATURE_FAILED',
+      message: error.message || formatted.response.message
+    });
+  }
+}
+
+/**
  * Save review media links (photos/videos)
  * POST /api/v1/customers/me/reviews/:id/media
  */
@@ -158,9 +184,13 @@ async function uploadReviewMedia(req, res) {
   try {
     const { id } = req.params;
     const customerId = getCustomerId(req);
-    const { media_url, media_type } = req.body || {};
+    const { media_url, media_type, media_public_id, public_id } = req.body || {};
 
-    const media = await reviewService.addReviewMedia(id, customerId, { media_url, media_type });
+    const media = await reviewService.addReviewMedia(id, customerId, {
+      media_url,
+      media_type,
+      media_public_id: media_public_id || public_id
+    });
 
     return res.status(201).json({
       status: 'success',
@@ -205,11 +235,123 @@ async function getCustomerReviews(req, res) {
   }
 }
 
+/**
+ * Phase 6 API 43: Get customer's own review by ID
+ * GET /api/v1/customers/me/reviews/:id
+ */
+async function getCustomerReviewById(req, res) {
+  try {
+    const { id } = req.params;
+    const customerId = getCustomerId(req);
+
+    const review = await reviewService.getCustomerReviewById(id, customerId);
+
+    return res.json({
+      status: 'success',
+      data: review
+    });
+  } catch (error) {
+    console.error(`Error fetching review ${req.params.id}:`, error.message);
+    const formatted = formatError(error);
+    const statusCode = error.statusCode || formatted.statusCode || 400;
+    return res.status(statusCode).json({
+      status: 'error',
+      message: error.message || formatted.response.message
+    });
+  }
+}
+
+/**
+ * Phase 6 API 45: Delete customer's review
+ * DELETE /api/v1/customers/me/reviews/:id
+ */
+async function deleteReview(req, res) {
+  try {
+    const { id } = req.params;
+    const customerId = getCustomerId(req);
+
+    const result = await reviewService.deleteReview(id, customerId);
+
+    return res.json({
+      status: 'success',
+      message: 'Review deleted successfully',
+      data: result
+    });
+  } catch (error) {
+    console.error(`Error deleting review ${req.params.id}:`, error.message);
+    const formatted = formatError(error);
+    const statusCode = error.statusCode || formatted.statusCode || 400;
+    return res.status(statusCode).json({
+      status: 'error',
+      message: error.message || formatted.response.message
+    });
+  }
+}
+
+/**
+ * Phase 6 API 46: Upvote review as helpful
+ * POST /api/v1/customers/me/reviews/:id/helpful
+ */
+async function markReviewHelpful(req, res) {
+  try {
+    const { id } = req.params;
+    const customerId = getCustomerId(req);
+
+    const result = await reviewService.markReviewHelpful(id, customerId);
+
+    return res.json({
+      status: 'success',
+      message: 'Review marked as helpful',
+      data: result
+    });
+  } catch (error) {
+    console.error(`Error marking review ${req.params.id} helpful:`, error.message);
+    const formatted = formatError(error);
+    const statusCode = error.statusCode || formatted.statusCode || 400;
+    return res.status(statusCode).json({
+      status: 'error',
+      message: error.message || formatted.response.message
+    });
+  }
+}
+
+/**
+ * Phase 6 API 47: Remove helpful upvote from review
+ * DELETE /api/v1/customers/me/reviews/:id/helpful
+ */
+async function unmarkReviewHelpful(req, res) {
+  try {
+    const { id } = req.params;
+    const customerId = getCustomerId(req);
+
+    const result = await reviewService.unmarkReviewHelpful(id, customerId);
+
+    return res.json({
+      status: 'success',
+      message: 'Helpful vote removed from review',
+      data: result
+    });
+  } catch (error) {
+    console.error(`Error removing helpful vote from review ${req.params.id}:`, error.message);
+    const formatted = formatError(error);
+    const statusCode = error.statusCode || formatted.statusCode || 400;
+    return res.status(statusCode).json({
+      status: 'error',
+      message: error.message || formatted.response.message
+    });
+  }
+}
+
 module.exports = {
   getPendingReviews,
   createVerifiedReview,
   getProductReviews,
+  getCustomerReviewById,
   updateReview,
+  deleteReview,
   uploadReviewMedia,
-  getCustomerReviews
+  getReviewUploadSignature,
+  getCustomerReviews,
+  markReviewHelpful,
+  unmarkReviewHelpful
 };

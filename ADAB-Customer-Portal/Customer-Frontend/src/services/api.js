@@ -4,6 +4,7 @@
  */
 
 import axios from 'axios';
+import api from '../api/api';
 
 const API_BASE_URL = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) || '/api/v1';
 
@@ -96,59 +97,51 @@ export function getAuthHeaders() {
     headers['x-user-id'] = userId;
     headers['x-customer-id'] = userId;
   }
+
+  try {
+    const rawAddress = localStorage.getItem('adab_selected_address') || localStorage.getItem('selectedAddress');
+    if (rawAddress) {
+      const address = typeof rawAddress === 'string' ? JSON.parse(rawAddress) : rawAddress;
+      if (address) {
+        if (address.latitude) headers['x-customer-latitude'] = String(address.latitude);
+        if (address.longitude) headers['x-customer-longitude'] = String(address.longitude);
+        if (address.pincode || address.postal_code || address.zip) {
+          headers['x-customer-pincode'] = String(address.pincode || address.postal_code || address.zip);
+        }
+        if (address.city) headers['x-customer-city'] = String(address.city);
+      }
+    }
+  } catch {
+    // Ignore JSON parse errors
+  }
+
   return headers;
 }
 
-const pendingRequests = new Map();
-
 export async function apiRequest(endpoint, options = {}) {
-  const sessionToken = getSessionToken();
-  const authHeaders = getAuthHeaders();
+  const method = options.method || 'GET';
+  const body = options.body ? (typeof options.body === 'string' ? JSON.parse(options.body) : options.body) : undefined;
 
-  const headers = {
-    'Content-Type': 'application/json',
-    'x-session-token': sessionToken,
-    ...authHeaders,
-    ...(options.headers || {})
-  };
-
-  const isGet = !options.method || options.method.toUpperCase() === 'GET';
-  const requestKey = isGet ? endpoint : null;
-
-  if (isGet && pendingRequests.has(requestKey)) {
-    return pendingRequests.get(requestKey);
-  }
-
-  const promise = axios({
-    url: `${API_BASE_URL}${endpoint}`,
-    method: options.method || 'GET',
-    headers: headers,
-    data: options.body ? (typeof options.body === 'string' ? JSON.parse(options.body) : options.body) : undefined,
-  })
-    .then((response) => {
-      return response.data;
-    })
-    .catch((error) => {
-      const err = new Error(error.response?.data?.message || error.message || 'API request failed');
-      err.status = error.response?.status;
-      err.code = error.response?.data?.code || (error.response?.data?.data && error.response?.data?.data.coupon_status);
-      err.details = error.response?.data?.data;
-      throw err;
-    })
-    .finally(() => {
-      if (isGet) {
-        pendingRequests.delete(requestKey);
-      }
+  try {
+    const response = await api.request({
+      url: endpoint,
+      method,
+      headers: options.headers || {},
+      data: body,
+      params: options.params,
+      skipCache: options.skipCache
     });
-
-  if (isGet) {
-    pendingRequests.set(requestKey, promise);
+    return response.data;
+  } catch (error) {
+    const err = new Error(error.response?.data?.message || error.message || 'API request failed');
+    err.status = error.response?.status;
+    err.code = error.response?.data?.code || (error.response?.data?.data && error.response?.data?.data.coupon_status);
+    err.details = error.response?.data?.data;
+    throw err;
   }
-
-  return promise;
 }
 
-// Cart APIs
+// Cart APIs (Baseline & Phase 1 Enterprise Expansion)
 export const CartAPI = {
   getCart: () => apiRequest('/cart'),
   getCoupons: () => apiRequest('/cart/coupons'),
@@ -185,11 +178,86 @@ export const CartAPI = {
     apiRequest('/cart/merge', {
       method: 'POST',
       body: JSON.stringify({ customer_id: customerId, session_token: sessionToken })
+    }),
+
+  // Phase 1 Enterprise Additions
+  // 1. GET /api/v1/cart/items - Grouped by Seller with delivery thresholds
+  getItems: () => apiRequest('/cart/items'),
+
+  // 2. POST /api/v1/cart/items/bulk - Atomic bulk add/update
+  bulkAddItems: (items) =>
+    apiRequest('/cart/items/bulk', {
+      method: 'POST',
+      body: JSON.stringify({ items })
+    }),
+
+  // 3. POST /api/v1/cart/items/merge - Merge guest cart into customer account
+  mergeCartItems: (customerId, sessionToken) =>
+    apiRequest('/cart/items/merge', {
+      method: 'POST',
+      body: JSON.stringify({ customer_id: customerId, guest_session_token: sessionToken })
+    }),
+
+  // 4. DELETE /api/v1/cart/items - Clear entire cart
+  clearCart: () =>
+    apiRequest('/cart/items', {
+      method: 'DELETE'
+    }),
+
+  // 5. POST /api/v1/cart/validate-stock - Pre-checkout real-time warehouse inventory check
+  validateStock: (payload = {}) =>
+    apiRequest('/cart/validate-stock', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    }),
+
+  // 6. POST /api/v1/cart/estimate-delivery - Dynamic pincode delivery fee calculation
+  estimateDelivery: (pincode, deliverySpeed = 'STANDARD') =>
+    apiRequest('/cart/estimate-delivery', {
+      method: 'POST',
+      body: JSON.stringify({ pincode, delivery_speed: deliverySpeed })
     })
 };
 
-// Checkout & Orders APIs
+// Checkout & Orders APIs (Phase 2 Multi-Seller Expansion)
 export const CheckoutAPI = {
+  getSummary: (params = {}) => {
+    const query = new URLSearchParams(params).toString();
+    return apiRequest(`/checkout/summary${query ? `?${query}` : ''}`);
+  },
+  lockAddress: (payload = {}) =>
+    apiRequest('/checkout/address', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    }),
+  selectDeliverySlot: (payload = {}) =>
+    apiRequest('/checkout/delivery-slot', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    }),
+  selectShippingMethod: (payload = {}) =>
+    apiRequest('/checkout/shipping-method', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    }),
+  selectPaymentMethod: (payload = {}) =>
+    apiRequest('/checkout/payment-method', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    }),
+  validateCheckout: (payload = {}) =>
+    apiRequest('/checkout/validate', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    }),
+  checkIdempotency: (key, payload = {}) => {
+    const idempKey = key || payload?.idempotency_key || generateIdempotencyKey('chk');
+    return apiRequest('/checkout/idempotency-check', {
+      method: 'POST',
+      headers: { 'x-idempotency-key': idempKey },
+      body: JSON.stringify({ key: idempKey, ...payload })
+    });
+  },
   preview: (deliverySpeed = 'EXPRESS_30M', couponCode = null) =>
     apiRequest('/checkout/preview', {
       method: 'POST',
@@ -236,8 +304,45 @@ export function generateIdempotencyKey(prefix = 'idem') {
   return `${prefix}_${timestamp}_${rand}_${entropy}`;
 }
 
-// Payment APIs (Day 3 Backend Task 2 & Frontend Task 5)
+// Payment APIs (Day 3 Backend Task 2 & Phase 3 Production Payment Gateways Expansion)
 export const PaymentAPI = {
+  getProviders: () => apiRequest('/payments/providers'),
+  createPaymentOrder: (payload = {}, idempotencyKey = null) => {
+    const key = idempotencyKey || payload?.idempotency_key || generateIdempotencyKey('ord');
+    return apiRequest('/payments/orders', {
+      method: 'POST',
+      headers: { 'x-idempotency-key': key },
+      body: JSON.stringify({ ...payload, idempotency_key: key })
+    });
+  },
+  getStatus: (paymentId) => apiRequest(`/payments/${paymentId}/status`),
+  capturePayment: (paymentId, payload = {}, idempotencyKey = null) => {
+    const key = idempotencyKey || payload?.idempotency_key || generateIdempotencyKey('cap');
+    return apiRequest(`/payments/${paymentId}/capture`, {
+      method: 'POST',
+      headers: { 'x-idempotency-key': key },
+      body: JSON.stringify({ ...payload, idempotency_key: key })
+    });
+  },
+  cancelPayment: (paymentId, payload = {}) =>
+    apiRequest(`/payments/${paymentId}/cancel`, {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    }),
+  refundPayment: (paymentId, payload = {}, idempotencyKey = null) => {
+    const key = idempotencyKey || payload?.idempotency_key || generateIdempotencyKey('rfnd');
+    return apiRequest(`/payments/${paymentId}/refund`, {
+      method: 'POST',
+      headers: { 'x-idempotency-key': key },
+      body: JSON.stringify({ ...payload, idempotency_key: key })
+    });
+  },
+  getRefunds: (paymentId) => apiRequest(`/payments/${paymentId}/refunds`),
+  replayWebhook: (provider, payload = {}) =>
+    apiRequest(`/webhooks/payment/${provider}/replay`, {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    }),
   getPayment: (paymentId) => apiRequest(`/payments/${paymentId}`),
   confirm: (paymentId, payload = {}, idempotencyKey = null) => {
     const key = idempotencyKey || payload?.idempotency_key || generateIdempotencyKey('conf');
@@ -255,6 +360,14 @@ export const PaymentAPI = {
       body: JSON.stringify(payload)
     });
   }
+};
+
+export const WebhookAPI = {
+  replay: (provider, payload = {}) =>
+    apiRequest(`/webhooks/payment/${provider}/replay`, {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    })
 };
 
 export const OrderAPI = {
@@ -276,8 +389,108 @@ export const OrderAPI = {
   getStatusHistory: (orderId) => apiRequest(`/customers/me/orders/${orderId}/status-history`),
   getShipments: (orderId) => apiRequest(`/customers/me/orders/${orderId}/shipments`),
   getTracking: (orderId) => apiRequest(`/customers/me/orders/${orderId}/tracking`),
-  getInvoice: (orderId) => apiRequest(`/customers/me/orders/${orderId}/invoice`)
+  getInvoice: (orderId) => apiRequest(`/customers/me/orders/${orderId}/invoice`),
+  // Phase 4 Enterprise Order Lifecycle & Tracking APIs
+  getOrderPayment: (orderId) => apiRequest(`/customers/me/orders/${orderId}/payment`),
+  downloadInvoice: (orderId) => apiRequest(`/customers/me/orders/${orderId}/invoice/download`),
+  cancelPreview: (orderId, payload = {}) =>
+    apiRequest(`/customers/me/orders/${orderId}/cancel/preview`, {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    }),
+  cancelConfirm: (orderId, payload = {}) =>
+    apiRequest(`/customers/me/orders/${orderId}/cancel/confirm`, {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    }),
+  validateReorder: (orderId) =>
+    apiRequest(`/customers/me/orders/${orderId}/reorder/validate`, {
+      method: 'POST'
+    }),
+  getOrderItems: (orderId) => apiRequest(`/customers/me/orders/${orderId}/items`),
+  getShipmentPackage: (orderId, shipmentId) =>
+    apiRequest(`/customers/me/orders/${orderId}/shipments/${shipmentId}`),
+  getDeliveryEta: (orderId) => apiRequest(`/customers/me/orders/${orderId}/delivery-eta`)
 };
+
+/**
+ * Universal Direct Client-to-Cloudinary Upload Helper
+ * Handles 'reviews', 'profile', 'returns', and 'support' photo uploads
+ * Automatically obtains signed signature and performs signed multipart upload
+ */
+export async function uploadFileToCloudinary(file, service = 'profile', contextId = null) {
+  if (!file) {
+    throw new Error('No file provided for upload.');
+  }
+
+  const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+  const lowerName = (file.name || '').toLowerCase();
+  const hasValidExt =
+    lowerName.endsWith('.jpg') ||
+    lowerName.endsWith('.jpeg') ||
+    lowerName.endsWith('.png') ||
+    lowerName.endsWith('.webp');
+
+  if (!allowedTypes.includes(file.type) && !hasValidExt) {
+    throw new Error('Only JPG, JPEG, PNG, and WebP images are allowed.');
+  }
+
+  const maxBytes = service === 'profile' || service === 'avatar'
+    ? 5 * 1024 * 1024
+    : 10 * 1024 * 1024;
+
+  if (file.size > maxBytes) {
+    const limitMb = Math.round(maxBytes / (1024 * 1024));
+    throw new Error(`File size exceeds ${limitMb} MB limit. Please select a smaller photo.`);
+  }
+
+  // 1. Request signed upload parameters from backend
+  const signRes = await apiRequest('/customers/me/upload/sign', {
+    method: 'POST',
+    body: JSON.stringify({
+      service,
+      fileType: file.type || 'image/jpeg',
+      fileSize: file.size,
+      contextId
+    })
+  });
+
+  const signData = signRes?.data || signRes;
+  if (!signData?.uploadUrl || !signData?.signature) {
+    throw new Error('Failed to obtain Cloudinary upload authorization from backend.');
+  }
+
+  // 2. Direct client-to-Cloudinary signed upload
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('api_key', signData.apiKey);
+  formData.append('timestamp', signData.timestamp);
+  formData.append('signature', signData.signature);
+  formData.append('folder', signData.folder);
+  formData.append('public_id', signData.publicId);
+
+  const uploadRes = await fetch(signData.uploadUrl, {
+    method: 'POST',
+    body: formData
+  });
+
+  if (!uploadRes.ok) {
+    const errJson = await uploadRes.json().catch(() => ({}));
+    throw new Error(errJson?.error?.message || `Cloudinary upload failed with status ${uploadRes.status}`);
+  }
+
+  const result = await uploadRes.json();
+  return {
+    secureUrl: result.secure_url || result.url,
+    url: result.secure_url || result.url,
+    publicId: result.public_id,
+    width: result.width,
+    height: result.height,
+    format: result.format,
+    folder: signData.folder,
+    service
+  };
+}
 
 // Return & Refund APIs (Day 5 Task 1)
 export const ReturnAPI = {
@@ -297,11 +510,48 @@ export const ReturnAPI = {
       method: 'POST',
       body: JSON.stringify(payload)
     }),
+  getUploadSignature: (fileType, fileSize, contextId = null) =>
+    apiRequest('/customers/me/returns/upload-sign', {
+      method: 'POST',
+      body: JSON.stringify({ fileType, fileSize, contextId })
+    }),
+  uploadImageToCloudinary: (file, contextId = null) =>
+    uploadFileToCloudinary(file, 'returns', contextId),
   getRefunds: () => apiRequest('/customers/me/refunds'),
-  getRefundById: (refundId) => apiRequest(`/customers/me/refunds/${refundId}`)
+  getRefundById: (refundId) => apiRequest(`/customers/me/refunds/${refundId}`),
+
+  // Phase 5 Enterprise Reverse Logistics & Disputes
+  checkEligibility: (orderId, items = []) =>
+    apiRequest(`/customers/me/orders/${orderId}/return/eligibility`, {
+      method: 'POST',
+      body: JSON.stringify({ items })
+    }),
+  generateLabel: (returnId) =>
+    apiRequest(`/customers/me/returns/${returnId}/label`, {
+      method: 'POST'
+    }),
+  schedulePickup: (returnId, pickupPayload = {}) =>
+    apiRequest(`/customers/me/returns/${returnId}/pickup`, {
+      method: 'POST',
+      body: JSON.stringify(pickupPayload)
+    }),
+  confirmCancel: (returnId, payload = {}) =>
+    apiRequest(`/customers/me/returns/${returnId}/cancel/confirm`, {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    }),
+  getStatusHistory: (returnId) =>
+    apiRequest(`/customers/me/returns/${returnId}/status-history`),
+  getRefundsSummary: () =>
+    apiRequest('/customers/me/refunds/summary'),
+  raiseDispute: (refundId, disputePayload = {}) =>
+    apiRequest(`/customers/me/refunds/${refundId}/dispute`, {
+      method: 'POST',
+      body: JSON.stringify(disputePayload)
+    })
 };
 
-// Verified Customer Reviews APIs (Day 5 Task 2)
+// Verified Customer Reviews APIs (Day 5 Task 2 & Phase 6 APIs 43-47)
 export const ReviewAPI = {
   getPendingReviews: () => apiRequest('/customers/me/reviews/pending'),
   createReview: (productId, reviewPayload) =>
@@ -313,20 +563,41 @@ export const ReviewAPI = {
     const query = new URLSearchParams(params).toString();
     return apiRequest(`/catalog/products/${productId}/reviews${query ? `?${query}` : ''}`);
   },
+  getReviewById: (reviewId) =>
+    apiRequest(`/customers/me/reviews/${reviewId}`),
   updateReview: (reviewId, payload) =>
-    apiRequest(`/reviews/${reviewId}`, {
+    apiRequest(`/customers/me/reviews/${reviewId}`, {
       method: 'PATCH',
       body: JSON.stringify(payload)
+    }),
+  deleteReview: (reviewId) =>
+    apiRequest(`/customers/me/reviews/${reviewId}`, {
+      method: 'DELETE'
+    }),
+  markReviewHelpful: (reviewId) =>
+    apiRequest(`/customers/me/reviews/${reviewId}/helpful`, {
+      method: 'POST'
+    }),
+  unmarkReviewHelpful: (reviewId) =>
+    apiRequest(`/customers/me/reviews/${reviewId}/helpful`, {
+      method: 'DELETE'
     }),
   uploadMedia: (reviewId, payload) =>
     apiRequest(`/customers/me/reviews/${reviewId}/media`, {
       method: 'POST',
       body: JSON.stringify(payload)
     }),
+  getUploadSignature: (fileType, fileSize, contextId = null) =>
+    apiRequest('/customers/me/reviews/upload-sign', {
+      method: 'POST',
+      body: JSON.stringify({ fileType, fileSize, contextId })
+    }),
+  uploadImageToCloudinary: (file, contextId = null) =>
+    uploadFileToCloudinary(file, 'reviews', contextId),
   getMyReviews: () => apiRequest('/customers/me/reviews')
 };
 
-// Help & Support Tickets APIs (Day 5 Task 3)
+// Help & Support Tickets APIs (Day 5 Task 3 & Phase 6 API 48)
 export const SupportAPI = {
   createTicket: (ticketPayload) =>
     apiRequest('/customers/me/support/tickets', {
@@ -339,6 +610,8 @@ export const SupportAPI = {
   },
   getTicketDetails: (ticketId) =>
     apiRequest(`/customers/me/support/tickets/${ticketId}`),
+  getTicketStatusAndSla: (ticketId) =>
+    apiRequest(`/customers/me/support/tickets/${ticketId}/status`),
   sendMessage: (ticketId, messagePayload) =>
     apiRequest(`/customers/me/support/tickets/${ticketId}/messages`, {
       method: 'POST',
@@ -348,7 +621,14 @@ export const SupportAPI = {
     apiRequest(`/customers/me/support/tickets/${ticketId}`, {
       method: 'PATCH',
       body: JSON.stringify(updatePayload)
-    })
+    }),
+  getUploadSignature: (fileType, fileSize, contextId = null) =>
+    apiRequest('/customers/me/support/upload-sign', {
+      method: 'POST',
+      body: JSON.stringify({ fileType, fileSize, contextId })
+    }),
+  uploadImageToCloudinary: (file, contextId = null) =>
+    uploadFileToCloudinary(file, 'support', contextId)
 };
 
 // Rewards Ledger APIs (Day 5 Task 4)
@@ -398,6 +678,7 @@ export const CatalogAPI = {
     }),
   getFilters: () => apiRequest('/catalog/filters'),
   getHome: () => apiRequest('/catalog/home'),
+  getBanners: () => apiRequest('/catalog/banners'),
   getRecommended: () => apiRequest('/catalog/recommended'),
   getCategories: () => apiRequest('/catalog/categories'),
   getCategoryTree: () => apiRequest('/catalog/categories/tree'),
@@ -419,8 +700,30 @@ export const CatalogAPI = {
   getDealCategories: () => apiRequest('/catalog/deals/categories'),
   getDealById: (id) => apiRequest(`/catalog/deals/${id}`),
   getPromotions: () => apiRequest('/catalog/promotions'),
-  getSellers: () => apiRequest('/catalog/sellers'),
-  getSellerById: (id) => apiRequest(`/catalog/sellers/${id}`),
+  getSellers: (params = {}) => {
+    const searchParams = new URLSearchParams();
+    if (params && typeof params === 'object') {
+      Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== '') {
+          searchParams.append(k, String(v));
+        }
+      });
+    }
+    const query = searchParams.toString();
+    return apiRequest(`/catalog/sellers${query ? `?${query}` : ''}`, { params });
+  },
+  getSellerById: (id, params = {}) => {
+    const searchParams = new URLSearchParams();
+    if (params && typeof params === 'object') {
+      Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== '') {
+          searchParams.append(k, String(v));
+        }
+      });
+    }
+    const query = searchParams.toString();
+    return apiRequest(`/catalog/sellers/${id}${query ? `?${query}` : ''}`, { params });
+  },
   getSellerProducts: (id, params = {}) => {
     const query = new URLSearchParams(params).toString();
     return apiRequest(`/catalog/sellers/${id}/products${query ? `?${query}` : ''}`);
@@ -495,6 +798,11 @@ export const CustomerAPI = {
       body: JSON.stringify(payload)
     });
   },
+  getUploadSignature: (service = 'profile', fileType, fileSize, contextId = null) =>
+    apiRequest('/customers/me/upload/sign', {
+      method: 'POST',
+      body: JSON.stringify({ service, fileType, fileSize, contextId })
+    }),
   getAvatarUploadSignature: (fileType, fileSize) =>
     apiRequest('/customers/me/profile/avatar/sign', {
       method: 'POST',
@@ -597,10 +905,20 @@ export const CustomerAPI = {
       method: 'DELETE'
     }),
   getPaymentMethods: () => apiRequest('/customers/me/payment-methods'),
+  getPaymentMethodById: (id) => apiRequest(`/customers/me/payment-methods/${id}`),
   addPaymentMethod: (cardData) =>
     apiRequest('/customers/me/payment-methods', {
       method: 'POST',
       body: JSON.stringify(cardData)
+    }),
+  updatePaymentMethod: (id, cardData) =>
+    apiRequest(`/customers/me/payment-methods/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(cardData)
+    }),
+  setDefaultPaymentMethod: (id) =>
+    apiRequest(`/customers/me/payment-methods/${id}/default`, {
+      method: 'POST'
     }),
   deletePaymentMethod: (id) =>
     apiRequest(`/customers/me/payment-methods/${id}`, {

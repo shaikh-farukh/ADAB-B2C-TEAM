@@ -23,6 +23,7 @@ router.post('/search/feedback', catalogController.recordSearchFeedback);
 // --- 2. Filter Facets & Home Aggregation ---
 router.get('/filters', catalogController.getFilters);
 router.get('/home', catalogController.getHome);
+router.get('/banners', catalogController.getBanners);
 router.get('/recommended', catalogController.getRecommended);
 
 // --- 3. Categories Hierarchy & Taxonomy ---

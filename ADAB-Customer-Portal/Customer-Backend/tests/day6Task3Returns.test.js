@@ -38,7 +38,7 @@ async function runDay6Task3Tests() {
 
     // 2. Find an existing delivered/completed or placed order with items
     const orderRes = await pool.query(
-      `SELECT o.id, o.order_number, oi.id as order_item_id, oi.unit_price, oi.quantity
+      `SELECT o.id, o.order_number, o.customer_id, oi.id as order_item_id, oi.unit_price, oi.quantity
        FROM orders o
        JOIN seller_orders so ON so.parent_order_id = o.id
        JOIN order_items oi ON oi.seller_order_id = so.id
@@ -48,6 +48,9 @@ async function runDay6Task3Tests() {
     assert(orderRes.rows.length > 0, 'Found valid order with items in system');
     testOrderId = orderRes.rows[0].id;
     testOrderItemId = orderRes.rows[0].order_item_id;
+    if (orderRes.rows[0].customer_id) {
+      testCustomerId = orderRes.rows[0].customer_id;
+    }
     const unitPrice = parseFloat(orderRes.rows[0].unit_price);
 
     console.log(`Using Order #${testOrderId} with Item #${testOrderItemId}`);

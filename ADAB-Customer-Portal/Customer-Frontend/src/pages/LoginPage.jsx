@@ -22,7 +22,7 @@ import { lookupPincode, getOfflinePincodeHint } from '../utils/pincode';
  *             - Pincode auto-detection for Surat/Gujarat
  * - Forgot & Reset Password flows
  */
-export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest, onClose, initialMode = 'login' }) {
+export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest, onClose, initialMode = 'login', initialLoginMethod = 'password' }) {
   // Modes: 'login' | 'register' | 'forgot' | 'reset'
   const [prevInitialMode, setPrevInitialMode] = useState(initialMode);
   const [mode, setMode] = useState(initialMode === 'signup' ? 'register' : (initialMode || 'login'));
@@ -61,7 +61,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
   }
 
   // Login form state
-  const [loginMethod, setLoginMethod] = useState('otp'); // 'otp' | 'password' (Default to Email OTP Login)
+  const [loginMethod, setLoginMethod] = useState(initialLoginMethod); // 'otp' | 'password' (Defaults to password login, supports OTP tab switch)
   const [loginOtpStep, setLoginOtpStep] = useState(1); // 1 = Enter Email, 2 = Enter OTP
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');

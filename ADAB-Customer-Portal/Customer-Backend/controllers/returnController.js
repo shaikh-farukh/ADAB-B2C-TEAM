@@ -269,6 +269,210 @@ async function updateReturnStatus(req, res) {
   }
 }
 
+/**
+ * Phase 5 Expansion: 1. Check item/order return policy and eligibility
+ * POST /api/v1/customers/me/orders/:id/return/eligibility
+ * POST /api/v1/orders/:id/return/eligibility
+ */
+async function checkReturnEligibility(req, res) {
+  try {
+    const { id: orderId } = req.params;
+    const customerId = getCustomerId(req);
+    const { items } = req.body || {};
+
+    const eligibility = await returnService.checkReturnEligibility(orderId, customerId, items);
+
+    return res.json({
+      status: 'success',
+      data: eligibility
+    });
+  } catch (error) {
+    console.error('Error checking return eligibility:', error.message);
+    const formatted = formatError(error);
+    const statusCode = error.statusCode || formatted.statusCode || 400;
+    return res.status(statusCode).json({
+      status: 'error',
+      message: error.message || formatted.response.message
+    });
+  }
+}
+
+/**
+ * Phase 5 Expansion: 2. Generate printable return shipping label
+ * POST /api/v1/customers/me/returns/:id/label
+ * POST /api/v1/returns/:id/label
+ */
+async function generateReturnLabel(req, res) {
+  try {
+    const { id: returnId } = req.params;
+    const customerId = getCustomerId(req);
+
+    const label = await returnService.generateReturnLabel(returnId, customerId);
+
+    return res.json({
+      status: 'success',
+      message: 'Return shipping label generated successfully',
+      data: label
+    });
+  } catch (error) {
+    console.error('Error generating return label:', error.message);
+    const formatted = formatError(error);
+    const statusCode = error.statusCode || formatted.statusCode || 400;
+    return res.status(statusCode).json({
+      status: 'error',
+      message: error.message || formatted.response.message
+    });
+  }
+}
+
+/**
+ * Phase 5 Expansion: 3. Schedule doorstep courier pickup appointment
+ * POST /api/v1/customers/me/returns/:id/pickup
+ * POST /api/v1/returns/:id/pickup
+ */
+async function scheduleReturnPickup(req, res) {
+  try {
+    const { id: returnId } = req.params;
+    const customerId = getCustomerId(req);
+    const { pickupDate, timeSlot, pickupAddress } = req.body || {};
+
+    const pickup = await returnService.scheduleReturnPickup(returnId, customerId, {
+      pickupDate,
+      timeSlot,
+      pickupAddress
+    });
+
+    return res.json({
+      status: 'success',
+      message: pickup.message,
+      data: pickup
+    });
+  } catch (error) {
+    console.error('Error scheduling return pickup:', error.message);
+    const formatted = formatError(error);
+    const statusCode = error.statusCode || formatted.statusCode || 400;
+    return res.status(statusCode).json({
+      status: 'error',
+      message: error.message || formatted.response.message
+    });
+  }
+}
+
+/**
+ * Phase 5 Expansion: 4. Customer cancellation of active return request
+ * POST /api/v1/customers/me/returns/:id/cancel/confirm
+ * POST /api/v1/returns/:id/cancel/confirm
+ */
+async function confirmCancelReturn(req, res) {
+  try {
+    const { id: returnId } = req.params;
+    const customerId = getCustomerId(req);
+    const { reason } = req.body || {};
+
+    const result = await returnService.confirmCancelReturn(returnId, customerId, { reason });
+
+    return res.json({
+      status: 'success',
+      message: result.message,
+      data: result
+    });
+  } catch (error) {
+    console.error('Error confirming return cancellation:', error.message);
+    const formatted = formatError(error);
+    const statusCode = error.statusCode || formatted.statusCode || 400;
+    return res.status(statusCode).json({
+      status: 'error',
+      message: error.message || formatted.response.message
+    });
+  }
+}
+
+/**
+ * Phase 5 Expansion: 5. Return chronological status history & milestone timeline
+ * GET /api/v1/customers/me/returns/:id/status-history
+ * GET /api/v1/returns/:id/status-history
+ */
+async function getReturnStatusHistory(req, res) {
+  try {
+    const { id: returnId } = req.params;
+    const customerId = getCustomerId(req);
+
+    const history = await returnService.getReturnStatusHistory(returnId, customerId);
+
+    return res.json({
+      status: 'success',
+      data: history
+    });
+  } catch (error) {
+    console.error('Error fetching return status history:', error.message);
+    const formatted = formatError(error);
+    const statusCode = error.statusCode || formatted.statusCode || 400;
+    return res.status(statusCode).json({
+      status: 'error',
+      message: error.message || formatted.response.message
+    });
+  }
+}
+
+/**
+ * Phase 5 Expansion: 6. Consolidated customer refunds financial statement
+ * GET /api/v1/customers/me/refunds/summary
+ * GET /api/v1/refunds/summary
+ */
+async function getCustomerRefundsSummary(req, res) {
+  try {
+    const customerId = getCustomerId(req);
+
+    const summary = await returnService.getCustomerRefundsSummary(customerId);
+
+    return res.json({
+      status: 'success',
+      data: summary
+    });
+  } catch (error) {
+    console.error('Error fetching refunds summary:', error.message);
+    const formatted = formatError(error);
+    const statusCode = error.statusCode || formatted.statusCode || 400;
+    return res.status(statusCode).json({
+      status: 'error',
+      message: error.message || formatted.response.message
+    });
+  }
+}
+
+/**
+ * Phase 5 Expansion: 7. Raise refund dispute & escalation ticket
+ * POST /api/v1/customers/me/refunds/:id/dispute
+ * POST /api/v1/refunds/:id/dispute
+ */
+async function raiseRefundDispute(req, res) {
+  try {
+    const { id: refundId } = req.params;
+    const customerId = getCustomerId(req);
+    const { reason, notes, attachments } = req.body || {};
+
+    const dispute = await returnService.raiseRefundDispute(refundId, customerId, {
+      reason,
+      notes,
+      attachments
+    });
+
+    return res.status(201).json({
+      status: 'success',
+      message: dispute.message,
+      data: dispute
+    });
+  } catch (error) {
+    console.error('Error raising refund dispute:', error.message);
+    const formatted = formatError(error);
+    const statusCode = error.statusCode || formatted.statusCode || 400;
+    return res.status(statusCode).json({
+      status: 'error',
+      message: error.message || formatted.response.message
+    });
+  }
+}
+
 module.exports = {
   createOrderReturn,
   getCustomerReturns,
@@ -277,6 +481,14 @@ module.exports = {
   uploadReturnEvidence,
   getCustomerRefunds,
   getRefundById,
-  updateReturnStatus
+  updateReturnStatus,
+  // Phase 5 Enterprise Handlers
+  checkReturnEligibility,
+  generateReturnLabel,
+  scheduleReturnPickup,
+  confirmCancelReturn,
+  getReturnStatusHistory,
+  getCustomerRefundsSummary,
+  raiseRefundDispute
 };
 

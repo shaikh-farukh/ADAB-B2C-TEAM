@@ -293,10 +293,8 @@ export default function AccountSidebar({
             <SidebarNavItem
               icon="fa-credit-card"
               label="Payment Methods"
-              active={activeTab === 'account' && activeView === 'placeholder' && placeholderTitle === 'Payment Methods'}
-              onClick={() =>
-                handlePlaceholder('Payment Methods: Saved cards & UPI management.', 'Payment Methods')
-              }
+              active={activeTab === 'account' && activeView === 'payments'}
+              onClick={() => handleSelectView('payments')}
             />
           </div>
         </div>

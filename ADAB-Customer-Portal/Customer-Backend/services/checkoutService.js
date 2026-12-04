@@ -11,7 +11,7 @@ const { getCartItems, normalizeDeliverySpeed } = require('./cartService');
  * Never trusts frontend totals; recalculates everything server-side against live database.
  */
 async function validateCartStock(cartId, {
-  deliverySpeed = 'EXPRESS_30M',
+  deliverySpeed = 'STANDARD',
   couponCode = null,
   expectedSubtotal = null,
   expectedTotal = null,
@@ -331,7 +331,7 @@ async function validateCoupon(couponCode, { subtotal = 0, deliveryFee = 0 } = {}
   };
 }
 
-async function calculateCheckoutPreview(cartId, { deliverySpeed = 'EXPRESS_30M', couponCode = null } = {}) {
+async function calculateCheckoutPreview(cartId, { deliverySpeed = 'STANDARD', couponCode = null } = {}) {
   const items = await getCartItems(cartId);
 
   const speed = normalizeDeliverySpeed(deliverySpeed);
@@ -771,12 +771,417 @@ async function checkServiceability({ pincode = null, addressLine = '', storeId =
   };
 }
 
+/**
+ * =========================================================================
+ * PHASE 2: MULTI-SELLER CHECKOUT & ORDER LOCKING SERVICE METHODS
+ * =========================================================================
+ */
+
+/**
+ * Helper: Retrieves or creates an active checkout session for a cart
+ */
+async function getOrCreateCheckoutSession(cartId, { customerId = null, sessionToken = null } = {}) {
+  let sessionRes = await pool.query(
+    `SELECT * FROM checkout_sessions 
+     WHERE cart_id = $1 AND status = 'ACTIVE' 
+     ORDER BY created_at DESC LIMIT 1`,
+    [cartId]
+  );
+
+  if (sessionRes.rows.length === 0) {
+    sessionRes = await pool.query(
+      `INSERT INTO checkout_sessions (cart_id, customer_id, session_token, status)
+       VALUES ($1, $2, $3, 'ACTIVE')
+       RETURNING *`,
+      [cartId, customerId, sessionToken]
+    );
+  }
+  return sessionRes.rows[0];
+}
+
+/**
+ * 1. GET /api/v1/checkout/summary
+ * Multi-seller checkout summary with itemized seller packages, taxes, platform fee, and payable total
+ */
+async function getCheckoutSummary(cartId, {
+  customerId = null,
+  sessionToken = null,
+  deliverySpeed = 'STANDARD',
+  couponCode = null,
+  addressId = null
+} = {}) {
+  const session = await getOrCreateCheckoutSession(cartId, { customerId, sessionToken });
+  const speed = deliverySpeed || session.shipping_method || 'STANDARD';
+
+  const preview = await calculateCheckoutPreview(cartId, {
+    deliverySpeed: speed,
+    couponCode: couponCode || undefined
+  });
+
+  const platformFee = 5.0;
+  const gstAmount = Math.round(Number(preview.subtotal || 0) * 0.05 * 100) / 100;
+  const grandTotal = Math.round((Number(preview.grand_total || 0) + platformFee) * 100) / 100;
+
+  let address = session.delivery_address || null;
+  if (addressId) {
+    const addr = await pool.query('SELECT * FROM addresses WHERE id = $1', [addressId]);
+    if (addr.rows.length > 0) {
+      address = addr.rows[0];
+    } else {
+      const custAddr = await pool.query('SELECT * FROM customer_addresses WHERE id = $1', [addressId]);
+      if (custAddr.rows.length > 0) address = custAddr.rows[0];
+    }
+  }
+
+  const summary = {
+    session_id: session.id,
+    cart_id: cartId,
+    sellers: preview.stores || [],
+    pricing: {
+      total_mrp: preview.total_mrp,
+      subtotal: preview.subtotal,
+      item_discount: preview.discount,
+      coupon_discount: preview.coupon_discount || 0,
+      delivery_fee: preview.delivery_fee,
+      platform_fee: platformFee,
+      tax_amount: gstAmount,
+      grand_total: grandTotal
+    },
+    session: {
+      id: session.id,
+      status: session.status,
+      address_id: session.address_id || addressId || null,
+      delivery_address: address,
+      delivery_slot: {
+        id: session.delivery_slot_id,
+        date: session.delivery_slot_date,
+        time: session.delivery_slot_time
+      },
+      shipping_method: session.shipping_method || 'STANDARD',
+      payment_method: session.payment_method || 'RAZORPAY',
+      reservation_token: session.reservation_token,
+      reservation_expires_at: session.reservation_expires_at
+    }
+  };
+
+  await pool.query(
+    `UPDATE checkout_sessions 
+     SET pricing_breakdown = $1, updated_at = NOW() 
+     WHERE id = $2`,
+    [JSON.stringify(summary.pricing), session.id]
+  );
+
+  return summary;
+}
+
+/**
+ * 2. POST /api/v1/checkout/address
+ * Locks delivery address into active checkout session and re-verifies serviceability
+ */
+async function lockCheckoutAddress(cartId, { customerId = null, sessionToken = null, addressId = null, address = null } = {}) {
+  let resolvedAddress = address;
+
+  if (addressId) {
+    const addrRes = await pool.query('SELECT * FROM addresses WHERE id = $1', [addressId]);
+    if (addrRes.rows.length > 0) {
+      resolvedAddress = addrRes.rows[0];
+    } else {
+      const custAddrRes = await pool.query('SELECT * FROM customer_addresses WHERE id = $1', [addressId]);
+      if (custAddrRes.rows.length > 0) {
+        resolvedAddress = custAddrRes.rows[0];
+      }
+    }
+  }
+
+  if (!resolvedAddress) {
+    throw new Error('Valid delivery address or address_id is required');
+  }
+
+  const session = await getOrCreateCheckoutSession(cartId, { customerId, sessionToken });
+
+  let serviceability = { is_serviceable: true };
+  if (resolvedAddress.pincode) {
+    try {
+      serviceability = await checkServiceability({ pincode: resolvedAddress.pincode, cartId });
+    } catch (e) {
+      console.warn('Serviceability check warning:', e.message);
+    }
+  }
+
+  await pool.query(
+    `UPDATE checkout_sessions 
+     SET address_id = $1, delivery_address = $2, updated_at = NOW()
+     WHERE id = $3`,
+    [addressId || null, JSON.stringify(resolvedAddress), session.id]
+  );
+
+  return {
+    session_id: session.id,
+    address_id: addressId || null,
+    delivery_address: resolvedAddress,
+    is_serviceable: serviceability.is_serviceable !== false,
+    serviceability
+  };
+}
+
+/**
+ * 3. POST /api/v1/checkout/delivery-slot
+ * Selects and confirms delivery date and time window
+ */
+async function confirmDeliverySlot(cartId, { customerId = null, sessionToken = null, slotId = null, slotDate = null, slotTime = null } = {}) {
+  const session = await getOrCreateCheckoutSession(cartId, { customerId, sessionToken });
+  let chosenDate = slotDate || new Date().toISOString().split('T')[0];
+  let chosenTime = slotTime || '09:00 - 12:00';
+
+  if (slotId) {
+    const slotRes = await pool.query('SELECT * FROM delivery_slots WHERE id = $1', [slotId]);
+    if (slotRes.rows.length > 0) {
+      const s = slotRes.rows[0];
+      chosenDate = s.slot_date ? new Date(s.slot_date).toISOString().split('T')[0] : chosenDate;
+      chosenTime = `${s.start_time} - ${s.end_time}`;
+    }
+  }
+
+  await pool.query(
+    `UPDATE checkout_sessions 
+     SET delivery_slot_id = $1, delivery_slot_date = $2, delivery_slot_time = $3, updated_at = NOW()
+     WHERE id = $4`,
+    [slotId || null, chosenDate, chosenTime, session.id]
+  );
+
+  return {
+    session_id: session.id,
+    delivery_slot: {
+      id: slotId || null,
+      slot_date: chosenDate,
+      slot_time: chosenTime,
+      formatted: `${chosenDate}, ${chosenTime}`
+    }
+  };
+}
+
+/**
+ * 4. POST /api/v1/checkout/shipping-method
+ * Updates shipping speed per seller / package
+ */
+async function updateShippingMethod(cartId, { customerId = null, sessionToken = null, shippingMethod = 'STANDARD', sellerPreferences = {} } = {}) {
+  const normalizedMethod = (shippingMethod || 'STANDARD').toUpperCase();
+  const validMethods = ['STANDARD', 'EXPRESS_30M', 'SAME_DAY', 'STORE_PICKUP'];
+  const finalMethod = validMethods.includes(normalizedMethod) ? normalizedMethod : 'STANDARD';
+
+  const session = await getOrCreateCheckoutSession(cartId, { customerId, sessionToken });
+  const preview = await calculateCheckoutPreview(cartId, { deliverySpeed: finalMethod });
+
+  await pool.query(
+    `UPDATE checkout_sessions 
+     SET shipping_method = $1, seller_shipping_preferences = $2, updated_at = NOW()
+     WHERE id = $3`,
+    [finalMethod, JSON.stringify(sellerPreferences || {}), session.id]
+  );
+
+  return {
+    session_id: session.id,
+    shipping_method: finalMethod,
+    seller_preferences: sellerPreferences,
+    delivery_fee: preview.delivery_fee,
+    pricing: preview
+  };
+}
+
+/**
+ * 5. POST /api/v1/checkout/payment-method
+ * Validates eligibility and locks payment method
+ */
+async function lockPaymentMethod(cartId, { customerId = null, sessionToken = null, paymentMethod = 'RAZORPAY', upiId = null } = {}) {
+  const normalizedMethod = (paymentMethod || 'RAZORPAY').toUpperCase();
+  const validMethods = ['RAZORPAY', 'UPI', 'COD', 'CARD', 'NETBANKING'];
+  if (!validMethods.includes(normalizedMethod)) {
+    throw new Error(`Invalid payment method: ${paymentMethod}. Must be one of: ${validMethods.join(', ')}`);
+  }
+
+  const session = await getOrCreateCheckoutSession(cartId, { customerId, sessionToken });
+  const preview = await calculateCheckoutPreview(cartId, {});
+
+  if (normalizedMethod === 'COD' && preview.grand_total > 10000) {
+    throw new Error('Cash on Delivery (COD) is not eligible for orders exceeding ₹10,000. Please select an online payment method.');
+  }
+
+  await pool.query(
+    `UPDATE checkout_sessions 
+     SET payment_method = $1, updated_at = NOW()
+     WHERE id = $2`,
+    [normalizedMethod, session.id]
+  );
+
+  return {
+    session_id: session.id,
+    payment_method: normalizedMethod,
+    is_eligible: true,
+    cod_limit: 10000,
+    cod_charges: 0,
+    upi_id: upiId || null
+  };
+}
+
+/**
+ * 6. POST /api/v1/checkout/validate
+ * Atomic pre-payment transaction validator & inventory reservation locker
+ */
+async function validateCheckoutAndReserve(cartId, { customerId = null, sessionToken = null, addressId = null, couponCode = null } = {}) {
+  const session = await getOrCreateCheckoutSession(cartId, { customerId, sessionToken });
+
+  // Stock check
+  const stockValidation = await validateCartStock(cartId, { couponCode });
+  if (!stockValidation.isValid) {
+    return {
+      isValid: false,
+      is_valid: false,
+      issues: stockValidation.issues || stockValidation.stock_issues,
+      session_id: session.id
+    };
+  }
+
+  // Address check
+  let targetAddress = session.delivery_address;
+  if (addressId) {
+    const addr = await pool.query('SELECT * FROM addresses WHERE id = $1', [addressId]);
+    if (addr.rows.length > 0) targetAddress = addr.rows[0];
+  }
+  if (!targetAddress || (typeof targetAddress === 'object' && Object.keys(targetAddress).length === 0)) {
+    return {
+      isValid: false,
+      is_valid: false,
+      issues: [{ issue: 'ADDRESS_REQUIRED', message: 'Delivery address is required before payment validation' }],
+      session_id: session.id
+    };
+  }
+
+  const reservationToken = `resv_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+  const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 mins
+
+  const items = await getCartItems(cartId);
+  for (const item of items) {
+    let invRes = await pool.query('SELECT id FROM inventory WHERE listing_id = $1 LIMIT 1', [item.listing_id]);
+    let invId = invRes.rows[0]?.id;
+    if (!invId) {
+      try {
+        const insertInv = await pool.query(
+          `INSERT INTO inventory (listing_id, stock_quantity, reserved_quantity, updated_at)
+           VALUES ($1, $2, 0, NOW())
+           ON CONFLICT (listing_id) DO UPDATE SET updated_at = NOW()
+           RETURNING id`,
+          [item.listing_id, Number(item.stock_qty || 100)]
+        );
+        invId = insertInv.rows[0]?.id;
+      } catch (e) {}
+    }
+
+    if (invId) {
+      await pool.query(
+        `INSERT INTO inventory_reservations (
+          inventory_id, cart_id, listing_id, quantity_reserved, reservation_token, expires_at, status, created_at
+         ) VALUES ($1, $2, $3, $4, $5, $6, 'ACTIVE', NOW())`,
+        [invId, cartId, item.listing_id, Math.round(Number(item.quantity)), reservationToken, expiresAt]
+      );
+    }
+  }
+
+  const preview = await calculateCheckoutPreview(cartId, {
+    deliverySpeed: session.shipping_method || 'STANDARD',
+    couponCode
+  });
+
+  await pool.query(
+    `UPDATE checkout_sessions 
+     SET reservation_token = $1, reservation_expires_at = $2, pricing_breakdown = $3, status = 'ACTIVE', updated_at = NOW()
+     WHERE id = $4`,
+    [reservationToken, expiresAt, JSON.stringify(preview), session.id]
+  );
+
+  return {
+    isValid: true,
+    is_valid: true,
+    session_id: session.id,
+    reservation_token: reservationToken,
+    expires_at: expiresAt.toISOString(),
+    pricing_breakdown: preview
+  };
+}
+
+/**
+ * 7. POST /api/v1/checkout/idempotency-check
+ * Checks and registers client idempotency keys
+ */
+async function checkIdempotency({ key, userId = null, requestPath = '/api/v1/checkout/place-order' }) {
+  if (!key) {
+    throw new Error('Idempotency key is required');
+  }
+
+  let resolvedUserId = userId;
+  if (!resolvedUserId) {
+    const userRes = await pool.query('SELECT id FROM users LIMIT 1');
+    resolvedUserId = userRes.rows[0]?.id;
+  }
+
+  const existingRes = await pool.query(
+    'SELECT * FROM idempotency_keys WHERE key = $1',
+    [key]
+  );
+
+  if (existingRes.rows.length > 0) {
+    const record = existingRes.rows[0];
+    const isLocked = new Date(record.locked_until) > new Date() && (record.response_status_code === 0 || record.response_status_code === 102);
+    if (isLocked) {
+      return {
+        is_duplicate: true,
+        status: 'IN_PROGRESS',
+        message: 'A checkout operation with this idempotency key is currently processing.'
+      };
+    }
+
+    if (record.response_status_code >= 200) {
+      return {
+        is_duplicate: true,
+        status: 'COMPLETED',
+        response_status_code: record.response_status_code,
+        response_body: record.response_body
+      };
+    }
+  }
+
+  await pool.query(
+    `INSERT INTO idempotency_keys (key, user_id, request_path, response_status_code, response_body, locked_until)
+     VALUES ($1, $2, $3, 0, '{"state":"PROCESSING"}'::jsonb, NOW() + INTERVAL '60 seconds')
+     ON CONFLICT (key) DO UPDATE SET 
+       locked_until = NOW() + INTERVAL '60 seconds',
+       response_status_code = 0,
+       response_body = '{"state":"PROCESSING"}'::jsonb`,
+    [key, resolvedUserId, requestPath]
+  );
+
+  return {
+    is_duplicate: false,
+    status: 'ACQUIRED',
+    key,
+    locked_until: new Date(Date.now() + 60000).toISOString()
+  };
+}
+
 module.exports = {
   validateCoupon,
   getAvailableCoupons,
   validateCartStock,
   calculateCheckoutPreview,
   getDeliverySlots,
-  checkServiceability
+  checkServiceability,
+  // Phase 2 Exports
+  getOrCreateCheckoutSession,
+  getCheckoutSummary,
+  lockCheckoutAddress,
+  confirmDeliverySlot,
+  updateShippingMethod,
+  lockPaymentMethod,
+  validateCheckoutAndReserve,
+  checkIdempotency
 };
 

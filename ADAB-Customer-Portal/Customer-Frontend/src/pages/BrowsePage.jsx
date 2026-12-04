@@ -14,7 +14,8 @@ export default function BrowsePage({
   selectedStore = null,
   onSelectStore,
   onClearStore,
-  onNavigate
+  onNavigate,
+  selectedAddress = null
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const [products, setProducts] = useState([]);
@@ -139,7 +140,13 @@ export default function BrowsePage({
       setSellersError(null);
     }
     try {
-      const res = await api.get('/catalog/sellers');
+      const locationParams = {};
+      if (selectedAddress?.latitude) locationParams.latitude = selectedAddress.latitude;
+      if (selectedAddress?.longitude) locationParams.longitude = selectedAddress.longitude;
+      if (selectedAddress?.pincode) locationParams.pincode = selectedAddress.pincode;
+      if (selectedAddress?.city) locationParams.city = selectedAddress.city;
+
+      const res = await api.get('/catalog/sellers', { params: locationParams });
       if (!isMountedRef.current) return;
       const list = res.data?.data ?? res.data;
       setStoresList(Array.isArray(list) ? list : []);
@@ -156,12 +163,21 @@ export default function BrowsePage({
         setSellersLoading(false);
       }
     }
-  }, []);
+  }, [selectedAddress]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchSellers(false);
   }, [fetchSellers]);
+
+  const lastAddressRef = useRef(null);
+  useEffect(() => {
+    const key = selectedAddress ? `${selectedAddress.id || ''}_${selectedAddress.latitude || ''}_${selectedAddress.longitude || ''}_${selectedAddress.pincode || ''}_${selectedAddress.city || ''}` : 'guest';
+    if (lastAddressRef.current !== null && lastAddressRef.current !== key) {
+      fetchSellers(true);
+    }
+    lastAddressRef.current = key;
+  }, [selectedAddress, fetchSellers]);
 
   // Sync seller/store details (StrictMode-safe)
   useEffect(() => {

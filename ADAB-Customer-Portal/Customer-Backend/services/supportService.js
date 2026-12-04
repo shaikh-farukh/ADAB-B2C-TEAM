@@ -486,10 +486,166 @@ async function updateTicketStatus(rawCustomerId, ticketId, updateData = {}) {
   return updateRes.rows[0];
 }
 
+/**
+ * Phase 6 API 48: Get real-time resolution status and SLA details for support ticket
+ * GET /api/v1/customers/me/support/tickets/:id/status
+ */
+async function getTicketStatusAndSla(rawCustomerId, ticketId) {
+  const userId = await customerService.resolveCustomerUserId(rawCustomerId);
+  if (!userId) {
+    const err = new Error('Authentication required');
+    err.statusCode = 401;
+    throw err;
+  }
+
+  if (!ticketId || !UUID_REGEX.test(ticketId)) {
+    const err = new Error('Invalid ticket ID format (must be a UUID)');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const ticketRes = await pool.query(
+    `SELECT 
+      t.id,
+      t.ticket_number,
+      t.user_id,
+      t.user_role,
+      t.order_id,
+      t.category,
+      t.priority,
+      t.status,
+      t.assigned_admin_id,
+      t.assigned_team,
+      t.sla_deadline,
+      t.first_response_at,
+      t.expected_resolution_hours,
+      t.created_at,
+      t.resolved_at,
+      o.order_number,
+      o.order_status,
+      o.grand_total as order_total_amount
+    FROM support_tickets t
+    LEFT JOIN orders o ON o.id = t.order_id
+    WHERE t.id = $1`,
+    [ticketId]
+  );
+
+  if (ticketRes.rows.length === 0) {
+    const err = new Error('Support ticket not found');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const ticket = ticketRes.rows[0];
+  if (ticket.user_id !== userId) {
+    const err = new Error('You do not have permission to view this support ticket');
+    err.statusCode = 403;
+    throw err;
+  }
+
+  const priority = (ticket.priority || 'MEDIUM').toUpperCase();
+  const slaHoursByPriority = {
+    URGENT: 12,
+    HIGH: 24,
+    MEDIUM: 48,
+    LOW: 72
+  };
+  const expectedHours = ticket.expected_resolution_hours || slaHoursByPriority[priority] || 48;
+
+  const createdAt = new Date(ticket.created_at);
+  let slaDeadline = ticket.sla_deadline
+    ? new Date(ticket.sla_deadline)
+    : new Date(createdAt.getTime() + expectedHours * 60 * 60 * 1000);
+
+  // Backfill deadline if missing
+  if (!ticket.sla_deadline) {
+    await pool.query(
+      `UPDATE support_tickets SET sla_deadline = $1, expected_resolution_hours = $2 WHERE id = $3`,
+      [slaDeadline, expectedHours, ticketId]
+    );
+  }
+
+  const now = new Date();
+  const isResolvedOrClosed = ['RESOLVED', 'CLOSED'].includes(ticket.status);
+  const isBreached = !isResolvedOrClosed && now > slaDeadline;
+  const timeRemainingMs = isResolvedOrClosed ? 0 : Math.max(0, slaDeadline.getTime() - now.getTime());
+  const hoursRemaining = Math.floor(timeRemainingMs / (1000 * 60 * 60));
+  const minutesRemaining = Math.floor((timeRemainingMs % (1000 * 60 * 60)) / (1000 * 60));
+
+  let timeRemainingFormatted = '';
+  if (isResolvedOrClosed) {
+    timeRemainingFormatted = ticket.resolved_at
+      ? (new Date(ticket.resolved_at) <= slaDeadline ? 'Resolution completed within SLA' : 'Resolved after SLA target')
+      : 'Ticket Resolved';
+  } else if (isBreached) {
+    timeRemainingFormatted = 'SLA Target Exceeded (Priority Escalated)';
+  } else if (hoursRemaining > 0) {
+    timeRemainingFormatted = `${hoursRemaining}h ${minutesRemaining}m remaining`;
+  } else {
+    timeRemainingFormatted = `${minutesRemaining}m remaining`;
+  }
+
+  const statusUpper = (ticket.status || 'OPEN').toUpperCase();
+  const stages = [
+    { name: 'SUBMITTED', label: 'Ticket Received', completed: true, timestamp: ticket.created_at },
+    { name: 'TRIAGED', label: 'Triaged & Assigned', completed: statusUpper !== 'OPEN' || ticket.assigned_admin_id !== null, timestamp: ticket.created_at },
+    { name: 'IN_PROGRESS', label: 'Under Active Investigation', completed: ['IN_PROGRESS', 'WAITING_CUSTOMER', 'RESOLVED', 'CLOSED'].includes(statusUpper) },
+    { name: 'RESOLVED', label: 'Issue Resolved', completed: isResolvedOrClosed, timestamp: ticket.resolved_at || null }
+  ];
+
+  const lastMsgRes = await pool.query(
+    `SELECT message, created_at, sender_user_id 
+     FROM support_messages 
+     WHERE ticket_id = $1 AND (is_internal_admin_note = false OR is_internal_admin_note IS NULL) 
+     ORDER BY created_at DESC 
+     LIMIT 1`,
+    [ticketId]
+  );
+  const latestMessage = lastMsgRes.rows[0] || null;
+
+  return {
+    ticket_id: ticket.id,
+    ticket_number: ticket.ticket_number,
+    category: ticket.category,
+    priority: priority,
+    status: ticket.status,
+    assigned_team: ticket.assigned_team || 'Senior Support Team',
+    assigned_admin_id: ticket.assigned_admin_id,
+    order: ticket.order_number ? {
+      order_id: ticket.order_id,
+      order_number: ticket.order_number,
+      order_status: ticket.order_status,
+      order_total_amount: ticket.order_total_amount
+    } : null,
+    sla: {
+      expected_resolution_hours: expectedHours,
+      sla_deadline: slaDeadline.toISOString(),
+      created_at: ticket.created_at,
+      resolved_at: ticket.resolved_at,
+      is_sla_breached: isBreached,
+      time_remaining_ms: timeRemainingMs,
+      time_remaining_formatted: timeRemainingFormatted,
+      target_resolution_formatted: slaDeadline.toLocaleDateString('en-IN', {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      })
+    },
+    lifecycle_stages: stages,
+    latest_message: latestMessage ? {
+      snippet: latestMessage.message.slice(0, 120),
+      timestamp: latestMessage.created_at
+    } : null
+  };
+}
+
 module.exports = {
   createTicket,
   getCustomerTickets,
   getTicketDetails,
+  getTicketStatusAndSla,
   sendTicketMessage,
   updateTicketStatus,
   generateTicketNumber

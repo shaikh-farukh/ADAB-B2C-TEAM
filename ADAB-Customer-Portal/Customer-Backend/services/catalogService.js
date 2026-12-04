@@ -1,4 +1,5 @@
 const pool = require('../db');
+const geocodingService = require('./geocodingService');
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ELIGIBLE_LISTING_STATUS_SQL = `(sl.approval_status IN ('APPROVED', 'PUBLISHED') OR sl.approval_status IS NULL)`;
@@ -10,6 +11,91 @@ function isValidUuid(value) {
 
 function isApprovedListingStatus(status) {
   return status === 'APPROVED' || status === 'PUBLISHED' || status === null;
+}
+
+/**
+ * High-precision Haversine distance computation in kilometers
+ */
+function calculateHaversineDistanceKm(lat1, lon1, lat2, lon2) {
+  if (
+    lat1 === null || lon1 === null || lat2 === null || lon2 === null ||
+    isNaN(lat1) || isNaN(lon1) || isNaN(lat2) || isNaN(lon2)
+  ) {
+    return null;
+  }
+  const R = 6371; // Earth mean radius in km
+  const dLat = (lat2 - lat1) * (Math.PI / 180);
+  const dLon = (lon2 - lon1) * (Math.PI / 180);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(lat1 * (Math.PI / 180)) * Math.cos(lat2 * (Math.PI / 180)) *
+    Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return R * c;
+}
+
+/**
+ * Accurately resolves customer latitude and longitude from:
+ * 1. Explicit query parameters (lat/lng)
+ * 2. Pincode / locality / address geocoding
+ * 3. Authenticated customer default address from database
+ */
+async function resolveCustomerCoordinates(locationFilters = {}, userId = null) {
+  let customerLat = null;
+  let customerLng = null;
+
+  const rawLat = parseFloat(locationFilters.latitude || locationFilters.lat);
+  const rawLng = parseFloat(locationFilters.longitude || locationFilters.lng);
+  if (!isNaN(rawLat) && !isNaN(rawLng) && rawLat !== 0 && rawLng !== 0) {
+    customerLat = rawLat;
+    customerLng = rawLng;
+  } else {
+    const pin = (locationFilters.pincode || locationFilters.pin || '').toString().trim();
+    const city = (locationFilters.city || '').toString().trim();
+    const address = (locationFilters.addressLine || locationFilters.address || '').toString().trim();
+    if (pin || city || address) {
+      const resolved = geocodingService.resolveCoordinatesSync({
+        pincode: pin,
+        city,
+        address_line: address
+      }, city || 'Surat');
+      if (resolved?.latitude && resolved?.longitude) {
+        customerLat = resolved.latitude;
+        customerLng = resolved.longitude;
+      }
+    }
+  }
+
+  if ((!customerLat || !customerLng) && userId) {
+    try {
+      const addrRes = await pool.query(`
+        SELECT latitude, longitude, city, pincode, address_line
+        FROM customer_addresses
+        WHERE customer_id = $1
+        ORDER BY is_default DESC, created_at DESC
+        LIMIT 1
+      `, [userId]);
+      if (addrRes.rows.length > 0) {
+        const row = addrRes.rows[0];
+        const aLat = parseFloat(row.latitude);
+        const aLng = parseFloat(row.longitude);
+        if (!isNaN(aLat) && !isNaN(aLng) && aLat !== 0 && aLng !== 0) {
+          customerLat = aLat;
+          customerLng = aLng;
+        } else if (row.pincode || row.city) {
+          const resolved = geocodingService.resolveCoordinatesSync(row, row.city || 'Surat');
+          if (resolved?.latitude && resolved?.longitude) {
+            customerLat = resolved.latitude;
+            customerLng = resolved.longitude;
+          }
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  return { customerLat, customerLng };
 }
 
 // In-memory store for search feedback (bounded FIFO log + monotonic counter)
@@ -1136,11 +1222,74 @@ exports.getBrandProducts = async (slug) => {
 };
 
 /**
+ * Query Admin Marketing Banners (adab/marketing/banners)
+ * Source table: admin_banners (Migration 003_add_cloudinary_support.sql)
+ */
+exports.getAdminBanners = async () => {
+  try {
+    const res = await pool.query(`
+      SELECT 
+        id, 
+        title, 
+        target_screen, 
+        target_url, 
+        image_url, 
+        image_public_id, 
+        display_order
+      FROM admin_banners
+      WHERE is_active = true
+        AND (start_date IS NULL OR start_date <= NOW())
+        AND (end_date IS NULL OR end_date >= NOW())
+      ORDER BY display_order ASC, created_at DESC
+    `);
+    if (res.rows && res.rows.length > 0) {
+      return res.rows.map(r => ({
+        id: String(r.id),
+        title: r.title,
+        target_screen: r.target_screen || 'offers',
+        target_url: r.target_url,
+        image_url: r.image_url,
+        image: r.image_url,
+        image_public_id: r.image_public_id,
+        display_order: r.display_order
+      }));
+    }
+  } catch (err) {
+    // If admin_banners table does not exist or fails, fallback safely
+    console.warn('[CATALOG] admin_banners query fallback:', err.message);
+  }
+
+  return [
+    {
+      id: "banner-1",
+      title: "Express 14-45 Mins Hyperlocal Grocery",
+      subtitle: "Fresh daily produce directly from certified local merchants",
+      badge: "Guaranteed SLA",
+      image: "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1200&q=80",
+      image_url: "https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1200&q=80",
+      target_screen: "browse"
+    },
+    {
+      id: "banner-2",
+      title: "Exclusive Weekend Merchant Offers",
+      subtitle: "Up to 50% discount on groceries, packaged snacks & beverages",
+      badge: "Weekend Special",
+      image: "https://images.unsplash.com/photo-1604719312566-8912e9227c6a?auto=format&fit=crop&w=1200&q=80",
+      image_url: "https://images.unsplash.com/photo-1604719312566-8912e9227c6a?auto=format&fit=crop&w=1200&q=80",
+      target_screen: "offers"
+    }
+  ];
+};
+
+exports.getBanners = exports.getAdminBanners;
+
+/**
  * 23. GET /api/v1/catalog/home
  * Home page merchandising blocks
  */
 exports.getHome = async () => {
-  const [recommended, categories, rawDeals, stores] = await Promise.all([
+  const [banners, recommended, categories, rawDeals, stores] = await Promise.all([
+    exports.getAdminBanners(),
     exports.getRecommendedProducts(),
     exports.getCategories(),
     exports.getDeals(),
@@ -1573,13 +1722,21 @@ exports.getDealById = async (id) => {
 
 /**
  * 29. GET /api/v1/catalog/sellers
- * Browse active sellers / stores
+ * Browse active sellers / stores with strict delivery radius matching
+ * 
+ * USER REQUIREMENT:
+ * "user's should only see the shops near there location and seller setted km.
+ * for example seller is selling goods till 20 km as it is a feature in seller portal
+ * seller can set their delivery range. if customer is within that range only customer should see the shop"
  */
-exports.getSellers = async () => {
+exports.getSellers = async (queryParams = {}, userId = null) => {
+  const { customerLat, customerLng } = await resolveCustomerCoordinates(queryParams, userId);
+
   const res = await pool.query(`
     SELECT
       id,
       store_name as name,
+      category,
       category as tags,
       rating,
       rating_count as "ratingCount",
@@ -1588,24 +1745,68 @@ exports.getSellers = async () => {
       city,
       state,
       pincode,
+      latitude,
+      longitude,
+      COALESCE(delivery_radius_km, 10.00) as delivery_radius_km,
       is_online,
       is_online as "isOnline",
-      'https://images.unsplash.com/photo-1542838132-92c53300491e?w=500&q=80' as image,
-      COALESCE(delivery_radius_km || ' km', '1.2 km') as distance
+      NULL as image
     FROM stores
-    LIMIT 50
+    WHERE is_online = true OR is_online IS NULL
+    LIMIT 100
   `);
 
-  return res.rows.map(row => ({
-    ...row,
-    tags: row.tags ? [row.tags] : ["Grocery", "Daily Needs"],
-    rating: parseFloat(row.rating || 5.0),
-    ratingCount: parseInt(row.ratingCount || 12, 10)
-  }));
+  const results = [];
+  for (const row of res.rows) {
+    let sLat = parseFloat(row.latitude);
+    let sLng = parseFloat(row.longitude);
+    if (isNaN(sLat) || isNaN(sLng) || sLat === 0 || sLng === 0) {
+      const resolvedStore = geocodingService.resolveCoordinatesSync(row, row.city || 'Surat');
+      if (resolvedStore?.latitude && resolvedStore?.longitude) {
+        sLat = resolvedStore.latitude;
+        sLng = resolvedStore.longitude;
+      }
+    }
+
+    const sellerDeliveryRangeKm = parseFloat(row.delivery_radius_km) || 10.0;
+    let distanceKm = null;
+    let distanceStr = `${sellerDeliveryRangeKm} km zone`;
+
+    if (customerLat !== null && customerLng !== null && sLat !== null && sLng !== null) {
+      distanceKm = calculateHaversineDistanceKm(customerLat, customerLng, sLat, sLng);
+      // USER REQUIREMENT: Only show shops if customer is within seller's delivery range!
+      if (distanceKm !== null && distanceKm > sellerDeliveryRangeKm) {
+        // Customer is outside seller's set km delivery range -> filter out!
+        continue;
+      }
+      distanceStr = distanceKm < 1 ? `${Math.round(distanceKm * 1000)} m` : `${distanceKm.toFixed(1)} km`;
+    }
+
+    results.push({
+      ...row,
+      tags: row.tags ? [row.tags] : ["Grocery", "Daily Needs"],
+      rating: parseFloat(row.rating || 5.0),
+      ratingCount: parseInt(row.ratingCount || 0, 10),
+      distance: distanceStr,
+      distance_km: distanceKm !== null ? parseFloat(distanceKm.toFixed(2)) : null,
+      delivery_radius_km: sellerDeliveryRangeKm,
+      is_serviceable: true
+    });
+  }
+
+  // Sort by nearest store first
+  results.sort((a, b) => {
+    if (a.distance_km === null && b.distance_km === null) return 0;
+    if (a.distance_km === null) return 1;
+    if (b.distance_km === null) return -1;
+    return a.distance_km - b.distance_km;
+  });
+
+  return results;
 };
 
-exports.getStoreById = async (id) => {
-  return exports.getSellerById(id);
+exports.getStoreById = async (id, queryParams = {}, userId = null) => {
+  return exports.getSellerById(id, queryParams, userId);
 };
 
 exports.getStoreProducts = async (storeId, page = 1, limit = 20) => {
@@ -1627,9 +1828,11 @@ exports.getPromotions = async () => {
 
 /**
  * 30. GET /api/v1/catalog/sellers/:id
- * Single seller detail
+ * Single seller detail with distance & delivery range check
  */
-exports.getSellerById = async (id) => {
+exports.getSellerById = async (id, queryParams = {}, userId = null) => {
+  const { customerLat, customerLng } = await resolveCustomerCoordinates(queryParams, userId);
+
   const res = await pool.query(`
     SELECT
       id,
@@ -1644,15 +1847,17 @@ exports.getSellerById = async (id) => {
       city,
       state,
       pincode,
+      latitude,
+      longitude,
       rating,
       rating_count as "ratingCount",
-      delivery_radius_km as "deliveryRadius",
+      COALESCE(delivery_radius_km, 10.00) as "deliveryRadius",
+      COALESCE(delivery_radius_km, 10.00) as delivery_radius_km,
       is_online as "isOnline",
       is_online,
       open_time as "openTime",
       close_time as "closeTime",
-      'https://images.unsplash.com/photo-1542838132-92c53300491e?w=500&q=80' as image,
-      COALESCE(delivery_radius_km || ' km', '1.2 km') as distance
+      NULL as image
     FROM stores
     WHERE id::text = $1 OR seller_id::text = $1
     LIMIT 1
@@ -1660,10 +1865,39 @@ exports.getSellerById = async (id) => {
 
   if (res.rows.length === 0) return null;
   const row = res.rows[0];
+
+  let sLat = parseFloat(row.latitude);
+  let sLng = parseFloat(row.longitude);
+  if (isNaN(sLat) || isNaN(sLng) || sLat === 0 || sLng === 0) {
+    const resolvedStore = geocodingService.resolveCoordinatesSync(row, row.city || 'Surat');
+    if (resolvedStore?.latitude && resolvedStore?.longitude) {
+      sLat = resolvedStore.latitude;
+      sLng = resolvedStore.longitude;
+    }
+  }
+
+  const sellerDeliveryRangeKm = parseFloat(row.delivery_radius_km) || 10.0;
+  let distanceKm = null;
+  let distanceStr = `${sellerDeliveryRangeKm} km zone`;
+  let isServiceable = true;
+
+  if (customerLat !== null && customerLng !== null && sLat !== null && sLng !== null) {
+    distanceKm = calculateHaversineDistanceKm(customerLat, customerLng, sLat, sLng);
+    isServiceable = distanceKm <= sellerDeliveryRangeKm;
+    distanceStr = distanceKm < 1 ? `${Math.round(distanceKm * 1000)} m` : `${distanceKm.toFixed(1)} km`;
+  }
+
   return {
     ...row,
     tags: row.tags ? [row.tags] : [],
-    rating: parseFloat(row.rating || 4.5)
+    rating: parseFloat(row.rating || 4.5),
+    distance: distanceStr,
+    distance_km: distanceKm !== null ? parseFloat(distanceKm.toFixed(2)) : null,
+    delivery_radius_km: sellerDeliveryRangeKm,
+    is_serviceable: isServiceable,
+    serviceability_message: isServiceable
+      ? `Within seller delivery zone (${distanceStr} away · max ${sellerDeliveryRangeKm} km)`
+      : `Outside delivery range (${distanceStr} away · store delivers up to ${sellerDeliveryRangeKm} km)`
   };
 };
 

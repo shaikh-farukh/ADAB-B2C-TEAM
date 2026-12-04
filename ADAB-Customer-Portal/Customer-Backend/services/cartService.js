@@ -6,11 +6,13 @@ const pool = require('../db');
  */
 
 function normalizeDeliverySpeed(speed) {
-  if (!speed) return 'EXPRESS_30M';
-  const s = speed.toLowerCase();
+  if (!speed) return 'STANDARD';
+  const s = String(speed).toLowerCase();
+  if (s.includes('standard') || s.includes('std')) return 'STANDARD';
   if (s.includes('same')) return 'SAME_DAY';
   if (s.includes('pickup') || s.includes('store')) return 'STORE_PICKUP';
-  return 'EXPRESS_30M';
+  if (s.includes('express') || s.includes('fast') || s.includes('30m')) return 'EXPRESS_30M';
+  return 'STANDARD';
 }
 
 const crypto = require('crypto');
@@ -126,7 +128,7 @@ async function getOrCreateCart({ customerId, sessionToken }) {
   const token = sessionToken || `session_${crypto.randomUUID()}`;
   const insertRes = await pool.query(
     `INSERT INTO carts (customer_id, session_token, delivery_speed, updated_at)
-     VALUES ($1, $2, 'EXPRESS_30M', NOW())
+     VALUES ($1, $2, 'STANDARD', NOW())
      RETURNING *`,
     [validCustomerId || null, token]
   );
@@ -355,20 +357,294 @@ async function removeCartCoupon(cartId) {
   return res.rows[0];
 }
 
-// Clear all items in a cart
-async function clearCart(cartId) {
+// Record an event in cart_events for audit and recovery
+async function recordCartEvent({ cartId, customerId, action, payload = {} }) {
+  try {
+    await pool.query(
+      `INSERT INTO cart_events (cart_id, user_id, action, payload, created_at)
+       VALUES ($1, $2, $3, $4, NOW())`,
+      [cartId || null, customerId || null, action, JSON.stringify(payload || {})]
+    );
+  } catch (err) {
+    console.warn('[cart_events] Failed to record cart event:', err.message);
+  }
+}
+
+// Fetch cart items organized and grouped by seller/store with seller subtotals and free delivery status
+async function getGroupedCartItems(cartId) {
+  const items = await getCartItems(cartId);
+  const sellerMap = new Map();
+
+  for (const item of items) {
+    const storeId = item.store_id || 'direct_seller';
+    if (!sellerMap.has(storeId)) {
+      sellerMap.set(storeId, {
+        seller_id: storeId,
+        store_id: storeId,
+        store_name: item.store_name || 'ADAB Marketplace Verified Seller',
+        store_category: item.store_category || 'General',
+        store_rating: item.store_rating || '4.8',
+        store_address: item.store_address || '',
+        items: [],
+        subtotal: 0,
+        item_count: 0,
+        total_quantity: 0,
+        free_delivery_threshold: 499,
+        delivery_fee: 29,
+        is_free_delivery: false,
+        amount_needed_for_free_delivery: 499
+      });
+    }
+
+    const seller = sellerMap.get(storeId);
+    seller.items.push(item);
+    const itemSub = Number(item.item_subtotal || (Number(item.sell_price) * Number(item.quantity)));
+    seller.subtotal = Number((seller.subtotal + itemSub).toFixed(2));
+    seller.item_count += 1;
+    seller.total_quantity += Number(item.quantity);
+  }
+
+  const sellers = Array.from(sellerMap.values()).map((s) => {
+    s.is_free_delivery = s.subtotal >= s.free_delivery_threshold;
+    s.delivery_fee = s.is_free_delivery ? 0 : 29;
+    s.amount_needed_for_free_delivery = Math.max(0, Number((s.free_delivery_threshold - s.subtotal).toFixed(2)));
+    return s;
+  });
+
+  const subtotal = Number(sellers.reduce((sum, s) => sum + s.subtotal, 0).toFixed(2));
+  const total_delivery_fee = Number(sellers.reduce((sum, s) => sum + s.delivery_fee, 0).toFixed(2));
+  const total_items = items.reduce((sum, it) => sum + Number(it.quantity), 0);
+  const grand_total = Number((subtotal + total_delivery_fee).toFixed(2));
+
+  return {
+    items,
+    sellers,
+    summary: {
+      total_items,
+      total_unique_items: items.length,
+      subtotal,
+      total_delivery_fee,
+      grand_total
+    }
+  };
+}
+
+// Bulk add or update multiple cart items atomically in a transaction
+async function bulkAddOrUpdateItems(cartId, itemsList, sessionContext = {}) {
+  if (!Array.isArray(itemsList) || itemsList.length === 0) {
+    throw new Error('items array is required and must not be empty');
+  }
+
+  const results = [];
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    for (const it of itemsList) {
+      const listingId = it.listing_id || it.id;
+      const quantity = Number(it.quantity || 1);
+      if (!listingId || quantity <= 0) continue;
+
+      const listingRes = await client.query(
+        `SELECT sl.id, sl.title, sl.sell_price, sl.mrp, sl.stock_qty, sl.is_active, sl.approval_status,
+                inv.available_quantity, inv.stock_quantity
+         FROM seller_listings sl
+         LEFT JOIN inventory inv ON inv.listing_id = sl.id
+         WHERE sl.id = $1`,
+        [listingId]
+      );
+
+      if (listingRes.rows.length === 0) continue;
+
+      const listing = listingRes.rows[0];
+      const availableStock = listing.available_quantity !== null && Number(listing.available_quantity) > 0
+        ? Number(listing.available_quantity)
+        : (listing.stock_qty !== null ? Number(listing.stock_qty) : (listing.available_quantity !== null ? Number(listing.available_quantity) : 999));
+
+      const existing = await client.query(
+        `SELECT id, quantity FROM cart_items WHERE cart_id = $1 AND listing_id = $2`,
+        [cartId, listingId]
+      );
+
+      if (existing.rows.length > 0) {
+        const targetQty = it.replace ? quantity : (Number(existing.rows[0].quantity) + quantity);
+        const cappedQty = Math.max(1, Math.min(targetQty, availableStock > 0 ? availableStock : targetQty));
+        const upd = await client.query(
+          `UPDATE cart_items SET quantity = $1 WHERE id = $2 RETURNING *`,
+          [cappedQty, existing.rows[0].id]
+        );
+        results.push(upd.rows[0]);
+      } else {
+        const cappedQty = Math.max(1, Math.min(quantity, availableStock > 0 ? availableStock : quantity));
+        const ins = await client.query(
+          `INSERT INTO cart_items (cart_id, listing_id, quantity, added_at)
+           VALUES ($1, $2, $3, NOW())
+           RETURNING *`,
+          [cartId, listingId, cappedQty]
+        );
+        results.push(ins.rows[0]);
+      }
+    }
+
+    await client.query(`UPDATE carts SET updated_at = NOW() WHERE id = $1`, [cartId]);
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+
+  await recordCartEvent({
+    cartId,
+    customerId: sessionContext.customerId,
+    action: 'BULK_ADD_ITEMS',
+    payload: { itemCount: itemsList.length, updatedCount: results.length }
+  });
+
+  return results;
+}
+
+// Clear all items in a cart and reset coupon
+async function clearCart(cartId, sessionContext = {}) {
   await pool.query(`DELETE FROM cart_items WHERE cart_id = $1`, [cartId]);
-  await pool.query(`UPDATE carts SET updated_at = NOW() WHERE id = $1`, [cartId]);
+  await pool.query(`UPDATE carts SET coupon_code = NULL, updated_at = NOW() WHERE id = $1`, [cartId]);
+
+  await recordCartEvent({
+    cartId,
+    customerId: sessionContext.customerId,
+    action: 'CLEAR_CART',
+    payload: { cartId }
+  });
+
+  return { cart_id: cartId, cleared: true };
+}
+
+// Pre-checkout stock validation: checks live available quantity vs cart quantity
+async function validateCartInventory(cartId) {
+  const items = await getCartItems(cartId);
+  const issues = [];
+  const adjustedItems = [];
+
+  for (const it of items) {
+    const reqQty = Number(it.quantity);
+    const availQty = it.available_quantity !== null && Number(it.available_quantity) >= 0
+      ? Number(it.available_quantity)
+      : (it.stock_qty !== null ? Number(it.stock_qty) : 999);
+
+    if (availQty <= 0) {
+      issues.push({
+        listing_id: it.listing_id,
+        product_name: it.product_name,
+        requested_quantity: reqQty,
+        available_quantity: 0,
+        status: 'OUT_OF_STOCK',
+        message: `"${it.product_name}" is currently out of stock`
+      });
+      adjustedItems.push({
+        ...it,
+        adjusted_quantity: 0,
+        status: 'OUT_OF_STOCK'
+      });
+    } else if (availQty < reqQty) {
+      issues.push({
+        listing_id: it.listing_id,
+        product_name: it.product_name,
+        requested_quantity: reqQty,
+        available_quantity: availQty,
+        status: 'INSUFFICIENT_STOCK',
+        message: `Only ${availQty} units available for "${it.product_name}"`
+      });
+      adjustedItems.push({
+        ...it,
+        adjusted_quantity: availQty,
+        status: 'INSUFFICIENT_STOCK'
+      });
+    } else {
+      adjustedItems.push({
+        ...it,
+        adjusted_quantity: reqQty,
+        status: 'AVAILABLE'
+      });
+    }
+  }
+
+  const isValid = issues.length === 0;
+
+  return {
+    is_valid: isValid,
+    has_issues: !isValid,
+    total_items: items.length,
+    issues_count: issues.length,
+    issues,
+    adjusted_items: adjustedItems
+  };
+}
+
+// Estimate delivery charges based on customer pincode and seller grouping
+async function estimateDelivery(cartId, { pincode, deliverySpeed = 'STANDARD' }) {
+  const cleanPin = String(pincode || '').trim();
+  const isValidPincode = /^\d{6}$/.test(cleanPin);
+
+  const grouped = await getGroupedCartItems(cartId);
+  const normalizedSpeed = normalizeDeliverySpeed(deliverySpeed);
+
+  let baseFee = 29;
+  let threshold = 499;
+  let etaText = 'Delivering within 2-3 business days';
+
+  if (normalizedSpeed === 'EXPRESS_30M') {
+    baseFee = 49;
+    threshold = 799;
+    etaText = 'Delivering in 30-45 minutes';
+  } else if (normalizedSpeed === 'SAME_DAY') {
+    baseFee = 39;
+    threshold = 599;
+    etaText = 'Delivering Today by 9:00 PM';
+  }
+
+  const sellerEstimates = grouped.sellers.map((s) => {
+    const isFree = s.subtotal >= threshold;
+    const fee = isFree ? 0 : baseFee;
+    return {
+      seller_id: s.seller_id,
+      store_name: s.store_name,
+      subtotal: s.subtotal,
+      delivery_fee: fee,
+      free_delivery_threshold: threshold,
+      eligible_for_free_delivery: isFree,
+      amount_needed_for_free_delivery: Math.max(0, Number((threshold - s.subtotal).toFixed(2))),
+      estimated_delivery: etaText
+    };
+  });
+
+  const totalFee = sellerEstimates.reduce((sum, s) => sum + s.delivery_fee, 0);
+
+  return {
+    pincode: cleanPin,
+    is_valid_pincode: isValidPincode,
+    serviceable: isValidPincode,
+    delivery_speed: normalizedSpeed,
+    seller_estimates: sellerEstimates,
+    total_delivery_fee: totalFee,
+    subtotal: grouped.summary.subtotal,
+    grand_total: Number((grouped.summary.subtotal + totalFee).toFixed(2))
+  };
 }
 
 module.exports = {
   normalizeDeliverySpeed,
   getOrCreateCart,
   getCartItems,
+  getGroupedCartItems,
   addItemToCart,
+  bulkAddOrUpdateItems,
   updateCartItemQuantity,
   removeCartItem,
   applyCartCoupon,
   removeCartCoupon,
-  clearCart
+  clearCart,
+  validateCartInventory,
+  estimateDelivery,
+  recordCartEvent
 };

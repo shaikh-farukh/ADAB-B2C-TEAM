@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { OrderAPI } from '../services/api';
-import { printInvoiceDocument } from '../utils/printInvoice';
+import { printInvoiceDocument, downloadTaxInvoicePdf } from '../utils/printInvoice';
 
 /**
  * Order Detail & Live Shipment Tracking View (sec-track)
@@ -28,6 +28,24 @@ export default function OrderStatusView({
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [lastTelemetryTime, setLastTelemetryTime] = useState(null);
 
+  // Phase 4 Enterprise Order States
+  const [deliveryEta, setDeliveryEta] = useState(null);
+  const [granularItems, setGranularItems] = useState([]);
+  const [paymentReceipt, setPaymentReceipt] = useState(null);
+  const [shipmentsList, setShipmentsList] = useState([]);
+  const [activeShipmentModal, setActiveShipmentModal] = useState(null);
+  const [loadingShipmentModal, setLoadingShipmentModal] = useState(false);
+  const [cancelPreviewData, setCancelPreviewData] = useState(null);
+  const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState('Found a better price elsewhere');
+  const [cancelNotes, setCancelNotes] = useState('');
+  const [loadingCancelPreview, setLoadingCancelPreview] = useState(false);
+  const [confirmingCancel, setConfirmingCancel] = useState(false);
+  const [reorderValidation, setReorderValidation] = useState(null);
+  const [isReorderModalOpen, setIsReorderModalOpen] = useState(false);
+  const [validatingReorder, setValidatingReorder] = useState(false);
+  const [executingReorder, setExecutingReorder] = useState(false);
+
   // Sync internal order state whenever prop changes
   useEffect(() => {
     if (order) {
@@ -35,18 +53,38 @@ export default function OrderStatusView({
     }
   }, [order?.id, order?.order_status]);
 
-  // Telemetry fetcher
+  const telemetryInFlightRef = useRef(false);
+
+  // Telemetry & Phase 4 data fetcher
   const fetchLiveTelemetry = async (silent = true) => {
     if (!order?.id) return;
+    if (telemetryInFlightRef.current) return;
+    telemetryInFlightRef.current = true;
     try {
       if (!silent) setIsRefreshing(true);
-      const [trackRes, histRes] = await Promise.all([
+      const [trackRes, histRes, etaRes, itemsRes, payRes, shipRes] = await Promise.all([
         OrderAPI.getTracking(order.id).catch((err) => {
           console.warn('Could not fetch live tracking telemetry:', err.message);
           return null;
         }),
         OrderAPI.getStatusHistory(order.id).catch((err) => {
           console.warn('Could not fetch status history:', err.message);
+          return null;
+        }),
+        OrderAPI.getDeliveryEta(order.id).catch((err) => {
+          console.warn('Could not fetch delivery ETA:', err.message);
+          return null;
+        }),
+        OrderAPI.getOrderItems(order.id).catch((err) => {
+          console.warn('Could not fetch granular order items:', err.message);
+          return null;
+        }),
+        OrderAPI.getOrderPayment(order.id).catch((err) => {
+          console.warn('Could not fetch payment receipt:', err.message);
+          return null;
+        }),
+        OrderAPI.getShipments(order.id).catch((err) => {
+          console.warn('Could not fetch shipments:', err.message);
           return null;
         })
       ]);
@@ -65,7 +103,20 @@ export default function OrderStatusView({
       if (histRes?.data && Array.isArray(histRes.data)) {
         setStatusHistory(histRes.data);
       }
+      if (etaRes?.data) {
+        setDeliveryEta(etaRes.data);
+      }
+      if (itemsRes?.data?.items && Array.isArray(itemsRes.data.items)) {
+        setGranularItems(itemsRes.data.items);
+      }
+      if (payRes?.data) {
+        setPaymentReceipt(payRes.data);
+      }
+      if (shipRes?.data && Array.isArray(shipRes.data)) {
+        setShipmentsList(shipRes.data);
+      }
     } finally {
+      telemetryInFlightRef.current = false;
       if (!silent) setIsRefreshing(false);
     }
   };
@@ -300,7 +351,8 @@ export default function OrderStatusView({
 
         const mapInstance = L.map('trackMap', {
           zoomControl: true,
-          attributionControl: false
+          attributionControl: false,
+          scrollWheelZoom: false
         });
         mapRef.current = mapInstance;
 
@@ -377,8 +429,8 @@ export default function OrderStatusView({
 
   if (!order) {
     return (
-      <section id="sec-track" className="pt-2 pb-3 md:pb-2 space-y-4">
-        <div className="bg-white border border-gray-200 rounded-3xl p-8 text-center space-y-3">
+      <section id="sec-track" className="w-full max-w-xl mx-auto py-12 px-4 space-y-4">
+        <div className="bg-white border border-gray-200 rounded-3xl p-8 text-center space-y-3 shadow-xs">
           <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center text-gray-400 mx-auto text-2xl">
             <i className="fa-solid fa-receipt"></i>
           </div>
@@ -590,17 +642,24 @@ export default function OrderStatusView({
   const paymentMethod = (order.payment_method || 'UPI').toUpperCase();
   const isPaid = (order.payment_status || '').toUpperCase() === 'PAID' || paymentMethod !== 'COD';
 
-  // Handle Tax Invoice Retrieval
+  // Handle Tax Invoice Retrieval with Phase 4 Download API
   const handleViewTaxInvoice = async () => {
     try {
       setLoadingInvoice(true);
-      const res = await OrderAPI.getInvoice(order.id);
+      const res = await OrderAPI.downloadInvoice(order.id).catch(() => null);
       if (res?.data) {
         setInvoiceData(res.data);
         setIsInvoiceModalOpen(true);
-        showToast('📄 Tax invoice loaded successfully!');
+        showToast('📄 Official Tax Invoice loaded!');
       } else {
-        throw new Error('Invoice data not returned');
+        const fallbackRes = await OrderAPI.getInvoice(order.id);
+        if (fallbackRes?.data) {
+          setInvoiceData(fallbackRes.data);
+          setIsInvoiceModalOpen(true);
+          showToast('📄 Tax invoice loaded!');
+        } else {
+          throw new Error('Invoice data not returned');
+        }
       }
     } catch (err) {
       console.warn('Could not fetch tax invoice from backend:', err.message);
@@ -629,393 +688,498 @@ export default function OrderStatusView({
     }
   };
 
+  const handleDownloadInvoiceFile = () => {
+    if (!invoiceData) return;
+    try {
+      const payload = {
+        ...invoiceData,
+        order: invoiceData.order || order,
+        seller: invoiceData.seller || {
+          store_name: invoiceData.stores?.[0]?.store_name || storeName,
+          address: invoiceData.stores?.[0]?.address_line || trackingData?.store?.address,
+          gstin: invoiceData.stores?.[0]?.gstin || '24AAACA1234A1Z5'
+        },
+        buyer: invoiceData.buyer || {
+          name: recipientName,
+          address: fullAddressLine,
+          phone: recipientPhone,
+          city: city,
+          pincode: pincode
+        },
+        items: invoiceData.items || allItems,
+        stores: invoiceData.stores
+      };
+      const filename = invoiceData.filename || `ADAB_Tax_Invoice_${orderNum}.pdf`;
+      downloadTaxInvoicePdf(payload, filename);
+      showToast('📄 Official Tax Invoice PDF downloaded successfully!');
+    } catch (err) {
+      console.warn('PDF export error, falling back to print dialog:', err);
+      showToast('⚠️ Opening print dialogue for PDF save...');
+      printInvoiceDocument(invoiceData);
+    }
+  };
+
+  // Handle Order Cancellation Preview
+  const handleOpenCancelModal = async () => {
+    try {
+      setLoadingCancelPreview(true);
+      const res = await OrderAPI.cancelPreview(order.id);
+      if (res?.data) {
+        setCancelPreviewData(res.data);
+        if (res.data.cancellation_reasons?.length > 0) {
+          setCancelReason(res.data.cancellation_reasons[0]);
+        }
+      }
+      setIsCancelModalOpen(true);
+    } catch (err) {
+      showToast(`⚠️ Cannot preview cancellation: ${err.message}`);
+    } finally {
+      setLoadingCancelPreview(false);
+    }
+  };
+
+  // Handle Confirm Order Cancellation
+  const handleConfirmCancellation = async () => {
+    try {
+      setConfirmingCancel(true);
+      await OrderAPI.cancelConfirm(order.id, {
+        reason: cancelReason,
+        notes: cancelNotes
+      });
+      showToast('✓ Order cancelled successfully. Refund initiated if paid.');
+      setIsCancelModalOpen(false);
+      setLiveOrder((prev) => ({
+        ...(prev || order),
+        order_status: 'CANCELLED',
+        cancellation_reason: cancelReason
+      }));
+      fetchLiveTelemetry(false);
+    } catch (err) {
+      showToast(`⚠️ Cancellation error: ${err.message}`);
+    } finally {
+      setConfirmingCancel(false);
+    }
+  };
+
+  // Handle Reorder Validation
+  const handleOpenReorderModal = async () => {
+    try {
+      setValidatingReorder(true);
+      const res = await OrderAPI.validateReorder(order.id);
+      if (res?.data) {
+        setReorderValidation(res.data);
+        setIsReorderModalOpen(true);
+      } else {
+        throw new Error('Could not validate reorder items');
+      }
+    } catch (err) {
+      showToast(`⚠️ Reorder validation: ${err.message}`);
+      handleDirectReorder();
+    } finally {
+      setValidatingReorder(false);
+    }
+  };
+
+  const handleDirectReorder = async () => {
+    try {
+      setExecutingReorder(true);
+      await OrderAPI.reorder(order.id);
+      showToast('🎉 Items from this order have been added to your cart!');
+      setIsReorderModalOpen(false);
+    } catch (err) {
+      showToast(`⚠️ Reorder failed: ${err.message}`);
+    } finally {
+      setExecutingReorder(false);
+    }
+  };
+
+  // Handle Shipment Package View
+  const handleOpenShipmentPackage = async (shipmentId) => {
+    try {
+      setLoadingShipmentModal(true);
+      const res = await OrderAPI.getShipmentPackage(order.id, shipmentId);
+      if (res?.data) {
+        setActiveShipmentModal(res.data);
+      }
+    } catch (err) {
+      showToast(`⚠️ Could not load package details: ${err.message}`);
+    } finally {
+      setLoadingShipmentModal(false);
+    }
+  };
+
   return (
-    <section id="sec-track" className="pt-2 pb-3 md:pb-2 space-y-4">
+    <section id="sec-track" className="w-full max-w-[1600px] mx-auto px-2 sm:px-4 md:px-6 py-2.5 pb-8 space-y-3.5">
       {/* ============================================================== */}
-      {/* 1. HERO ETA HEADER matching unified-customer-portal-demo.html   */}
+      {/* 1. HERO ETA HEADER - Full width banner at top                   */}
       {/* ============================================================== */}
-      <div className="bg-green-50 rounded-xl p-4 text-center">
-        <div className="text-3xl font-extrabold text-brand-green">
-          {statusUpper === 'DELIVERED'
-            ? 'Order Delivered ✓'
-            : isPickup
-            ? `Ready for Pickup (${etaMins} min)`
-            : `${etaMins} min`}
-        </div>
-        <div className="text-sm text-gray-600 mt-1">
-          {riderMessage}
-        </div>
-        <div className="text-xs text-gray-500 mt-1 flex items-center justify-center gap-2">
-          <span>{`Order #${orderNum} · ${storeName}`}</span>
-          <button
-            type="button"
-            onClick={() => fetchLiveTelemetry(false)}
-            disabled={isRefreshing}
-            className="text-[10px] font-bold text-emerald-700 hover:text-emerald-900 inline-flex items-center gap-1 cursor-pointer bg-white px-2 py-0.5 rounded-full border border-emerald-200 transition"
-            title="Refresh Live Telemetry"
-          >
-            <i className={`fa-solid fa-arrows-rotate ${isRefreshing ? 'fa-spin' : ''}`}></i>
-            <span>{isRefreshing ? 'Syncing...' : 'Live GPS'}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* ============================================================== */}
-      {/* 2. LEAFLET MAP CONTAINER (#trackMap)                           */}
-      {/* ============================================================== */}
-      <div
-        id="trackMap"
-        className="border border-gray-100 relative overflow-hidden rounded-2xl shadow-xs"
-        style={{ height: '360px', minHeight: '360px' }}
-      >
-        {/* Visual telemetry fallback overlay for tests and initial load */}
-        <div className="absolute inset-0 bg-gradient-to-br from-green-50/70 to-emerald-100/60 p-4 flex flex-col justify-between pointer-events-none z-0">
-          <div className="flex justify-between items-start">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/90 rounded-full text-[10px] font-extrabold text-emerald-800 shadow-xs">
-              <i className="fa-solid fa-store text-emerald-700"></i>
-              <span>{storeName}</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-orange-500 text-white rounded-full text-[10px] font-extrabold shadow-xs animate-pulse">
-              <i className="fa-solid fa-motorcycle"></i>
-              <span>{`${riderName} · Live GPS`}</span>
-            </span>
+      <div className="bg-gradient-to-r from-emerald-50 via-green-50 to-teal-50 border border-emerald-200/80 rounded-2xl p-3 sm:p-4 flex flex-col md:flex-row items-center justify-between gap-3 shadow-xs">
+        <div className="flex items-center gap-3.5 text-center md:text-left">
+          <div className="text-3xl sm:text-4xl font-black text-brand-green tracking-tight leading-none shrink-0">
+            {statusUpper === 'DELIVERED'
+              ? 'Order Delivered ✓'
+              : isPickup
+              ? `Ready for Pickup (${etaMins} min)`
+              : `${etaMins} min`}
           </div>
+          <div>
+            <div className="text-sm font-bold text-gray-800 leading-snug">
+              {riderMessage}
+            </div>
+            <div className="text-xs text-gray-500 mt-0.5 flex flex-wrap items-center gap-2">
+              <span className="font-medium">{`Order #${orderNum} · ${storeName}`}</span>
+              <button
+                type="button"
+                onClick={() => fetchLiveTelemetry(false)}
+                disabled={isRefreshing}
+                className="text-[10px] font-bold text-emerald-700 hover:text-emerald-900 inline-flex items-center gap-1 cursor-pointer bg-white px-2 py-0.5 rounded-full border border-emerald-200 transition shadow-2xs"
+                title="Refresh Live Telemetry"
+              >
+                <i className={`fa-solid fa-arrows-rotate ${isRefreshing ? 'fa-spin' : ''}`}></i>
+                <span>{isRefreshing ? 'Syncing...' : 'Live GPS'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
 
-          <div className="flex items-center justify-between text-xs text-gray-700 font-bold bg-white/90 backdrop-blur-xs p-2.5 rounded-xl border border-white/60 shadow-xs">
+        {/* Dynamic Delivery ETA & Promise Guarantee (API 35) */}
+        {deliveryEta && (
+          <div className="shrink-0 inline-flex flex-wrap items-center justify-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-white/90 text-emerald-900 border border-emerald-200 shadow-xs">
             <span className="flex items-center gap-1.5">
-              <i className="fa-solid fa-location-dot text-brand-coral text-sm"></i>
-              <span className="truncate max-w-[200px]">{fullAddressLine}</span>
+              <i className="fa-solid fa-shield-halved text-emerald-700"></i>
+              <span>{deliveryEta.delivery_promise}</span>
             </span>
-            <span className="text-emerald-700 font-extrabold text-[11px] shrink-0">
-              {`${etaMins} min remaining`}
-            </span>
+            <span className="text-emerald-700">·</span>
+            <span className="text-gray-800 font-bold">{deliveryEta.formatted_eta}</span>
+            {deliveryEta.is_delayed && (
+              <span className="text-amber-800 font-bold bg-amber-100 px-1.5 py-0.5 rounded text-[10px]">
+                ⚠️ Delayed: {deliveryEta.delay_reason}
+              </span>
+            )}
           </div>
-        </div>
+        )}
       </div>
 
-      {/* ============================================================== */}
-      {/* 3. RIDER & STORE 3-COLUMN META CARD matching demo             */}
-      {/* ============================================================== */}
-      <div className="grid grid-cols-3 gap-2 text-center text-sm">
-        <div className="border rounded-lg p-3 bg-white">
-          <div className="text-xs text-gray-500">Rider</div>
-          <div className="font-bold">{riderName}</div>
-        </div>
-        <div className="border rounded-lg p-3 bg-white">
-          <div className="text-xs text-gray-500">Store</div>
-          <div className="font-bold text-xs truncate">{storeName}</div>
-        </div>
-        <div className="border rounded-lg p-3 bg-white">
-          <div className="text-xs text-gray-500">Items</div>
-          <div className="font-bold">{`${itemsCount} items`}</div>
-        </div>
-      </div>
-
-      {/* Call Rider Action Button matching demo */}
-      <button
-        type="button"
-        onClick={() => showToast(`Calling rider ${riderName} (${riderPhone})...`)}
-        className="green-btn"
-      >
-        <i className="fa-solid fa-phone mr-1.5"></i>
-        <span>Call rider</span>
-        <span className="sr-only">{` · Call Rider ${riderName}`}</span>
-      </button>
-
-      {/* ============================================================== */}
-      {/* 4. MILESTONE STEPPER TIMELINE: ACCEPTED → PACKED → ...        */}
-      {/* ============================================================== */}
-      <div className="bg-white rounded-2xl p-4 border border-gray-100 shadow-xs space-y-3">
-        <div className="flex justify-between items-center pb-2 border-b border-gray-100">
-          <span className="font-extrabold text-xs uppercase text-gray-700 tracking-wider">
-            Order Progress Timeline
-          </span>
-          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 uppercase">
-            {statusUpper}
-          </span>
-        </div>
-
-        {/* Stepper with connecting line */}
-        <div className="grid grid-cols-4 gap-0 text-center relative pt-2 pb-1">
-          {milestoneSteps.map((step, idx) => {
-            const isCompleted = idx < activeStep || (idx === 0 && activeStep === 0) || (activeStep === 3 && idx === 3);
-            const isCurrent = idx === activeStep && activeStep > 0 && activeStep < 3;
-
-            return (
-              <div key={step.key} className="relative flex flex-col items-center">
-                {/* Connecting track to previous step: centered at top-4 matching node center */}
-                {idx > 0 && (
-                  <div
-                    className={`absolute top-4 -translate-y-1/2 right-1/2 w-full h-[3px] z-0 ${
-                      idx <= activeStep ? 'bg-brand-green' : 'bg-gray-200'
-                    }`}
-                  />
-                )}
-
-                {/* Node Circle */}
-                <div
-                  className={`w-8 h-8 rounded-full flex items-center justify-center text-xs relative z-10 transition-all ${
-                    isCompleted
-                      ? 'bg-brand-green text-white shadow-xs'
-                      : isCurrent
-                      ? 'bg-orange-500 text-white ring-4 ring-orange-100 shadow-md animate-pulse'
-                      : 'bg-white border-2 border-gray-300 text-gray-400'
-                  }`}
-                >
-                  <i className={`fa-solid ${isCompleted && idx < 3 ? 'fa-check' : step.icon}`}></i>
-                </div>
-
-                {/* Milestone Code and Title */}
-                <span
-                  className={`text-[9px] font-extrabold mt-2 uppercase leading-tight ${
-                    isCompleted || isCurrent ? 'text-gray-900' : 'text-gray-400'
-                  }`}
-                >
-                  {step.label}
-                </span>
-                <span
-                  className={`text-[8px] font-semibold leading-none mt-0.5 ${
-                    isCompleted || isCurrent ? 'text-gray-600' : 'text-gray-400'
-                  }`}
-                >
-                  {step.title}
-                </span>
-
-                {/* Timestamp */}
-                <span
-                  className={`text-[9px] mt-0.5 font-semibold ${
-                    isCompleted || isCurrent ? 'text-emerald-700' : 'text-gray-400'
-                  }`}
-                >
-                  {step.timestamp}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* ============================================================== */}
-      {/* 5. MULTI-SELLER BREAKDOWN & BILL SUMMARY                       */}
-      {/* ============================================================== */}
-      <div className="bg-white rounded-2xl p-4 border border-gray-100 shadow-xs space-y-4">
-        <div className="font-extrabold text-sm text-gray-900 flex items-center gap-2 pb-2 border-b border-gray-100">
-          <i className="fa-solid fa-boxes-packing text-brand-green"></i>
-          <span>Ordered Items · Multi-Seller Order Breakdown</span>
-        </div>
-
-        {multiSellerGroups.map((sellerGroup, sIdx) => {
-          return (
-            <div
-              key={sellerGroup.store_id || sIdx}
-              className="border border-gray-100 rounded-xl p-3 bg-gray-50/50 space-y-2.5"
-            >
-              {/* Store Header */}
-              <div className="flex items-center justify-between pb-2 border-b border-gray-200/60">
-                <div className="flex items-center gap-2">
-                  <div className="w-6 h-6 rounded-md bg-[#18753C] text-white flex items-center justify-center text-[10px] font-black">
-                    {sellerGroup.store_name.slice(0, 1).toUpperCase()}
-                  </div>
-                  <div>
-                    <div className="font-extrabold text-xs text-gray-900">
-                      {sellerGroup.store_name}
-                    </div>
-                    <div className="text-[10px] text-gray-500">
-                      Package {sIdx + 1} of {multiSellerGroups.length}
-                    </div>
-                  </div>
-                </div>
-                <span className="text-[10px] font-bold bg-white text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-full uppercase">
-                  {sellerGroup.status || 'PACKED'}
-                </span>
-              </div>
-
-              {/* Store Items List */}
-              <div className="divide-y divide-gray-100">
-                {sellerGroup.items.length === 0 ? (
-                  <div className="py-2 text-xs text-gray-500">Standard Grocery Package (1 item)</div>
-                ) : (
-                  sellerGroup.items.map((it, itIdx) => {
-                    const qty = Number(it.quantity || 1);
-                    const unitPrice = Number(it.unit_price || it.sell_price || it.price || 0);
-                    const lineTotal = Number(it.total_price || (unitPrice * qty));
-                    return (
-                      <div key={it.id || itIdx} className="py-2 flex justify-between items-center text-xs">
-                        <div className="flex-1 pr-2">
-                          <div className="font-bold text-gray-800">
-                            {it.product_name || it.title || it.name || 'Groceries'}
-                          </div>
-                          <div className="text-[10px] text-gray-500">
-                            Qty: {qty} · ₹{unitPrice.toFixed(2)} each
-                          </div>
-                        </div>
-                        <span className="font-extrabold text-gray-900 shrink-0">
-                          ₹{lineTotal.toFixed(2)}
-                        </span>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-
-              {/* Subtotal for this store */}
-              <div className="pt-2 border-t border-gray-200/60 flex justify-between items-center text-xs font-bold text-gray-700">
-                <span>Store Subtotal</span>
-                <span>{`₹${sellerGroup.subtotal.toFixed(2)}`}</span>
-              </div>
-            </div>
-          );
-        })}
-
-        {/* Bill Summary */}
-        <div className="pt-3 border-t border-gray-100 space-y-2 text-xs">
-          <div className="font-extrabold text-xs text-gray-700 uppercase tracking-wider pb-1 border-b border-gray-100">
-            Bill Breakdown &amp; Payment Summary
-          </div>
-
-          <div className="flex justify-between text-gray-600">
-            <span>Items Subtotal</span>
-            <span className="font-semibold text-gray-900">{`₹${subtotal.toFixed(2)}`}</span>
-          </div>
-
-          <div className="flex justify-between text-gray-600">
-            <span>Delivery Fee</span>
-            <span className="font-semibold text-gray-900">
-              {deliveryFee === 0 ? 'FREE' : `₹${deliveryFee.toFixed(2)}`}
-            </span>
-          </div>
-
-          {discount > 0 && (
-            <div className="flex justify-between text-emerald-700 font-bold">
-              <span>Coupon Savings</span>
-              <span>{`-₹${discount.toFixed(2)}`}</span>
-            </div>
-          )}
-
-          <div className="flex justify-between text-gray-600">
-            <span>Taxes &amp; Packaging (GST 5% included)</span>
-            <span className="font-semibold text-gray-900">
-              {`₹${(grandTotal * 0.05 / 1.05).toFixed(2)}`}
-            </span>
-          </div>
-
-          <div className="pt-2 border-t border-gray-100 flex justify-between items-center text-sm font-extrabold">
-            <span className="text-gray-900">Total Paid (Grand Total)</span>
-            <span className="text-base text-brand-green font-extrabold">
-              {`₹${grandTotal.toFixed(2)}`}
-            </span>
-          </div>
-
-          <div className="pt-2 flex justify-between items-center text-xs text-gray-500">
-            <span>{`Payment Method: ${paymentMethod}`}</span>
-            <span className="font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full">
-              {isPaid ? 'PAID' : 'PENDING'}
-            </span>
-          </div>
-        </div>
-
+      {/* 2-Column Responsive Dashboard: Left (Map + Rider + Stepper); Right (All Order Info & Actions in 1 Card) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 xl:gap-5 items-start">
         {/* ============================================================== */}
-        {/* 6. DOWNLOAD / VIEW TAX INVOICE ACTION BUTTON                  */}
+        {/* LEFT COLUMN: LIVE MAP, RIDER & TIMELINE (7 cols)               */}
         {/* ============================================================== */}
-        <div className="pt-2">
-          <button
-            type="button"
-            disabled={loadingInvoice}
-            onClick={handleViewTaxInvoice}
-            className="w-full py-3.5 bg-white border border-gray-200 hover:border-brand-green text-gray-800 font-bold text-xs rounded-xl flex items-center justify-center gap-2 transition cursor-pointer shadow-xs disabled:opacity-50"
+        <div className="lg:col-span-7 xl:col-span-7 space-y-3">
+          {/* 2. LEAFLET MAP CONTAINER (#trackMap) */}
+          <div
+            id="trackMap"
+            className="border border-gray-100 relative overflow-hidden rounded-2xl shadow-xs"
+            style={{ height: '290px', minHeight: '260px' }}
           >
-            <i className={`fa-solid ${loadingInvoice ? 'fa-spinner fa-spin' : 'fa-file-invoice'} text-brand-green text-sm`}></i>
-            <span>{loadingInvoice ? 'Fetching Tax Invoice...' : 'Download / View Tax Invoice'}</span>
-            <span className="sr-only"> · Download Order Receipt</span>
-          </button>
-        </div>
+            {/* Visual telemetry fallback overlay for tests and initial load */}
+            <div className="absolute inset-0 bg-gradient-to-br from-green-50/70 to-emerald-100/60 p-4 flex flex-col justify-between pointer-events-none z-0">
+              <div className="flex justify-between items-start">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/90 rounded-full text-[10px] font-extrabold text-emerald-800 shadow-xs">
+                  <i className="fa-solid fa-store text-emerald-700"></i>
+                  <span>{storeName}</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-orange-500 text-white rounded-full text-[10px] font-extrabold shadow-xs animate-pulse">
+                  <i className="fa-solid fa-motorcycle"></i>
+                  <span>{`${riderName} · Live GPS`}</span>
+                </span>
+              </div>
 
-        {/* Request Return / Replacement Button for Delivered Orders */}
-        {statusUpper === 'DELIVERED' && onRequestReturn && (
-          <div className="pt-2">
-            <button
-              type="button"
-              onClick={() => onRequestReturn(order)}
-              className="w-full py-3 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 font-bold text-xs rounded-xl flex items-center justify-center gap-2 transition cursor-pointer shadow-xs"
-            >
-              <i className="fa-solid fa-rotate-left text-amber-800 text-sm"></i>
-              <span>Request Return / Replacement</span>
-            </button>
-          </div>
-        )}
-
-        {/* Rate & Review Button for Delivered Orders (Day 5 Task 2: sec-reviews) */}
-        {statusUpper === 'DELIVERED' && onRequestReview && (
-          <div className="pt-1.5">
-            <button
-              type="button"
-              onClick={() => onRequestReview(order)}
-              className="w-full py-3 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-900 font-bold text-xs rounded-xl flex items-center justify-center gap-2 transition cursor-pointer shadow-xs"
-            >
-              <i className="fa-solid fa-star text-amber-500 text-sm"></i>
-              <span>Rate &amp; Review Order</span>
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* Delivery Destination & Recipient Card */}
-      <div className="bg-white rounded-2xl p-4 border border-gray-100 shadow-xs space-y-2">
-        <div className="font-extrabold text-sm text-gray-900 flex items-center justify-between pb-2 border-b border-gray-100">
-          <div className="flex items-center gap-2">
-            <i className="fa-solid fa-location-dot text-brand-coral"></i>
-            <span>Delivery Destination</span>
-          </div>
-          {(addrObj.building_name || trackingData?.destination?.building_name) && (
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-blue-50 text-blue-700 border border-blue-200 flex items-center gap-1">
-              <i className="fa-solid fa-building text-[9px]"></i>
-              <span>{addrObj.building_name || trackingData?.destination?.building_name}</span>
-            </span>
-          )}
-        </div>
-
-        <div className="text-xs space-y-1">
-          <div className="flex items-center gap-2">
-            <span className="font-extrabold text-gray-900">{recipientName}</span>
-            <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-gray-100 text-gray-700 uppercase">
-              {addressLabel}
-            </span>
-          </div>
-          <div className="text-gray-500 text-[11px] font-semibold">{recipientPhone}</div>
-          {(addrObj.house_number || trackingData?.destination?.house_number) && (
-            <div className="text-gray-800 text-[11px] font-bold">
-              Flat / House: <span className="font-semibold text-gray-600">{addrObj.house_number || trackingData?.destination?.house_number}</span>
-              {(addrObj.building_name || trackingData?.destination?.building_name) ? ` · ${addrObj.building_name || trackingData?.destination?.building_name}` : ''}
+              <div className="flex items-center justify-between text-xs text-gray-700 font-bold bg-white/90 backdrop-blur-xs p-2.5 rounded-xl border border-white/60 shadow-xs">
+                <span className="flex items-center gap-1.5">
+                  <i className="fa-solid fa-location-dot text-brand-coral text-sm"></i>
+                  <span className="truncate max-w-[200px]">{fullAddressLine}</span>
+                </span>
+                <span className="text-emerald-700 font-extrabold text-[11px] shrink-0">
+                  {`${etaMins} min remaining`}
+                </span>
+              </div>
             </div>
-          )}
-          <div className="text-gray-700 font-medium pt-0.5">
-            {fullAddressLine}
           </div>
-          <div className="text-gray-900 font-bold">
-            {[city, pincode].filter(Boolean).join(' — ')}
+
+          {/* 3. RIDER & STORE META ROW + Call Rider Button */}
+          <div className="bg-white rounded-2xl p-2.5 sm:p-3 border border-gray-100 shadow-xs flex items-center justify-between gap-2.5 text-xs">
+            <div className="grid grid-cols-3 gap-2 flex-1 text-center">
+              <div className="bg-gray-50/80 rounded-xl p-2 border border-gray-100">
+                <span className="text-[10px] text-gray-500 block">Rider</span>
+                <span className="font-bold text-gray-900 text-xs truncate block">{riderName}</span>
+              </div>
+              <div className="bg-gray-50/80 rounded-xl p-2 border border-gray-100">
+                <span className="text-[10px] text-gray-500 block">Store</span>
+                <span className="font-bold text-gray-900 text-xs truncate block">{storeName}</span>
+              </div>
+              <div className="bg-gray-50/80 rounded-xl p-2 border border-gray-100">
+                <span className="text-[10px] text-gray-500 block">Items</span>
+                <span className="font-bold text-gray-900 text-xs block">{`${itemsCount} items`}</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => showToast(`Calling rider ${riderName} (${riderPhone})...`)}
+              className="green-btn"
+            >
+              <i className="fa-solid fa-phone text-xs"></i>
+              <span>Call rider</span>
+              <span className="sr-only">{` · Call Rider ${riderName}`}</span>
+            </button>
           </div>
-          <div className="pt-2 text-[11px] text-emerald-700 font-semibold flex items-center gap-1.5">
-            <i className="fa-solid fa-bolt"></i>
-            <span>
-              {order.delivery_mode === 'SAME_DAY'
-                ? 'Same-Day Scheduled Delivery'
-                : order.delivery_mode === 'STORE_PICKUP'
-                ? 'Store Counter Pickup'
-                : 'Express Delivery (14–45 mins)'}
-            </span>
+
+          {/* 4. MILESTONE STEPPER TIMELINE */}
+          <div className="bg-white rounded-2xl p-3 border border-gray-100 shadow-xs space-y-2">
+            <div className="flex justify-between items-center pb-1.5 border-b border-gray-100 text-xs">
+              <span className="font-extrabold uppercase text-gray-700 tracking-wider text-[11px]">
+                Order Progress Timeline
+              </span>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 uppercase">
+                {statusUpper}
+              </span>
+            </div>
+
+            {/* Stepper with connecting line */}
+            <div className="grid grid-cols-4 gap-0 text-center relative pt-1.5 pb-0.5">
+              {milestoneSteps.map((step, idx) => {
+                const isCompleted = idx < activeStep || (idx === 0 && activeStep === 0) || (activeStep === 3 && idx === 3);
+                const isCurrent = idx === activeStep && activeStep > 0 && activeStep < 3;
+
+                return (
+                  <div key={step.key} className="relative flex flex-col items-center">
+                    {idx > 0 && (
+                      <div
+                        className={`absolute top-3.5 -translate-y-1/2 right-1/2 w-full h-[2.5px] z-0 ${
+                          idx <= activeStep ? 'bg-brand-green' : 'bg-gray-200'
+                        }`}
+                      />
+                    )}
+
+                    <div
+                      className={`w-7 h-7 rounded-full flex items-center justify-center text-xs relative z-10 transition-all ${
+                        isCompleted
+                          ? 'bg-brand-green text-white shadow-xs'
+                          : isCurrent
+                          ? 'bg-orange-500 text-white ring-3 ring-orange-100 shadow-xs animate-pulse'
+                          : 'bg-white border-2 border-gray-300 text-gray-400'
+                      }`}
+                    >
+                      <i className={`fa-solid ${isCompleted && idx < 3 ? 'fa-check text-[10px]' : `${step.icon} text-[10px]`}`}></i>
+                    </div>
+
+                    <span
+                      className={`text-[9px] font-extrabold mt-1.5 uppercase leading-tight ${
+                        isCompleted || isCurrent ? 'text-gray-900' : 'text-gray-400'
+                      }`}
+                    >
+                      {step.label}
+                    </span>
+                    <span
+                      className={`text-[8px] font-semibold leading-none mt-0.5 ${
+                        isCompleted || isCurrent ? 'text-gray-600' : 'text-gray-400'
+                      }`}
+                    >
+                      {step.title}
+                    </span>
+
+                    <span
+                      className={`text-[8px] mt-0.5 font-semibold ${
+                        isCompleted || isCurrent ? 'text-emerald-700' : 'text-gray-400'
+                      }`}
+                    >
+                      {step.timestamp}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* Back to Orders CTA */}
-      <div className="pt-1">
-        <button
-          type="button"
-          onClick={onBackToOrders}
-          className="w-full text-center text-xs font-bold text-gray-500 hover:text-gray-800 py-2 cursor-pointer transition"
-        >
-          ← Back to Orders
-        </button>
+        {/* ============================================================== */}
+        {/* RIGHT COLUMN: ALL ORDER DETAILS & ACTIONS IN 1 UNIFIED CARD    */}
+        {/* ============================================================== */}
+        <div className="lg:col-span-5 xl:col-span-5">
+          <div className="bg-white rounded-2xl p-3.5 sm:p-4 border border-gray-100 shadow-xs space-y-3">
+            {/* Delivery Destination Strip */}
+            <div className="pb-2.5 border-b border-gray-100">
+              <div className="flex items-center justify-between mb-1">
+                <span className="font-extrabold text-xs text-gray-900 flex items-center gap-1.5">
+                  <i className="fa-solid fa-location-dot text-brand-coral text-xs"></i>
+                  <span>Delivery Destination</span>
+                </span>
+                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                  {order.delivery_mode === 'SAME_DAY'
+                    ? 'Same-Day Delivery'
+                    : order.delivery_mode === 'STORE_PICKUP'
+                    ? 'Store Pickup'
+                    : 'Express Delivery (14–45 mins)'}
+                </span>
+              </div>
+              <div className="text-xs text-gray-700 leading-snug">
+                <span className="font-bold text-gray-900">{recipientName}</span>
+                <span className="text-gray-400 mx-1.5">·</span>
+                <span className="text-gray-500 font-semibold">{recipientPhone}</span>
+                <div className="text-[11px] text-gray-600 mt-0.5 truncate">
+                  {(addrObj.house_number || trackingData?.destination?.house_number) ? `Flat/House: ${addrObj.house_number || trackingData?.destination?.house_number}, ` : ''}
+                  {fullAddressLine}
+                  {[city, pincode].filter(Boolean).length > 0 ? ` · ${[city, pincode].filter(Boolean).join(' ')}` : ''}
+                </div>
+              </div>
+            </div>
+
+            {/* Multi-Seller Ordered Items Breakdown */}
+            <div className="space-y-1.5">
+              <div className="font-extrabold text-xs text-gray-900 flex items-center justify-between pb-1 border-b border-gray-100">
+                <span className="flex items-center gap-1.5">
+                  <i className="fa-solid fa-boxes-packing text-brand-green text-xs"></i>
+                  <span>Ordered Items · Multi-Seller Order Breakdown</span>
+                </span>
+                <span className="text-[10px] text-gray-500 font-bold">{`${itemsCount} items`}</span>
+              </div>
+
+              <div className="max-h-36 overflow-y-auto space-y-2 pr-1 divide-y divide-gray-100">
+                {multiSellerGroups.map((sellerGroup, sIdx) => (
+                  <div key={sellerGroup.store_id || sIdx} className="pt-1.5 first:pt-0">
+                    <div className="flex items-center justify-between text-[11px] font-bold text-gray-700 mb-1">
+                      <span className="flex items-center gap-1">
+                        <span className="w-4 h-4 rounded bg-[#18753C] text-white flex items-center justify-center text-[9px] font-black">
+                          {sellerGroup.store_name.slice(0, 1).toUpperCase()}
+                        </span>
+                        <span>{sellerGroup.store_name}</span>
+                      </span>
+                      <span className="text-[9px] font-bold bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded">
+                        {sellerGroup.status || 'CONFIRMED'}
+                      </span>
+                    </div>
+
+                    <div className="space-y-1">
+                      {sellerGroup.items.map((it, itIdx) => {
+                        const qty = Number(it.quantity || 1);
+                        const unitPrice = Number(it.unit_price || it.sell_price || it.price || 0);
+                        const lineTotal = Number(it.total_price || (unitPrice * qty));
+                        return (
+                          <div key={it.id || itIdx} className="flex justify-between items-center text-[11px]">
+                            <div className="flex items-center gap-1.5 text-gray-800">
+                              <span className="font-semibold">{it.product_name || it.title || it.name || 'Groceries'}</span>
+                              <span className="text-gray-400 text-[10px]">Qty: {qty}</span>
+                            </div>
+                            <span className="font-bold text-gray-900">{`₹${lineTotal.toFixed(2)}`}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Bill Summary & Payment Status */}
+            <div className="pt-2 border-t border-gray-100 space-y-1 text-xs">
+              <div className="font-extrabold text-[11px] text-gray-900 mb-0.5">
+                <span>Bill Breakdown</span>
+              </div>
+              <div className="flex justify-between text-gray-600 text-[11px]">
+                <span>Items Subtotal</span>
+                <span className="font-semibold text-gray-800">{`₹${subtotal.toFixed(2)}`}</span>
+              </div>
+              <div className="flex justify-between text-gray-600 text-[11px]">
+                <span>Delivery Fee</span>
+                <span className="font-semibold text-gray-800">{deliveryFee === 0 ? 'FREE' : `₹${deliveryFee.toFixed(2)}`}</span>
+              </div>
+              {discount > 0 && (
+                <div className="flex justify-between text-emerald-700 font-bold text-[11px]">
+                  <span>Savings</span>
+                  <span>{`-₹${discount.toFixed(2)}`}</span>
+                </div>
+              )}
+              <div className="flex justify-between items-center pt-1.5 border-t border-gray-100 font-extrabold text-sm">
+                <div className="flex items-center gap-2">
+                  <span className="text-gray-900">Total Paid (Grand Total)</span>
+                  <span className="text-[10px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full uppercase">
+                    {isPaid ? 'PAID' : 'PENDING'} · {paymentMethod}
+                  </span>
+                </div>
+                <span className="text-brand-green font-black text-base">{`₹${grandTotal.toFixed(2)}`}</span>
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="pt-1.5 space-y-2">
+              <button
+                type="button"
+                disabled={loadingInvoice}
+                onClick={handleViewTaxInvoice}
+                className="w-full py-2.5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-900 font-bold text-xs rounded-xl flex items-center justify-center gap-2 transition cursor-pointer shadow-2xs disabled:opacity-50"
+              >
+                <i className={`fa-solid ${loadingInvoice ? 'fa-spinner fa-spin' : 'fa-file-invoice'} text-emerald-700`}></i>
+                <span>{loadingInvoice ? 'Fetching Tax Invoice...' : 'Download / View Tax Invoice'}</span>
+                <span className="sr-only"> · Download Order Receipt</span>
+              </button>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={validatingReorder || executingReorder}
+                  onClick={handleOpenReorderModal}
+                  className="py-2 bg-gray-50 hover:bg-gray-100 border border-gray-200 text-gray-800 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition cursor-pointer"
+                >
+                  <i className={`fa-solid ${validatingReorder ? 'fa-spinner fa-spin' : 'fa-repeat'} text-gray-600`}></i>
+                  <span>{validatingReorder ? 'Checking...' : 'Reorder Items'}</span>
+                </button>
+
+                {statusUpper !== 'OUT_FOR_DELIVERY' && statusUpper !== 'DELIVERED' && statusUpper !== 'CANCELLED' && statusUpper !== 'RETURNED' ? (
+                  <button
+                    type="button"
+                    disabled={loadingCancelPreview}
+                    onClick={handleOpenCancelModal}
+                    className="py-2 bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition cursor-pointer"
+                  >
+                    <i className={`fa-solid ${loadingCancelPreview ? 'fa-spinner fa-spin' : 'fa-ban'} text-red-600`}></i>
+                    <span>{loadingCancelPreview ? 'Loading...' : 'Cancel Order'}</span>
+                  </button>
+                ) : statusUpper === 'DELIVERED' && onRequestReturn ? (
+                  <button
+                    type="button"
+                    onClick={() => onRequestReturn(order)}
+                    className="py-2 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition cursor-pointer"
+                  >
+                    <i className="fa-solid fa-rotate-left text-amber-700"></i>
+                    <span>Request Return / Replacement</span>
+                  </button>
+                ) : (
+                  <div className="py-2 bg-gray-50 border border-gray-200 text-gray-400 font-semibold text-xs rounded-xl flex items-center justify-center text-center">
+                    <span>{statusUpper === 'CANCELLED' ? 'Order Cancelled' : 'Confirmed'}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Courier Shipments Link (if any) */}
+              {shipmentsList?.length > 0 && (
+                <div className="pt-1 flex items-center justify-between text-[11px] bg-gray-50 px-2.5 py-1.5 rounded-lg border border-gray-100">
+                  <span className="text-gray-600 font-medium truncate">
+                    <i className="fa-solid fa-truck-fast text-brand-green mr-1.5"></i>
+                    AWB: {shipmentsList[0].tracking_number}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenShipmentPackage(shipmentsList[0].id || shipmentsList[0].tracking_number)}
+                    className="text-emerald-700 font-bold hover:underline shrink-0 ml-2"
+                  >
+                    Track Package ➔
+                  </button>
+                </div>
+              )}
+
+              {/* Back to Orders CTA */}
+              <div className="pt-0.5 text-center">
+                <button
+                  type="button"
+                  onClick={onBackToOrders}
+                  className="text-xs font-bold text-gray-500 hover:text-gray-800 transition py-1 cursor-pointer"
+                >
+                  ← Back to Orders
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* ============================================================== */}
@@ -1158,11 +1322,352 @@ export default function OrderStatusView({
               </button>
               <button
                 type="button"
+                onClick={handleDownloadInvoiceFile}
+                className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer shadow-xs"
+              >
+                <i className="fa-solid fa-download"></i>
+                <span>Download File</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => setIsInvoiceModalOpen(false)}
                 className="px-5 py-2.5 rounded-xl border border-gray-200 text-gray-700 font-bold text-xs hover:bg-gray-50 transition cursor-pointer"
               >
                 Close
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* 8. CANCEL ORDER PREVIEW & CONFIRMATION MODAL (Phase 4 APIs 30/31) */}
+      {/* ============================================================== */}
+      {isCancelModalOpen && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-scaleIn max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b pb-3 border-gray-100">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-full bg-red-100 text-red-600 flex items-center justify-center text-sm font-bold">
+                  <i className="fa-solid fa-ban"></i>
+                </div>
+                <h3 className="font-extrabold text-base text-gray-900">Cancel Order #{orderNum}</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsCancelModalOpen(false)}
+                className="w-8 h-8 rounded-full bg-gray-100 text-gray-500 hover:text-gray-800 flex items-center justify-center cursor-pointer"
+              >
+                <i className="fa-solid fa-xmark text-sm"></i>
+              </button>
+            </div>
+
+            {loadingCancelPreview ? (
+              <div className="py-8 text-center text-xs text-gray-500 space-y-2">
+                <i className="fa-solid fa-spinner fa-spin text-xl text-emerald-700"></i>
+                <p>Calculating refund amount and cancellation feasibility...</p>
+              </div>
+            ) : cancelPreviewData && !cancelPreviewData.can_cancel ? (
+              <div className="p-4 bg-amber-50 rounded-2xl border border-amber-200 space-y-2 text-xs text-amber-900">
+                <div className="font-extrabold flex items-center gap-1.5">
+                  <i className="fa-solid fa-circle-exclamation text-amber-700"></i>
+                  <span>Cancellation Not Eligible</span>
+                </div>
+                <p>{cancelPreviewData.reason}</p>
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsCancelModalOpen(false)}
+                    className="w-full py-2 bg-white border border-amber-300 rounded-xl font-bold text-amber-900 hover:bg-amber-100"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3.5 text-xs">
+                {/* Refund Destination and Amount Banner */}
+                <div className="bg-emerald-50/80 border border-emerald-200 p-3.5 rounded-2xl space-y-1.5">
+                  <div className="flex justify-between items-center">
+                    <span className="text-gray-600 font-semibold">Refundable Amount:</span>
+                    <span className="text-base font-extrabold text-brand-green font-mono">
+                      ₹{Number(cancelPreviewData?.refundable_amount ?? (isPaid ? grandTotal : 0)).toFixed(2)}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-gray-600">
+                    <span className="font-bold">Refund To:</span> {cancelPreviewData?.refund_destination || (isPaid ? 'Original Payment Method' : 'No charge (COD)')}
+                  </div>
+                  <div className="text-[11px] text-gray-500">
+                    <span className="font-bold">Timeline:</span> {cancelPreviewData?.estimated_refund_time || '3-5 business days'}
+                  </div>
+                </div>
+
+                {/* Reason Selection */}
+                <div>
+                  <label className="block text-gray-700 font-extrabold text-[11px] uppercase mb-1">
+                    Select Cancellation Reason:
+                  </label>
+                  <select
+                    value={cancelReason}
+                    onChange={(e) => setCancelReason(e.target.value)}
+                    className="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-medium text-gray-800 focus:outline-emerald-600"
+                  >
+                    {(cancelPreviewData?.cancellation_reasons || [
+                      'Found a better price elsewhere',
+                      'Ordered by mistake',
+                      'Delivery time is too long',
+                      'Need to change delivery address',
+                      'Changed my mind'
+                    ]).map((r, rIdx) => (
+                      <option key={rIdx} value={r}>{r}</option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Notes Input */}
+                <div>
+                  <label className="block text-gray-700 font-extrabold text-[11px] uppercase mb-1">
+                    Additional Comments (Optional):
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={cancelNotes}
+                    onChange={(e) => setCancelNotes(e.target.value)}
+                    placeholder="Tell us why you decided to cancel..."
+                    className="w-full p-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs text-gray-800 focus:outline-emerald-600 resize-none"
+                  ></textarea>
+                </div>
+
+                {/* Modal Confirm Actions */}
+                <div className="flex gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsCancelModalOpen(false)}
+                    className="flex-1 py-2.5 rounded-xl border border-gray-200 text-gray-700 font-bold text-xs hover:bg-gray-50 transition cursor-pointer"
+                  >
+                    Keep Order
+                  </button>
+                  <button
+                    type="button"
+                    disabled={confirmingCancel}
+                    onClick={handleConfirmCancellation}
+                    className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs transition cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5 shadow-xs"
+                  >
+                    {confirmingCancel ? (
+                      <>
+                        <i className="fa-solid fa-spinner fa-spin"></i>
+                        <span>Processing...</span>
+                      </>
+                    ) : (
+                      <span>Confirm Cancel</span>
+                    )}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* 9. REORDER VALIDATION MODAL (Phase 4 API 32)                   */}
+      {/* ============================================================== */}
+      {isReorderModalOpen && reorderValidation && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-scaleIn max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b pb-3 border-gray-100">
+              <div className="flex items-center gap-2">
+                <i className="fa-solid fa-repeat text-emerald-700 text-base"></i>
+                <h3 className="font-extrabold text-base text-gray-900">Reorder Stock Validation</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsReorderModalOpen(false)}
+                className="w-8 h-8 rounded-full bg-gray-100 text-gray-500 hover:text-gray-800 flex items-center justify-center cursor-pointer"
+              >
+                <i className="fa-solid fa-xmark text-sm"></i>
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div className="bg-emerald-50 border border-emerald-200 p-3 rounded-2xl text-emerald-900 font-medium">
+                {reorderValidation.can_reorder
+                  ? `✓ All ${reorderValidation.available_items?.length || 0} items are active, in stock, and ready for reorder.`
+                  : '⚠️ Some items have changed price or are currently out of stock.'}
+              </div>
+
+              {/* Available Items */}
+              {reorderValidation.available_items?.length > 0 && (
+                <div className="space-y-1.5">
+                  <span className="font-extrabold text-[11px] text-gray-700 uppercase block">Available Items to Add:</span>
+                  <div className="divide-y divide-gray-100 border border-gray-100 rounded-xl bg-gray-50/50 p-2.5">
+                    {reorderValidation.available_items.map((it, idx) => (
+                      <div key={idx} className="py-1.5 flex justify-between items-center">
+                        <span className="font-bold text-gray-800">{it.product_name}</span>
+                        <span className="font-mono text-emerald-800 font-extrabold">Qty: {it.reorder_quantity}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Price Changes if any */}
+              {reorderValidation.price_changes?.length > 0 && (
+                <div className="space-y-1">
+                  <span className="font-extrabold text-[11px] text-amber-800 uppercase block">Price Updates:</span>
+                  {reorderValidation.price_changes.map((pc, idx) => (
+                    <div key={idx} className="p-2 bg-amber-50 rounded-lg text-amber-900 text-[11px] flex justify-between">
+                      <span>{pc.product_name}</span>
+                      <span>₹{pc.old_price} ➔ <strong className="text-amber-950">₹{pc.new_price}</strong></span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Unavailable items if any */}
+              {reorderValidation.unavailable_items?.length > 0 && (
+                <div className="space-y-1">
+                  <span className="font-extrabold text-[11px] text-red-700 uppercase block">Unavailable Items:</span>
+                  {reorderValidation.unavailable_items.map((un, idx) => (
+                    <div key={idx} className="p-2 bg-red-50 rounded-lg text-red-800 text-[11px] flex justify-between">
+                      <span>{un.product_name}</span>
+                      <span className="italic">{un.reason}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Actions */}
+              <div className="flex gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsReorderModalOpen(false)}
+                  className="flex-1 py-2.5 rounded-xl border border-gray-200 text-gray-700 font-bold text-xs hover:bg-gray-50 transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={executingReorder || (reorderValidation.available_items?.length === 0)}
+                  onClick={handleDirectReorder}
+                  className="flex-1 py-2.5 rounded-xl bg-[#18753C] hover:bg-[#156030] text-white font-bold text-xs transition cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5 shadow-xs"
+                >
+                  {executingReorder ? (
+                    <>
+                      <i className="fa-solid fa-spinner fa-spin"></i>
+                      <span>Adding to Cart...</span>
+                    </>
+                  ) : (
+                    <span>Add to Active Cart</span>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* 10. DEDICATED SHIPMENT PACKAGE MODAL (Phase 4 API 34)           */}
+      {/* ============================================================== */}
+      {activeShipmentModal && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-scaleIn max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b pb-3 border-gray-100">
+              <div className="flex items-center gap-2">
+                <i className="fa-solid fa-box-open text-brand-green text-lg"></i>
+                <div>
+                  <h3 className="font-extrabold text-base text-gray-900">Courier Package Tracking</h3>
+                  <div className="text-[11px] text-gray-500 font-mono">
+                    AWB: {activeShipmentModal.carrier?.tracking_number}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveShipmentModal(null)}
+                className="w-8 h-8 rounded-full bg-gray-100 text-gray-500 hover:text-gray-800 flex items-center justify-center cursor-pointer"
+              >
+                <i className="fa-solid fa-xmark text-sm"></i>
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              {/* Carrier Details */}
+              <div className="bg-gray-50 p-3.5 rounded-2xl border border-gray-100 space-y-1.5">
+                <div className="flex justify-between">
+                  <span className="text-gray-500 font-semibold">Carrier / Partner:</span>
+                  <span className="font-extrabold text-gray-900">{activeShipmentModal.carrier?.carrier_name || 'ADAB Hyperlocal Express'}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500 font-semibold">Package Status:</span>
+                  <span className="font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded uppercase text-[10px]">
+                    {activeShipmentModal.status || 'IN_TRANSIT'}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500 font-semibold">Store:</span>
+                  <span className="font-bold text-gray-800">{activeShipmentModal.store_name}</span>
+                </div>
+              </div>
+
+              {/* Direct Tracking Link */}
+              {activeShipmentModal.carrier?.tracking_url && (
+                <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-200 flex justify-between items-center">
+                  <span className="text-emerald-900 font-semibold text-[11px]">Direct Courier Portal:</span>
+                  <a
+                    href={activeShipmentModal.carrier.tracking_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-extrabold text-emerald-800 hover:text-emerald-950 underline flex items-center gap-1"
+                  >
+                    <span>Open Tracking</span>
+                    <i className="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                  </a>
+                </div>
+              )}
+
+              {/* Package Items */}
+              {activeShipmentModal.items?.length > 0 && (
+                <div>
+                  <span className="font-extrabold text-[11px] uppercase text-gray-700 block mb-1">Items in this Package:</span>
+                  <div className="divide-y divide-gray-100 border border-gray-100 rounded-xl bg-gray-50 p-2.5">
+                    {activeShipmentModal.items.map((it, idx) => (
+                      <div key={idx} className="py-1 flex justify-between">
+                        <span className="font-bold text-gray-800">{it.product_name}</span>
+                        <span className="text-gray-500">Qty: {it.quantity}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Package Timeline */}
+              {activeShipmentModal.timeline?.length > 0 && (
+                <div>
+                  <span className="font-extrabold text-[11px] uppercase text-gray-700 block mb-1">Transit Milestones:</span>
+                  <div className="space-y-1.5">
+                    {activeShipmentModal.timeline.map((evt, idx) => (
+                      <div key={idx} className="flex justify-between items-center bg-gray-50 px-2.5 py-1.5 rounded-lg text-[11px]">
+                        <span className="font-medium text-gray-800">{evt.event_description || evt.event_name}</span>
+                        <span className="text-gray-400 font-mono text-[10px]">
+                          {new Date(evt.timestamp).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveShipmentModal(null)}
+                  className="w-full py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold text-xs rounded-xl cursor-pointer transition"
+                >
+                  Close Package Details
+                </button>
+              </div>
             </div>
           </div>
         </div>

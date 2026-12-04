@@ -1,8 +1,9 @@
 const http = require('http');
 const pool = require('../db');
 const catalogService = require('../services/catalogService');
+const app = require('../server');
 
-const BASE_URL = 'http://localhost:5002';
+let BASE_URL = 'http://127.0.0.1:5002';
 
 function httpRequest(path, options = {}) {
   return new Promise((resolve, reject) => {
@@ -51,6 +52,7 @@ async function runDealsAndOffersTests() {
 
   let passed = 0;
   let total = 0;
+  let server = null;
 
   function assert(condition, message) {
     total++;
@@ -64,6 +66,9 @@ async function runDealsAndOffersTests() {
   }
 
   try {
+    server = http.createServer(app);
+    await new Promise((resolve) => server.listen(0, resolve));
+    BASE_URL = `http://127.0.0.1:${server.address().port}`;
     // -------------------------------------------------------------------------
     // SERVICE LAYER TESTS (Unit verification against live database projections)
     // -------------------------------------------------------------------------
@@ -240,6 +245,9 @@ async function runDealsAndOffersTests() {
     console.error('\n❌ Test suite aborted with error:', err.message);
     process.exit(1);
   } finally {
+    if (server) {
+      await new Promise(r => server.close(r));
+    }
     pool.end();
   }
 }

@@ -53,6 +53,11 @@ export default function ReviewsView({
   // Media lightbox modal
   const [lightboxImage, setLightboxImage] = useState(null);
 
+  // Phase 6 State: Delete review modal & Helpful reactions
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [helpfulState, setHelpfulState] = useState({});
+
   // Rating labels
   const ratingLabels = {
     1: '★☆☆☆☆ Terrible - Very dissatisfied',
@@ -136,85 +141,53 @@ export default function ReviewsView({
     setErrorMessage('');
   };
 
-  // Handle device / camera file upload
-  const handleFileUpload = (e) => {
+  // Handle device / camera file upload directly to Cloudinary (folder: adab/reviews)
+  const handleFileUpload = async (e) => {
     const files = Array.from(e.target.files || []);
     if (!files || files.length === 0) return;
 
     setIsProcessingFile(true);
     setErrorMessage('');
 
-    let processedCount = 0;
-    const totalFiles = files.length;
-
-    files.forEach((file) => {
-      if (!file.type || !file.type.startsWith('image/')) {
-        setErrorMessage('Only image files (JPEG, PNG, WebP) are allowed.');
-        processedCount++;
-        if (processedCount === totalFiles) setIsProcessingFile(false);
-        return;
-      }
-
-      if (file.size > 10 * 1024 * 1024) {
-        setErrorMessage('File size exceeds 10MB limit.');
-        processedCount++;
-        if (processedCount === totalFiles) setIsProcessingFile(false);
-        return;
-      }
-
-      const reader = new FileReader();
-      reader.onerror = () => {
-        setErrorMessage('Could not read image file.');
-        processedCount++;
-        if (processedCount === totalFiles) setIsProcessingFile(false);
-      };
-
-      reader.onload = (event) => {
-        const rawDataUrl = event.target.result;
-        // Attempt lightweight canvas resize so that base64 payload stays compact & snappy
-        try {
-          const img = new Image();
-          img.onload = () => {
-            const maxDim = 1200;
-            let { width, height } = img;
-            if (width > maxDim || height > maxDim) {
-              if (width > height) {
-                height = Math.round((height * maxDim) / width);
-                width = maxDim;
-              } else {
-                width = Math.round((width * maxDim) / height);
-                height = maxDim;
-              }
-              const canvas = document.createElement('canvas');
-              canvas.width = width;
-              canvas.height = height;
-              const ctx = canvas.getContext('2d');
-              ctx.drawImage(img, 0, 0, width, height);
-              const compressed = canvas.toDataURL('image/jpeg', 0.85);
-              setAttachedMedia((prev) => (prev.includes(compressed) ? prev : [...prev, compressed]));
-            } else {
-              setAttachedMedia((prev) => (prev.includes(rawDataUrl) ? prev : [...prev, rawDataUrl]));
-            }
-            processedCount++;
-            if (processedCount === totalFiles) setIsProcessingFile(false);
-          };
-          img.onerror = () => {
-            setAttachedMedia((prev) => (prev.includes(rawDataUrl) ? prev : [...prev, rawDataUrl]));
-            processedCount++;
-            if (processedCount === totalFiles) setIsProcessingFile(false);
-          };
-          img.src = rawDataUrl;
-        } catch {
-          setAttachedMedia((prev) => (prev.includes(rawDataUrl) ? prev : [...prev, rawDataUrl]));
-          processedCount++;
-          if (processedCount === totalFiles) setIsProcessingFile(false);
+    try {
+      for (const file of files) {
+        if (!file.type || !file.type.startsWith('image/')) {
+          setErrorMessage('Only image files (JPEG, PNG, WebP) are allowed.');
+          continue;
         }
-      };
 
-      reader.readAsDataURL(file);
-    });
+        if (file.size > 10 * 1024 * 1024) {
+          setErrorMessage(`File "${file.name}" exceeds 10MB limit.`);
+          continue;
+        }
 
-    e.target.value = '';
+        try {
+          // Direct signed client-to-Cloudinary upload under folder 'adab/reviews'
+          const res = await ReviewAPI.uploadImageToCloudinary(
+            file,
+            targetItem?.listing_id || targetItem?.order_id || 'review'
+          );
+          const secureUrl = res?.secureUrl || res?.url;
+          if (secureUrl) {
+            setAttachedMedia((prev) => (prev.includes(secureUrl) ? prev : [...prev, secureUrl]));
+            showToast('Product photo uploaded to Cloudinary CDN successfully!', 'success');
+          }
+        } catch (uploadErr) {
+          console.warn('Direct Cloudinary upload error, using local fallback:', uploadErr.message);
+          // Fallback to local FileReader if offline or unconfigured
+          const reader = new FileReader();
+          reader.onload = (event) => {
+            const rawDataUrl = event.target.result;
+            setAttachedMedia((prev) => (prev.includes(rawDataUrl) ? prev : [...prev, rawDataUrl]));
+          };
+          reader.readAsDataURL(file);
+          setErrorMessage(uploadErr.message || 'Cloudinary upload failed; local preview attached.');
+        }
+      }
+    } finally {
+      setIsProcessingFile(false);
+      e.target.value = '';
+    }
   };
 
   // Handle media attachment (from URL or opens device file chooser if empty)
@@ -242,6 +215,65 @@ export default function ReviewsView({
 
   const handleRemoveMedia = (indexToRemove) => {
     setAttachedMedia(attachedMedia.filter((_, idx) => idx !== indexToRemove));
+  };
+
+  // Phase 6 API 45: Handle review deletion
+  const handleDeleteReview = async (reviewId) => {
+    if (!reviewId || isDeleting) return;
+    try {
+      setIsDeleting(true);
+      await ReviewAPI.deleteReview(reviewId);
+      setMyReviews((prev) => prev.filter((r) => r.id !== reviewId));
+      setConfirmDeleteId(null);
+      showToast('✓ Review deleted successfully');
+      refreshData();
+    } catch (err) {
+      console.error('Failed to delete review:', err);
+      showToast(`⚠️ Failed to delete review: ${err.message}`);
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  // Phase 6 API 46 & 47: Toggle review helpfulness
+  const handleToggleHelpful = async (reviewId) => {
+    const rev = myReviews.find((r) => r.id === reviewId);
+    const current = helpfulState[reviewId] || {
+      count: rev?.helpful_count || 0,
+      userVoted: rev?.user_voted_helpful || false
+    };
+
+    const willVote = !current.userVoted;
+    setHelpfulState((prev) => ({
+      ...prev,
+      [reviewId]: {
+        count: willVote ? current.count + 1 : Math.max(0, current.count - 1),
+        userVoted: willVote
+      }
+    }));
+
+    try {
+      if (willVote) {
+        const res = await ReviewAPI.markReviewHelpful(reviewId);
+        if (res?.data) {
+          setHelpfulState((prev) => ({
+            ...prev,
+            [reviewId]: { count: res.data.helpful_count, userVoted: true }
+          }));
+        }
+      } else {
+        const res = await ReviewAPI.unmarkReviewHelpful(reviewId);
+        if (res?.data) {
+          setHelpfulState((prev) => ({
+            ...prev,
+            [reviewId]: { count: res.data.helpful_count, userVoted: false }
+          }));
+        }
+      }
+    } catch (err) {
+      setHelpfulState((prev) => ({ ...prev, [reviewId]: current }));
+      showToast(err.message || 'Could not update helpful vote');
+    }
   };
 
   // Submit review form (Create or Update)
@@ -611,14 +643,25 @@ export default function ReviewsView({
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => openEditModal(rev)}
-                      className="self-start px-3 py-1 bg-gray-50 hover:bg-gray-100 border border-gray-200 text-gray-700 text-xs font-bold rounded-lg transition flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <i className="fa-solid fa-pen-to-square text-[10px]"></i>
-                      <span>Edit Review</span>
-                    </button>
+                    <div className="flex items-center gap-1.5 self-start">
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(rev)}
+                        className="px-3 py-1 bg-gray-50 hover:bg-gray-100 border border-gray-200 text-gray-700 text-xs font-bold rounded-lg transition flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <i className="fa-solid fa-pen-to-square text-[10px]"></i>
+                        <span>Edit Review</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(rev.id)}
+                        className="px-2.5 py-1 bg-red-50 hover:bg-red-100 border border-red-200 text-red-600 text-xs font-bold rounded-lg transition flex items-center gap-1 cursor-pointer"
+                        title="Delete this review"
+                      >
+                        <i className="fa-regular fa-trash-can text-[10px]"></i>
+                        <span>Delete</span>
+                      </button>
+                    </div>
                   </div>
 
                   {/* Rating Stars & Title */}
@@ -710,10 +753,85 @@ export default function ReviewsView({
                       </p>
                     </div>
                   )}
+
+                  {/* Phase 6 API 46 & 47: Was this review helpful reaction */}
+                  {(() => {
+                    const helpfulInfo = helpfulState[rev.id] || {
+                      count: rev.helpful_count || 0,
+                      userVoted: rev.user_voted_helpful || false
+                    };
+                    const isVoted = helpfulInfo.userVoted;
+                    return (
+                      <div className="pt-2 border-t border-gray-100 flex items-center justify-between text-xs text-gray-500">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] text-gray-400">Was this review helpful?</span>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleHelpful(rev.id)}
+                            className={`px-2.5 py-1 rounded-lg border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
+                              isVoted
+                                ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                                : 'bg-gray-50 hover:bg-gray-100 border-gray-200 text-gray-600'
+                            }`}
+                          >
+                            <i className={`fa-${isVoted ? 'solid' : 'regular'} fa-thumbs-up text-[11px] ${isVoted ? 'text-emerald-600' : 'text-gray-400'}`}></i>
+                            <span>Helpful</span>
+                            {helpfulInfo.count > 0 && (
+                              <span className="font-mono text-[11px] font-extrabold bg-white px-1.5 py-0.2 rounded border border-gray-200">
+                                {helpfulInfo.count}
+                              </span>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               );
             })
           )}
+        </div>
+      )}
+
+      {/* Phase 6: Delete Review Confirmation Modal */}
+      {confirmDeleteId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-gray-100 space-y-4">
+            <div className="w-12 h-12 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center text-xl mx-auto shadow-xs">
+              <i className="fa-solid fa-trash-can"></i>
+            </div>
+            <div className="text-center space-y-1">
+              <h3 className="font-black text-sm text-gray-900">Delete this review?</h3>
+              <p className="text-xs text-gray-500 leading-relaxed">
+                This action is permanent and will remove your rating and comments from the marketplace.
+              </p>
+            </div>
+            <div className="flex gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteId(null)}
+                disabled={isDeleting}
+                className="flex-1 py-2.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-700 hover:bg-gray-50 transition cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDeleteReview(confirmDeleteId)}
+                disabled={isDeleting}
+                className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-xs font-bold text-white shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                {isDeleting ? (
+                  <>
+                    <i className="fa-solid fa-spinner fa-spin text-xs"></i>
+                    <span>Deleting...</span>
+                  </>
+                ) : (
+                  <span>Yes, Delete</span>
+                )}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -844,9 +962,15 @@ export default function ReviewsView({
 
               {/* Photo Evidence & Media Attachments */}
               <div className="space-y-2">
-                <label className="block text-xs font-bold text-gray-700">
-                  Add Photos &amp; Unboxing Evidence (Optional)
-                </label>
+                <div className="flex items-center justify-between">
+                  <label className="block text-xs font-bold text-gray-700">
+                    Add Photos &amp; Unboxing Evidence (Optional)
+                  </label>
+                  <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                    <i className="fa-solid fa-cloud mr-1"></i>
+                    Cloudinary CDN
+                  </span>
+                </div>
 
                 {/* Hidden native file input for device/camera photo upload */}
                 <input
@@ -866,13 +990,13 @@ export default function ReviewsView({
                     onClick={() => fileInputRef.current?.click()}
                     disabled={isProcessingFile}
                     className="flex items-center justify-center gap-2 px-3.5 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-[#18753C] border border-emerald-300 rounded-xl text-xs font-bold transition cursor-pointer shrink-0 shadow-xs"
-                    title="Upload image from computer, phone gallery, or camera"
+                    title="Upload product image from computer, phone gallery, or camera to Cloudinary"
                     id="btn-upload-device-photo"
                   >
                     {isProcessingFile ? (
                       <>
-                        <i className="fa-solid fa-spinner fa-spin text-xs"></i>
-                        <span>Loading photo...</span>
+                        <i className="fa-solid fa-cloud-arrow-up fa-bounce text-xs"></i>
+                        <span>Uploading to Cloudinary...</span>
                       </>
                     ) : (
                       <>
@@ -906,32 +1030,6 @@ export default function ReviewsView({
                       + Add Photo
                     </button>
                   </div>
-                </div>
-
-                {/* Quick Sample Links */}
-                <div className="flex items-center gap-1.5 flex-wrap text-[10px] text-gray-500">
-                  <span>Quick demo photos:</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const sample = 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=500';
-                      if (!attachedMedia.includes(sample)) setAttachedMedia([...attachedMedia, sample]);
-                    }}
-                    className="underline text-emerald-700 hover:text-emerald-900 cursor-pointer"
-                  >
-                    Fresh Produce
-                  </button>
-                  <span>•</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const sample = 'https://images.unsplash.com/photo-1588964895597-cfccd6e2dbf9?w=500';
-                      if (!attachedMedia.includes(sample)) setAttachedMedia([...attachedMedia, sample]);
-                    }}
-                    className="underline text-emerald-700 hover:text-emerald-900 cursor-pointer"
-                  >
-                    Grocery Box
-                  </button>
                 </div>
 
                 {/* Pre-submission Photo Previews */}

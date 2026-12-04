@@ -2,6 +2,49 @@ const pool = require('../db');
 const { resolveCustomerUserId } = require('./customerService');
 
 /**
+ * Safely insert a review media record, recording media_public_id if column exists
+ */
+async function insertReviewMediaRow(reviewId, item) {
+  let mediaUrl = '';
+  let mediaPublicId = null;
+  let mediaType = 'IMAGE';
+
+  if (typeof item === 'string') {
+    mediaUrl = item.trim();
+  } else if (item && typeof item === 'object') {
+    mediaUrl = (item.media_url || item.url || item.secureUrl || '').trim();
+    mediaPublicId = item.media_public_id || item.publicId || item.public_id || null;
+    if (item.media_type && String(item.media_type).toUpperCase() === 'VIDEO') {
+      mediaType = 'VIDEO';
+    }
+  }
+
+  if (!mediaUrl) return null;
+
+  try {
+    const res = await pool.query(
+      `INSERT INTO review_media (review_id, media_url, media_type, media_public_id, created_at)
+       VALUES ($1, $2, $3, $4, NOW())
+       RETURNING *`,
+      [reviewId, mediaUrl, mediaType, mediaPublicId]
+    );
+    return res.rows[0];
+  } catch (err) {
+    // If media_public_id column does not exist on target database, gracefully fallback
+    const fallbackRes = await pool.query(
+      `INSERT INTO review_media (review_id, media_url, media_type, created_at)
+       VALUES ($1, $2, $3, NOW())
+       RETURNING *`,
+      [reviewId, mediaUrl, mediaType]
+    );
+    return {
+      ...fallbackRes.rows[0],
+      media_public_id: mediaPublicId
+    };
+  }
+}
+
+/**
  * Review Service
  * Manages verified customer reviews, store replies, and review media
  * utilizing canonical PostgreSQL tables:
@@ -174,16 +217,9 @@ async function createVerifiedReview(productIdOrListingId, { customerId, order_id
   // 6. Handle media URLs if provided
   const savedMedia = [];
   if (Array.isArray(media_urls) && media_urls.length > 0) {
-    for (const url of media_urls) {
-      if (url && typeof url === 'string') {
-        const mediaRes = await pool.query(
-          `INSERT INTO review_media (review_id, media_url, media_type, created_at)
-           VALUES ($1, $2, 'IMAGE', NOW())
-           RETURNING *`,
-          [reviewRecord.id, url.trim()]
-        );
-        savedMedia.push(mediaRes.rows[0]);
-      }
+    for (const item of media_urls) {
+      const saved = await insertReviewMediaRow(reviewRecord.id, item);
+      if (saved) savedMedia.push(saved);
     }
   }
 
@@ -286,7 +322,10 @@ async function getProductReviews(productIdOrListingId, { limit = 20, offset = 0,
   };
 
   return {
-    reviews,
+    reviews: reviews.map((r) => ({
+      ...r,
+      helpful_count: r.helpful_count || 0
+    })),
     summary: {
       total_reviews: summary.total_reviews,
       average_rating: parseFloat(summary.average_rating),
@@ -367,7 +406,7 @@ async function updateReview(reviewId, customerId, { rating, title, comment } = {
 /**
  * Save review media links (photos/videos)
  */
-async function addReviewMedia(reviewId, customerId, { media_url, media_type = 'IMAGE' } = {}) {
+async function addReviewMedia(reviewId, customerId, { media_url, media_public_id, public_id, media_type = 'IMAGE' } = {}) {
   if (!reviewId) {
     const err = new Error('Review ID is required');
     err.statusCode = 400;
@@ -400,16 +439,13 @@ async function addReviewMedia(reviewId, customerId, { media_url, media_type = 'I
     }
   }
 
-  const validMediaType = media_type && media_type.toUpperCase() === 'VIDEO' ? 'VIDEO' : 'IMAGE';
+  const saved = await insertReviewMediaRow(reviewId, {
+    media_url,
+    media_public_id: media_public_id || public_id,
+    media_type
+  });
 
-  const insertRes = await pool.query(
-    `INSERT INTO review_media (review_id, media_url, media_type, created_at)
-     VALUES ($1, $2, $3, NOW())
-     RETURNING *`,
-    [reviewId, media_url.trim(), validMediaType]
-  );
-
-  return insertRes.rows[0];
+  return saved;
 }
 
 /**
@@ -452,18 +488,235 @@ async function getCustomerReviews(customerId, { limit = 50, offset = 0 } = {}) {
     reviews.push({
       ...rev,
       media: mediaRes.rows,
-      replies: repliesRes.rows
+      replies: repliesRes.rows,
+      helpful_count: rev.helpful_count || 0
     });
   }
 
   return reviews;
 }
 
+/**
+ * Phase 6 API 43: Get customer's own review by ID
+ * GET /api/v1/customers/me/reviews/:id
+ */
+async function getCustomerReviewById(reviewId, customerId) {
+  if (!reviewId) {
+    const err = new Error('Review ID is required');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const userId = await resolveCustomerUserId(customerId);
+
+  const res = await pool.query(
+    `SELECT 
+       r.*,
+       sl.title AS product_name,
+       sl.sell_price,
+       s.id AS store_id,
+       s.store_name,
+       o.order_number,
+       o.created_at AS order_created_at,
+       (CASE WHEN r.order_id IS NOT NULL THEN true ELSE false END) AS is_verified_purchase
+     FROM reviews r
+     JOIN seller_listings sl ON r.listing_id = sl.id
+     LEFT JOIN stores s ON sl.store_id = s.id
+     LEFT JOIN orders o ON r.order_id = o.id
+     WHERE r.id = $1`,
+    [reviewId]
+  );
+
+  if (res.rows.length === 0) {
+    const err = new Error(`Review #${reviewId} not found`);
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const review = res.rows[0];
+  if (review.customer_id !== userId) {
+    const err = new Error(`Unauthorized access to review #${reviewId}`);
+    err.statusCode = 403;
+    throw err;
+  }
+
+  const mediaRes = await pool.query(
+    `SELECT id, media_url, media_type, created_at FROM review_media WHERE review_id = $1 ORDER BY created_at ASC`,
+    [reviewId]
+  );
+
+  const repliesRes = await pool.query(
+    `SELECT rr.*, s.store_name, s.id as store_id
+     FROM review_replies rr
+     LEFT JOIN stores s ON rr.store_id = s.id
+     WHERE rr.review_id = $1
+     ORDER BY rr.created_at ASC`,
+    [reviewId]
+  );
+
+  const reactionRes = await pool.query(
+    `SELECT id FROM review_reactions WHERE review_id = $1 AND customer_id = $2 AND reaction_type = 'HELPFUL' LIMIT 1`,
+    [reviewId, userId]
+  );
+
+  return {
+    ...review,
+    media: mediaRes.rows,
+    replies: repliesRes.rows,
+    helpful_count: review.helpful_count || 0,
+    user_voted_helpful: reactionRes.rows.length > 0
+  };
+}
+
+/**
+ * Phase 6 API 45: Permanently delete customer review
+ * DELETE /api/v1/customers/me/reviews/:id
+ */
+async function deleteReview(reviewId, customerId) {
+  if (!reviewId) {
+    const err = new Error('Review ID is required');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const userId = await resolveCustomerUserId(customerId);
+
+  const existingRes = await pool.query(
+    `SELECT * FROM reviews WHERE id = $1`,
+    [reviewId]
+  );
+
+  if (existingRes.rows.length === 0) {
+    const err = new Error(`Review #${reviewId} not found`);
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const review = existingRes.rows[0];
+  if (review.customer_id !== userId) {
+    const err = new Error(`Unauthorized access to review #${reviewId}`);
+    err.statusCode = 403;
+    throw err;
+  }
+
+  const listingId = review.listing_id;
+
+  // Clean dependent child records
+  await pool.query(`DELETE FROM review_media WHERE review_id = $1`, [reviewId]);
+  await pool.query(`DELETE FROM review_reactions WHERE review_id = $1`, [reviewId]);
+  await pool.query(`DELETE FROM review_replies WHERE review_id = $1`, [reviewId]);
+  await pool.query(`DELETE FROM reviews WHERE id = $1`, [reviewId]);
+
+  // Recalculate listing rating & count
+  await pool.query(
+    `UPDATE seller_listings
+     SET rating = COALESCE((SELECT ROUND(AVG(rating)::numeric, 2) FROM reviews WHERE listing_id = $1), 0),
+         review_count = (SELECT COUNT(*)::int FROM reviews WHERE listing_id = $1)
+     WHERE id = $1`,
+    [listingId]
+  );
+
+  return {
+    success: true,
+    message: 'Review deleted successfully',
+    review_id: reviewId,
+    listing_id: listingId
+  };
+}
+
+/**
+ * Phase 6 API 46: Mark another customer review as helpful (upvote)
+ * POST /api/v1/customers/me/reviews/:id/helpful
+ */
+async function markReviewHelpful(reviewId, customerId) {
+  if (!reviewId) {
+    const err = new Error('Review ID is required');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const userId = await resolveCustomerUserId(customerId);
+
+  const reviewRes = await pool.query(`SELECT id, customer_id, helpful_count FROM reviews WHERE id = $1`, [reviewId]);
+  if (reviewRes.rows.length === 0) {
+    const err = new Error(`Review #${reviewId} not found`);
+    err.statusCode = 404;
+    throw err;
+  }
+
+  // Idempotently insert reaction
+  await pool.query(
+    `INSERT INTO review_reactions (review_id, customer_id, reaction_type, created_at)
+     VALUES ($1, $2, 'HELPFUL', NOW())
+     ON CONFLICT (review_id, customer_id, reaction_type) DO NOTHING`,
+    [reviewId, userId]
+  );
+
+  // Recalculate total helpful count
+  const countRes = await pool.query(
+    `SELECT COUNT(*)::int as count FROM review_reactions WHERE review_id = $1 AND reaction_type = 'HELPFUL'`,
+    [reviewId]
+  );
+  const helpfulCount = countRes.rows[0]?.count || 0;
+
+  await pool.query(`UPDATE reviews SET helpful_count = $1 WHERE id = $2`, [helpfulCount, reviewId]);
+
+  return {
+    review_id: reviewId,
+    helpful_count: helpfulCount,
+    user_voted: true
+  };
+}
+
+/**
+ * Phase 6 API 47: Remove helpful upvote from review
+ * DELETE /api/v1/customers/me/reviews/:id/helpful
+ */
+async function unmarkReviewHelpful(reviewId, customerId) {
+  if (!reviewId) {
+    const err = new Error('Review ID is required');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const userId = await resolveCustomerUserId(customerId);
+
+  const reviewRes = await pool.query(`SELECT id, helpful_count FROM reviews WHERE id = $1`, [reviewId]);
+  if (reviewRes.rows.length === 0) {
+    const err = new Error(`Review #${reviewId} not found`);
+    err.statusCode = 404;
+    throw err;
+  }
+
+  await pool.query(
+    `DELETE FROM review_reactions WHERE review_id = $1 AND customer_id = $2 AND reaction_type = 'HELPFUL'`,
+    [reviewId, userId]
+  );
+
+  const countRes = await pool.query(
+    `SELECT COUNT(*)::int as count FROM review_reactions WHERE review_id = $1 AND reaction_type = 'HELPFUL'`,
+    [reviewId]
+  );
+  const helpfulCount = countRes.rows[0]?.count || 0;
+
+  await pool.query(`UPDATE reviews SET helpful_count = $1 WHERE id = $2`, [helpfulCount, reviewId]);
+
+  return {
+    review_id: reviewId,
+    helpful_count: helpfulCount,
+    user_voted: false
+  };
+}
+
 module.exports = {
   getPendingReviews,
   createVerifiedReview,
   getProductReviews,
+  getCustomerReviewById,
   updateReview,
+  deleteReview,
   addReviewMedia,
-  getCustomerReviews
+  getCustomerReviews,
+  markReviewHelpful,
+  unmarkReviewHelpful
 };

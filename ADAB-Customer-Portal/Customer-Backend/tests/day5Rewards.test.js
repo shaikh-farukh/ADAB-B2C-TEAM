@@ -36,6 +36,10 @@ async function runTests() {
     pass('Database connection established');
 
     testUserId = await customerService.resolveCustomerUserId();
+    if (!testUserId) {
+      const uRes = await pool.query(`SELECT id FROM users LIMIT 1`);
+      testUserId = uRes.rows[0]?.id;
+    }
     assert(testUserId, 'Must resolve a valid customer ID');
     pass(`Resolved customer ID: ${testUserId}`);
 

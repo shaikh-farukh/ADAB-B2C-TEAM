@@ -1,3 +1,5 @@
+import { jsPDF } from 'jspdf';
+
 /**
  * Enterprise Tax Invoice Document Generator & Print Engine for ADAB
  * 
@@ -584,5 +586,187 @@ export function printInvoiceDocument(invoicePayload) {
   } catch (err) {
     console.error('Failed to print structured tax invoice document:', err);
     window.print();
+  }
+}
+
+/**
+ * Generates an official, standard binary A4 PDF document for the ADAB Tax Invoice
+ * and triggers immediate client-side file download.
+ */
+export function downloadTaxInvoicePdf(payload = {}, customFilename = null) {
+  try {
+    const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+    const pageWidth = 210;
+
+    const invoiceNum = payload.invoice_number || payload.invoice?.invoice_number || 'INV-ADAB-RETAIL';
+    const orderNum = payload.order_number || payload.order?.order_number || 'ORD-CONFIRMED';
+    const invoiceDateStr = payload.invoice_date || payload.invoice?.generated_at || payload.order?.created_at || new Date().toISOString();
+    const formattedDate = new Date(invoiceDateStr).toLocaleDateString('en-IN', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric'
+    });
+
+    const sellerName = payload.seller?.store_name || payload.stores?.[0]?.store_name || 'ADAB Marketplace Seller';
+    const sellerAddr = payload.seller?.address || payload.stores?.[0]?.address_line || 'Ahmedabad, Gujarat';
+    const sellerGstin = payload.seller?.gstin || payload.stores?.[0]?.gstin || '24AAACP5352A1Z5';
+
+    const buyerName = payload.buyer?.name || 'Customer';
+    const buyerPhone = payload.buyer?.phone || '';
+    const buyerAddr = payload.buyer?.address || 'Delivery Address Provided';
+    const buyerCity = payload.buyer?.city ? `${payload.buyer.city}${payload.buyer.pincode ? ` - ${payload.buyer.pincode}` : ''}` : '';
+
+    const items = Array.isArray(payload.items) ? payload.items : [];
+    const taxSummary = payload.tax_summary || {};
+    const grandTotal = Number(taxSummary.grand_total || payload.financials?.grand_total || payload.invoice?.total_amount || 0);
+    const taxableAmount = Number(taxSummary.taxable_amount || payload.financials?.subtotal || payload.invoice?.subtotal || (grandTotal / 1.05));
+    const cgstAmount = Number(taxSummary.cgst_amount || payload.financials?.cgst || (grandTotal * 0.025));
+    const sgstAmount = Number(taxSummary.sgst_amount || payload.financials?.sgst || (grandTotal * 0.025));
+    const totalTax = Number(taxSummary.total_tax || payload.financials?.tax_amount || (grandTotal * 0.05));
+
+    // Top Header Banner (Emerald Green #15803D)
+    doc.setFillColor(21, 128, 61);
+    doc.rect(0, 0, pageWidth, 16, 'F');
+
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(13);
+    doc.setFont('helvetica', 'bold');
+    doc.text('ADAB — Local Marketplace', 14, 11);
+
+    doc.setFontSize(9);
+    doc.setFont('helvetica', 'normal');
+    doc.text('Official Tax Invoice / Bill of Supply', pageWidth - 14, 11, { align: 'right' });
+
+    // Title & Subtitle
+    doc.setTextColor(15, 23, 42);
+    doc.setFontSize(12);
+    doc.setFont('helvetica', 'bold');
+    doc.text('TAX INVOICE', 14, 25);
+    doc.setFontSize(8);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(100, 116, 139);
+    doc.text('Original for Recipient • (Issued under Rule 46 of CGST Rules, 2017)', 14, 30);
+
+    // Divider
+    doc.setDrawColor(226, 232, 240);
+    doc.line(14, 33, pageWidth - 14, 33);
+
+    // Two Columns: Invoice details (left) & Seller details (right)
+    let y = 39;
+    doc.setFontSize(8);
+    doc.setTextColor(71, 85, 105);
+    doc.setFont('helvetica', 'bold');
+    doc.text('INVOICE & ORDER DETAILS', 14, y);
+    doc.text('SOLD BY (SELLER)', 110, y);
+
+    y += 5;
+    doc.setFont('helvetica', 'normal');
+    doc.text(`Invoice Number: ${invoiceNum}`, 14, y);
+    doc.text(`Store: ${sellerName}`, 110, y);
+
+    y += 4.5;
+    doc.text(`Invoice Date: ${formattedDate}`, 14, y);
+    doc.text(`Address: ${sellerAddr.length > 45 ? sellerAddr.slice(0, 45) + '...' : sellerAddr}`, 110, y);
+
+    y += 4.5;
+    doc.text(`Order Number: ${orderNum}`, 14, y);
+    doc.text(`GSTIN: ${sellerGstin}`, 110, y);
+
+    y += 7;
+    doc.line(14, y, pageWidth - 14, y);
+    y += 5;
+
+    // Buyer / Ship To Details
+    doc.setFont('helvetica', 'bold');
+    doc.text('BILL TO / SHIP TO (CUSTOMER)', 14, y);
+    y += 5;
+    doc.setFont('helvetica', 'normal');
+    doc.text(`Customer Name: ${buyerName}`, 14, y);
+    y += 4.5;
+    const fullBuyerAddress = [buyerAddr, buyerCity].filter(Boolean).join(', ');
+    doc.text(`Delivery Address: ${fullBuyerAddress.length > 80 ? fullBuyerAddress.slice(0, 80) + '...' : fullBuyerAddress}`, 14, y);
+    y += 4.5;
+    doc.text(`Phone: ${buyerPhone || 'Not provided'}`, 14, y);
+
+    y += 7;
+    doc.line(14, y, pageWidth - 14, y);
+    y += 6;
+
+    // Table Header
+    doc.setFillColor(241, 245, 249);
+    doc.rect(14, y - 4, pageWidth - 28, 7, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(30, 41, 59);
+    doc.text('#', 17, y);
+    doc.text('Item Description', 25, y);
+    doc.text('HSN', 110, y);
+    doc.text('Qty', 130, y);
+    doc.text('Unit Price', 150, y);
+    doc.text('Total', pageWidth - 17, y, { align: 'right' });
+
+    y += 5;
+    doc.setFont('helvetica', 'normal');
+    items.forEach((it, idx) => {
+      y += 2;
+      const itemName = it.product_name || it.title || it.name || 'Item';
+      const truncatedName = itemName.length > 40 ? itemName.slice(0, 40) + '...' : itemName;
+      const qty = Number(it.quantity || 1);
+      const unitPrice = Number(it.unit_price || it.sell_price || it.price || 0);
+      const lineTotal = Number(it.total_price || (unitPrice * qty));
+
+      doc.text(String(idx + 1), 17, y);
+      doc.text(truncatedName, 25, y);
+      doc.text(String(it.hsn_code || '1905'), 110, y);
+      doc.text(String(qty), 130, y);
+      doc.text(`Rs. ${unitPrice.toFixed(2)}`, 150, y);
+      doc.text(`Rs. ${lineTotal.toFixed(2)}`, pageWidth - 17, y, { align: 'right' });
+      y += 3.5;
+    });
+
+    y += 3;
+    doc.line(14, y, pageWidth - 14, y);
+    y += 5;
+
+    // Financial / GST Summary
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.text(`Taxable Amount: Rs. ${taxableAmount.toFixed(2)}`, 120, y);
+    y += 4.5;
+    doc.text(`CGST (2.5%): Rs. ${cgstAmount.toFixed(2)}`, 120, y);
+    y += 4.5;
+    doc.text(`SGST (2.5%): Rs. ${sgstAmount.toFixed(2)}`, 120, y);
+    y += 4.5;
+    doc.text(`Total GST (5%): Rs. ${totalTax.toFixed(2)}`, 120, y);
+    y += 5;
+
+    // Grand Total Highlight Box
+    doc.setFillColor(240, 253, 244);
+    doc.rect(118, y - 3.5, pageWidth - 132, 7, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(21, 128, 61);
+    doc.setFontSize(9);
+    doc.text(`Grand Total: Rs. ${grandTotal.toFixed(2)}`, 120, y + 1);
+
+    // Amount in Words
+    const words = numberToWords(grandTotal);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(100, 116, 139);
+    doc.text(`Amount in Words: ${words}`, 14, y + 1);
+
+    // Footer
+    doc.setTextColor(148, 163, 184);
+    doc.setFontSize(7);
+    doc.text('This is a computer generated tax invoice. No signature is required.', 14, 280);
+    doc.text('ADAB — Supporting local neighborhood businesses.', pageWidth - 14, 280, { align: 'right' });
+
+    const finalFilename = customFilename || payload.filename || `ADAB_Tax_Invoice_${orderNum}.pdf`;
+    doc.save(finalFilename);
+    return true;
+  } catch (err) {
+    console.error('Failed to generate PDF document:', err);
+    printInvoiceDocument(payload);
+    return false;
   }
 }

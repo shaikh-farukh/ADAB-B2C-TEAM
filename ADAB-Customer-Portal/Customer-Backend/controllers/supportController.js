@@ -201,10 +201,38 @@ async function updateTicketStatus(req, res) {
   }
 }
 
+/**
+ * Phase 6 API 48: Get real-time resolution status and SLA details for support ticket
+ * GET /api/v1/customers/me/support/tickets/:id/status
+ * GET /api/v1/support/tickets/:id/status
+ */
+async function getTicketStatusAndSla(req, res) {
+  try {
+    const { id } = req.params;
+    const customerId = getCustomerId(req);
+
+    const statusData = await supportService.getTicketStatusAndSla(customerId, id);
+
+    return res.json({
+      status: 'success',
+      data: statusData
+    });
+  } catch (error) {
+    console.error(`Error fetching ticket status & SLA ${req.params.id}:`, error.message);
+    const formatted = formatError(error);
+    const statusCode = error.statusCode || formatted.statusCode || 400;
+    return res.status(statusCode).json({
+      status: 'error',
+      message: error.message || formatted.response.message
+    });
+  }
+}
+
 module.exports = {
   createTicket,
   getCustomerTickets,
   getTicketDetails,
+  getTicketStatusAndSla,
   sendTicketMessage,
   updateTicketStatus
 };

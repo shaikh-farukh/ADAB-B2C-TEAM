@@ -293,6 +293,208 @@ async function updateOrderStatus(req, res) {
   }
 }
 
+// ============================================================================
+// PHASE 4 ENTERPRISE CONTROLLERS
+// ============================================================================
+
+/**
+ * 1. API 28: Get Payment Receipt Breakdown for Order
+ * GET /api/v1/customers/me/orders/:id/payment
+ */
+async function getOrderPayment(req, res) {
+  try {
+    const { id } = req.params;
+    if (!id) {
+      return res.status(400).json({ status: 'error', message: 'Order ID is required' });
+    }
+    const customerId = getCustomerId(req);
+    const paymentData = await orderService.getOrderPaymentDetails(id, customerId);
+
+    return res.json({
+      status: 'success',
+      data: paymentData
+    });
+  } catch (error) {
+    console.error('Error fetching order payment details:', error.message);
+    const { statusCode, response } = formatError(error);
+    return res.status(statusCode).json(response);
+  }
+}
+
+/**
+ * 2. API 29: Download Official GST Tax Invoice
+ * GET /api/v1/customers/me/orders/:id/invoice/download
+ */
+async function downloadInvoice(req, res) {
+  try {
+    const { id } = req.params;
+    if (!id) {
+      return res.status(400).json({ status: 'error', message: 'Order ID is required' });
+    }
+    const customerId = getCustomerId(req);
+    const invoiceData = await orderService.getOrderInvoiceDownload(id, customerId);
+
+    // Provide Content-Disposition header for attachment downloads
+    res.setHeader('Content-Disposition', `attachment; filename="${invoiceData.filename}"`);
+    return res.json({
+      status: 'success',
+      data: invoiceData
+    });
+  } catch (error) {
+    console.error('Error downloading invoice:', error.message);
+    const { statusCode, response } = formatError(error);
+    return res.status(statusCode).json(response);
+  }
+}
+
+/**
+ * 3. API 30: Preview Order Cancellation (Items, Refund Destination, Fees)
+ * POST /api/v1/customers/me/orders/:id/cancel/preview
+ */
+async function cancelPreview(req, res) {
+  try {
+    const { id } = req.params;
+    if (!id) {
+      return res.status(400).json({ status: 'error', message: 'Order ID is required' });
+    }
+    const customerId = getCustomerId(req);
+    const preview = await orderService.previewOrderCancellation(id, customerId, req.body || {});
+
+    return res.json({
+      status: 'success',
+      data: preview
+    });
+  } catch (error) {
+    console.error('Error previewing cancellation:', error.message);
+    const { statusCode, response } = formatError(error);
+    return res.status(statusCode).json(response);
+  }
+}
+
+/**
+ * 4. API 31: Confirm Order Cancellation
+ * POST /api/v1/customers/me/orders/:id/cancel/confirm
+ */
+async function cancelConfirm(req, res) {
+  try {
+    const { id } = req.params;
+    if (!id) {
+      return res.status(400).json({ status: 'error', message: 'Order ID is required' });
+    }
+    const customerId = getCustomerId(req);
+    const result = await orderService.confirmOrderCancellation(id, customerId, req.body || {});
+
+    return res.json({
+      status: 'success',
+      message: 'Order cancelled successfully and inventory restored',
+      data: result
+    });
+  } catch (error) {
+    console.error('Error confirming cancellation:', error.message);
+    const { statusCode, response } = formatError(error);
+    return res.status(statusCode).json(response);
+  }
+}
+
+/**
+ * 5. API 32: Validate Order Items for Reorder
+ * POST /api/v1/customers/me/orders/:id/reorder/validate
+ */
+async function validateReorder(req, res) {
+  try {
+    const { id } = req.params;
+    if (!id) {
+      return res.status(400).json({ status: 'error', message: 'Order ID is required' });
+    }
+    const customerId = getCustomerId(req);
+    const validation = await orderService.validateOrderReorder(id, customerId);
+
+    return res.json({
+      status: 'success',
+      data: validation
+    });
+  } catch (error) {
+    console.error('Error validating reorder:', error.message);
+    const { statusCode, response } = formatError(error);
+    return res.status(statusCode).json(response);
+  }
+}
+
+/**
+ * 6. API 33: Granular Item-level Tracking & Package Assignment
+ * GET /api/v1/customers/me/orders/:id/items
+ */
+async function getOrderItems(req, res) {
+  try {
+    const { id } = req.params;
+    if (!id) {
+      return res.status(400).json({ status: 'error', message: 'Order ID is required' });
+    }
+    const customerId = getCustomerId(req);
+    const itemsData = await orderService.getOrderItemsGranular(id, customerId);
+
+    return res.json({
+      status: 'success',
+      data: itemsData
+    });
+  } catch (error) {
+    console.error('Error getting granular order items:', error.message);
+    const { statusCode, response } = formatError(error);
+    return res.status(statusCode).json(response);
+  }
+}
+
+/**
+ * 7. API 34: Dedicated Courier Shipment Package Tracking
+ * GET /api/v1/customers/me/orders/:id/shipments/:shipmentId
+ */
+async function getShipmentPackage(req, res) {
+  try {
+    const { id, shipmentId } = req.params;
+    if (!id) {
+      return res.status(400).json({ status: 'error', message: 'Order ID is required' });
+    }
+    if (!shipmentId) {
+      return res.status(400).json({ status: 'error', message: 'Shipment ID is required' });
+    }
+    const customerId = getCustomerId(req);
+    const shipmentData = await orderService.getShipmentPackageDetails(id, shipmentId, customerId);
+
+    return res.json({
+      status: 'success',
+      data: shipmentData
+    });
+  } catch (error) {
+    console.error('Error getting shipment package details:', error.message);
+    const { statusCode, response } = formatError(error);
+    return res.status(statusCode).json(response);
+  }
+}
+
+/**
+ * 8. API 35: Dynamic Real-time Delivery ETA & Guarantee
+ * GET /api/v1/customers/me/orders/:id/delivery-eta
+ */
+async function getOrderDeliveryEta(req, res) {
+  try {
+    const { id } = req.params;
+    if (!id) {
+      return res.status(400).json({ status: 'error', message: 'Order ID is required' });
+    }
+    const customerId = getCustomerId(req);
+    const etaData = await orderService.getOrderDeliveryEta(id, customerId);
+
+    return res.json({
+      status: 'success',
+      data: etaData
+    });
+  } catch (error) {
+    console.error('Error getting delivery ETA:', error.message);
+    const { statusCode, response } = formatError(error);
+    return res.status(statusCode).json(response);
+  }
+}
+
 module.exports = {
   getOrders,
   getOrder,
@@ -302,6 +504,15 @@ module.exports = {
   getOrderShipments,
   getOrderTracking,
   getOrderInvoice,
-  updateOrderStatus
+  updateOrderStatus,
+  // Phase 4 Enterprise Controllers
+  getOrderPayment,
+  downloadInvoice,
+  cancelPreview,
+  cancelConfirm,
+  validateReorder,
+  getOrderItems,
+  getShipmentPackage,
+  getOrderDeliveryEta
 };
 

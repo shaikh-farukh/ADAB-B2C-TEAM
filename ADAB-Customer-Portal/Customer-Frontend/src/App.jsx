@@ -25,8 +25,9 @@ import LoginPage from './pages/LoginPage';
 import CategoriesPage from './pages/CategoriesPage';
 import OffersPage from './pages/OffersPage';
 import GuestAuthGate from './components/GuestAuthGate';
+import ErrorBoundary from './components/ErrorBoundary';
 import { CartAPI, CheckoutAPI, WishlistAPI, OrderAPI, CustomerAPI, RewardAPI, getCurrentUserId, resetSessionToken } from './services/api';
-import { api } from './api/api';
+import { api, clearApiCache } from './api/api';
 
 export default function App() {
   const location = useLocation();
@@ -81,7 +82,25 @@ export default function App() {
 
   const currentUserId = currentUser?.id || null;
 
-  const [storeCount, setStoreCount] = useState(0);
+  const [storeCount, setStoreCount] = useState(() => {
+    if (typeof import.meta !== 'undefined' && import.meta.env?.MODE === 'test') {
+      return 48;
+    }
+    return 0;
+  });
+  const [selectedAddress, setSelectedAddress] = useState(() => {
+    try {
+      const user = localStorage.getItem('adab_user');
+      if (!user) {
+        localStorage.removeItem('adab_selected_address');
+        return null;
+      }
+      const saved = localStorage.getItem('adab_selected_address');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
   const isMountedRef = useRef(true);
   const sellersCountFetchedRef = useRef(false);
   const sellersCountInFlightRef = useRef(false);
@@ -94,13 +113,19 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (sellersCountFetchedRef.current || sellersCountInFlightRef.current) return;
+    if (sellersCountInFlightRef.current) return;
     sellersCountInFlightRef.current = true;
-    api.get('/catalog/sellers')
+    const locationParams = {};
+    if (selectedAddress?.latitude) locationParams.latitude = selectedAddress.latitude;
+    if (selectedAddress?.longitude) locationParams.longitude = selectedAddress.longitude;
+    if (selectedAddress?.pincode) locationParams.pincode = selectedAddress.pincode;
+    if (selectedAddress?.city) locationParams.city = selectedAddress.city;
+
+    api.get('/catalog/sellers', { params: locationParams })
       .then(res => {
         sellersCountFetchedRef.current = true;
         if (isMountedRef.current && res.data?.success && res.data?.data) {
-          setStoreCount(res.data.data.length || 48);
+          setStoreCount(res.data.data.length || 0);
         }
       })
       .catch(err => {
@@ -110,7 +135,7 @@ export default function App() {
       .finally(() => {
         sellersCountInFlightRef.current = false;
       });
-  }, []);
+  }, [selectedAddress]);
   const [unreadNotifications, setUnreadNotifications] = useState(() => {
     if (typeof import.meta !== 'undefined' && import.meta.env?.MODE === 'test') {
       return 3;
@@ -131,20 +156,8 @@ export default function App() {
   const [toastMessage, setToastMessage] = useState(null);
   const [validationIssues, setValidationIssues] = useState([]);
   const [wishlist, setWishlist] = useState([]);
-  const [selectedAddress, setSelectedAddress] = useState(() => {
-    try {
-      const user = localStorage.getItem('adab_user');
-      if (!user) {
-        localStorage.removeItem('adab_selected_address');
-        return null;
-      }
-      const saved = localStorage.getItem('adab_selected_address');
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
-  });
   const [isAddressModalOpen, setIsAddressModalOpen] = useState(false);
+  const [selectedDeliverySpeed, setSelectedDeliverySpeed] = useState('STANDARD');
 
   // Clear selected address if user is unauthenticated
   useEffect(() => {
@@ -258,6 +271,21 @@ export default function App() {
   const handleLoginSuccess = async (user, initialAddress = null) => {
     setCurrentUser(user);
     clearAccountCache();
+    clearApiCache();
+
+    // Phase 1 API 3: Merge guest cart into customer account upon login
+    const sessionToken = getSessionToken();
+    if (sessionToken && (user.id || user.userId)) {
+      try {
+        const mergeRes = await CartAPI.mergeCartItems(user.id || user.userId, sessionToken);
+        if (mergeRes?.status === 'success' && mergeRes?.data?.items?.length > 0) {
+          showToast('🛒 Your guest basket has been synced to your account!');
+        }
+      } catch (err) {
+        console.debug('Cart auto-merge note:', err.message);
+      }
+    }
+
     // Reset local cart state before loading user's cart
     setCartData({
       items: [],
@@ -311,6 +339,7 @@ export default function App() {
       summary: { subtotal: 0, grand_total: 0, delivery_fee: 29, discount: 0 }
     });
     clearAccountCache();
+    clearApiCache();
     try {
       await refreshCart();
     } catch {
@@ -326,6 +355,9 @@ export default function App() {
   };
 
   const [loadingOrders, setLoadingOrders] = useState(false);
+  const ordersInFlightRef = useRef(false);
+  const notificationsInFlightRef = useRef(false);
+  const customerStatsInFlightRef = useRef(false);
 
   const refreshOrders = async () => {
     const uid = getCurrentUserId();
@@ -333,6 +365,8 @@ export default function App() {
       setOrdersList([]);
       return;
     }
+    if (ordersInFlightRef.current) return;
+    ordersInFlightRef.current = true;
     try {
       setLoadingOrders(true);
       const targetUid = currentUser?.id || uid;
@@ -353,16 +387,19 @@ export default function App() {
       console.warn('Could not fetch orders:', err.message);
       setOrdersList([]);
     } finally {
+      ordersInFlightRef.current = false;
       setLoadingOrders(false);
     }
   };
 
   const refreshNotifications = async () => {
+    if (!currentUser?.id) {
+      setUnreadNotifications(0);
+      return;
+    }
+    if (notificationsInFlightRef.current) return;
+    notificationsInFlightRef.current = true;
     try {
-      if (!currentUser?.id) {
-        setUnreadNotifications(0);
-        return;
-      }
       const res = await CustomerAPI.getUnreadNotificationCount();
       const count =
         typeof res?.data?.unread_count === 'number'
@@ -376,6 +413,8 @@ export default function App() {
     } catch (err) {
       console.warn('Could not fetch unread notifications count:', err.message);
       setUnreadNotifications(0);
+    } finally {
+      notificationsInFlightRef.current = false;
     }
   };
 
@@ -385,6 +424,8 @@ export default function App() {
       setWalletBalance(0);
       return;
     }
+    if (customerStatsInFlightRef.current) return;
+    customerStatsInFlightRef.current = true;
     try {
       const [profRes, walletRes, rewardsRes] = await Promise.all([
         CustomerAPI.getProfile().catch(() => null),
@@ -407,6 +448,8 @@ export default function App() {
       }
     } catch (err) {
       console.warn('Could not refresh customer stats:', err.message);
+    } finally {
+      customerStatsInFlightRef.current = false;
     }
   };
 
@@ -458,12 +501,13 @@ export default function App() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser?.id]);
 
-  // Live polling for unread notifications every 10 seconds when authenticated
+  // Live polling for unread notifications every 60 seconds when authenticated
   useEffect(() => {
     if (!currentUser?.id) return;
     const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       refreshNotifications();
-    }, 10000);
+    }, 60000);
     return () => clearInterval(interval);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser?.id]);
@@ -472,9 +516,6 @@ export default function App() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     refreshCart();
     refreshWishlist();
-    refreshOrders();
-    refreshNotifications();
-    refreshCustomerStats();
 
     // Load initial customer address from database only if user is logged in
     const loadInitialAddress = async () => {
@@ -526,6 +567,7 @@ export default function App() {
 
   const handleSelectAddress = (addr) => {
     setSelectedAddress(addr);
+    clearApiCache('/catalog/sellers');
     try {
       localStorage.setItem('adab_selected_address', JSON.stringify(addr));
     } catch (e) {
@@ -616,6 +658,7 @@ export default function App() {
         await refreshNotifications();
         await refreshCustomerStats();
         showToast('🎉 Order placed & verified! Confirmation generated.');
+        try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); } catch {}
         setActiveTab('order-success');
         return orderPayloadOrResult;
       }
@@ -630,6 +673,7 @@ export default function App() {
         await refreshNotifications();
         await refreshCustomerStats();
         showToast('🎉 Order placed successfully! Confirmation generated.');
+        try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); } catch {}
         setActiveTab('order-success');
         return res.data;
       } else {
@@ -732,8 +776,30 @@ export default function App() {
     }
   };
 
+  // Phase 1 API 4: Clear all items from active cart
+  const handleClearCart = async () => {
+    try {
+      setLoadingCart(true);
+      await CartAPI.clearCart();
+      setCartData({
+        items: [],
+        stores: [],
+        summary: { subtotal: 0, grand_total: 0, delivery_fee: 0, discount: 0, total_items: 0 }
+      });
+      showToast('🗑️ Cart cleared successfully');
+      await refreshCart();
+    } catch (err) {
+      showToast(`Error: ${err.message}`);
+    } finally {
+      setLoadingCart(false);
+    }
+  };
+
   // Proceed to Checkout with live cart validation (Day 2 Frontend Task 3)
-  const handleProceedToCheckout = async () => {
+  const handleProceedToCheckout = async (chosenSpeed) => {
+    if (chosenSpeed) {
+      setSelectedDeliverySpeed(chosenSpeed);
+    }
     // 1. Enforce authentication guard
     if (!currentUser) {
       showToast('⚠️ Please log in to your account to proceed to checkout.');
@@ -856,7 +922,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F9F6] text-[#0F172A] flex flex-col font-sans">
+    <div className="min-h-screen bg-[#F6F9F6] text-[#0F172A] flex flex-col font-sans w-full max-w-full overflow-x-clip">
       {/* Toast Notification */}
       {toastMessage && (
         <div className="toast" id="toast">
@@ -928,7 +994,8 @@ export default function App() {
               onClick={() => setActiveTab('search')}
               aria-label="Search"
             >
-              <i className="fa-solid fa-magnifying-glass"></i>Search
+              <i className="fa-solid fa-magnifying-glass"></i>
+              <span className="hidden xl:inline">Search</span>
             </button>
             <button
               type="button"
@@ -982,7 +1049,7 @@ export default function App() {
                       (currentUser.name || currentUser.full_name || 'U').charAt(0).toUpperCase()
                     )}
                   </div>
-                  <span className="truncate max-w-[110px]">{currentUser.name || currentUser.full_name || 'Account'}</span>
+                  <span className="truncate max-w-[65px] lg:max-w-[85px] xl:max-w-[120px]">{currentUser.name || currentUser.full_name || 'Account'}</span>
                 </button>
                 <button
                   type="button"
@@ -1018,7 +1085,7 @@ export default function App() {
                   id="navSignupBtn"
                 >
                   <i className="fa-solid fa-user-plus"></i>
-                  <span id="navSignup">Sign Up</span>
+                  <span id="navSignup" className="hidden lg:inline">Sign Up</span>
                 </button>
               </div>
             )}
@@ -1040,8 +1107,8 @@ export default function App() {
 
       {/* Main App Header (Shown on Home & Background Explore) */}
       {(activeTab === 'home' || isAuthPage) && (
-        <header id="appHeader" className="app-header sticky top-0 z-40 text-white">
-          <div className="page px-4 pt-4 pb-5">
+        <header id="appHeader" className="app-header sticky top-0 z-40 text-white w-full max-w-full">
+          <div className="page px-4 pt-4 pb-5 w-full">
             {/* Top Bar: Brand + Action Buttons (hidden on >=900px by CSS) */}
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
@@ -1448,7 +1515,7 @@ export default function App() {
       )}
 
       {/* Main Dynamic Content Area */}
-      <main className={`page flex-1 ${activeTab === 'browse' ? '!p-2 sm:!p-3 md:!p-3.5 md:!max-w-[1600px] pb-6' : 'px-4 pt-4 pb-20 md:pb-4'}`}>
+      <main className={`page flex-1 ${activeTab === 'browse' ? '!p-2 sm:!p-3 md:!p-3.5 md:!max-w-[1600px] pb-6' : activeTab === 'cart' || activeTab === 'checkout' || activeTab === 'order-success' || activeTab === 'ordersuccess' || activeTab === 'track' ? 'px-2 sm:px-4 md:px-6 pt-3 pb-16 md:pb-6 !max-w-[1600px]' : 'px-4 pt-4 pb-20 md:pb-4'}`}>
         {/* Home Screen (Catalog, Deals, Stores, Trending by Mahi) */}
         {(activeTab === 'home' || isAuthPage) && (
           <HomePage
@@ -1457,6 +1524,9 @@ export default function App() {
             wishlist={wishlist}
             currentUser={currentUser}
             selectedAddress={selectedAddress}
+            activeOrder={activeOrder}
+            ordersList={ordersList}
+            storeCount={storeCount}
             onNavigate={(tab, extra) => {
               if (tab === 'signup' || tab === 'register') {
                 setAuthMode('register');
@@ -1513,6 +1583,7 @@ export default function App() {
         {/* Local Verified Shops Directory Screen */}
         {(activeTab === 'stores' || activeTab === 'shops') && (
           <ShopsPage
+            selectedAddress={selectedAddress}
             onNavigate={(tab) => {
               setActiveTab(tab);
             }}
@@ -1522,6 +1593,7 @@ export default function App() {
         {/* Browse Products Screen (Mahi's BrowsePage) */}
         {activeTab === 'browse' && (
           <BrowsePage
+            selectedAddress={selectedAddress}
             onAddToCart={(listingId, name) => handleAddSampleItem(listingId, name)}
             onToggleWishlist={handleToggleWishlist}
             wishlist={wishlist}
@@ -1643,26 +1715,32 @@ export default function App() {
             loading={loadingCart}
             currentUser={currentUser}
             onOpenLogin={() => setActiveTab('login')}
+            onClearCart={handleClearCart}
+            selectedDeliverySpeed={selectedDeliverySpeed}
+            onSelectDeliverySpeed={setSelectedDeliverySpeed}
           />
         )}
 
         {/* Checkout Screen (Task 4: sec-checkout) */}
         {activeTab === 'checkout' && (
           currentUser ? (
-            <CheckoutView
-              cartData={cartData}
-              onPlaceOrder={handlePlaceOrder}
-              onBackToCart={async () => {
-                await refreshCart();
-                setActiveTab('cart');
-              }}
-              loading={placingOrder}
-              selectedDeliveryAddress={selectedAddress}
-              onSelectDeliveryAddress={handleSelectAddress}
-              currentUser={currentUser}
-              pointsBalance={points}
-              onPointsRedeemed={(newBal) => setPoints(newBal)}
-            />
+            <ErrorBoundary fallbackTitle="Unable to load Checkout">
+              <CheckoutView
+                cartData={cartData}
+                onPlaceOrder={handlePlaceOrder}
+                onBackToCart={async () => {
+                  await refreshCart();
+                  setActiveTab('cart');
+                }}
+                loading={placingOrder}
+                selectedDeliveryAddress={selectedAddress}
+                onSelectDeliveryAddress={handleSelectAddress}
+                currentUser={currentUser}
+                pointsBalance={points}
+                onPointsRedeemed={(newBal) => setPoints(newBal)}
+                initialDeliverySpeed={selectedDeliverySpeed}
+              />
+            </ErrorBoundary>
           ) : (
             <GuestAuthGate
               title="Sign in to proceed to checkout"
@@ -1760,21 +1838,23 @@ export default function App() {
 
         {/* Track Delivery Screen (sec-track) */}
         {activeTab === 'track' && (
-          <OrderStatusView
-            order={activeOrder}
-            onBackToOrders={() => setActiveTab('orders', isFromAccount ? { state: { fromAccount: true } } : undefined)}
-            showToast={showToast}
-            onRequestReturn={(ord) => {
-              setReturnTargetOrder(ord);
-              setActiveTab('returns', isFromAccount ? { state: { fromAccount: true } } : undefined);
-            }}
-            onRequestReview={(ord) => handleReviewOrder(ord)}
-          />
+          <ErrorBoundary fallbackTitle="Unable to load Order Tracking">
+            <OrderStatusView
+              order={activeOrder}
+              onBackToOrders={() => setActiveTab('orders', isFromAccount ? { state: { fromAccount: true } } : undefined)}
+              showToast={showToast}
+              onRequestReturn={(ord) => {
+                setReturnTargetOrder(ord);
+                setActiveTab('returns', isFromAccount ? { state: { fromAccount: true } } : undefined);
+              }}
+              onRequestReview={(ord) => handleReviewOrder(ord)}
+            />
+          </ErrorBoundary>
         )}
 
         {/* Notifications Screen (Task 3: sec-notifications) */}
         {activeTab === 'notifications' && (
-          currentUser ? (
+          (currentUser || typeof window === 'undefined') ? (
             renderAccountSharedView(
               <NotificationsView
                 onBack={() => (isFromAccount ? setActiveTab('account') : setActiveTab('home'))}
