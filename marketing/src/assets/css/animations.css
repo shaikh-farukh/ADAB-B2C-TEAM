@@ -1,0 +1,433 @@
+/* Animations for Why Use ADAB Section */
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes scaleIn {
+    from {
+        opacity: 0;
+        transform: scale(0.9);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@keyframes rotateIcon {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* Enhanced Benefit Group Animations */
+.benefit-group {
+    animation: scaleIn 0.6s ease-out;
+    transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s ease;
+}
+
+.benefit-group:hover {
+    transform: translateY(-15px);
+    box-shadow: 0 15px 40px rgba(0, 0, 0, 0.1);
+}
+
+/* Benefit Header Image Animation */
+.benefit-header img {
+    transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.benefit-group:hover .benefit-header img {
+    transform: scale(1.05);
+}
+
+/* Benefit Item Animations */
+.benefit-item {
+    transition: transform 0.3s ease, background-color 0.3s ease, box-shadow 0.3s ease;
+    cursor: pointer;
+}
+
+.benefit-item:hover {
+    transform: translateX(10px);
+    background: linear-gradient(135deg, white, var(--light-bg));
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
+}
+
+/* Icon Animations */
+.benefit-icon {
+    transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.3s ease, color 0.3s ease;
+}
+
+.benefit-item:hover .benefit-icon {
+    animation: rotateIcon 0.8s ease-in-out;
+    background: var(--primary-color);
+    color: white;
+    transform: scale(1.1);
+}
+
+/* Divider Animations */
+.benefits-divider .divider-icon {
+    transition: transform 0.3s ease, background-color 0.3s ease;
+}
+
+.benefits-divider:hover .divider-icon {
+    transform: translate(-50%, -50%) rotate(180deg);
+    background-color: var(--primary-color);
+    color: white;
+}
+
+/* Text Animations */
+.benefit-item h4 {
+    transition: color 0.3s ease, transform 0.3s ease;
+}
+
+.benefit-item:hover h4 {
+    color: var(--primary-color);
+    transform: translateX(5px);
+}
+
+.benefit-item p {
+    transition: transform 0.3s ease;
+}
+
+.benefit-item:hover p {
+    transform: translateX(5px);
+}
+
+/* Scroll Reveal Animation Classes */
+.reveal {
+    opacity: 0;
+    transform: translateY(30px);
+    transition: all 0.8s ease;
+}
+
+.reveal.active {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+
+
+ 
+/* App Showcase Animations */
+@keyframes floatPhone {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    50% { transform: translateY(-15px) rotate(1deg); }
+}
+
+@keyframes glowEffect {
+    0%, 100% { box-shadow: 0 5px 25px rgba(79, 70, 229, 0.2); }
+    50% { box-shadow: 0 15px 35px rgba(79, 70, 229, 0.4); }
+}
+
+@keyframes tabBtnPulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.05); }
+}
+
+@keyframes slideFromLeft {
+    from { opacity: 0; transform: translateX(-50px); }
+    to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes slideFromRight {
+    from { opacity: 0; transform: translateX(50px); }
+    to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes playBtnPulse {
+    0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(79, 70, 229, 0.7); }
+    50% { transform: scale(1.1); box-shadow: 0 0 0 15px rgba(79, 70, 229, 0); }
+}
+
+/* App Showcase Section Reveal Animations */
+.section-header.reveal.active {
+    animation: fadeInUp 0.8s ease-out forwards;
+}
+
+.showcase-tabs.reveal.active {
+    animation: fadeInUp 0.8s ease-out 0.2s forwards;
+}
+
+.screenshot-slider.reveal.active {
+    animation: fadeInUp 0.8s ease-out 0.4s forwards;
+}
+
+.video-container.reveal.active {
+    animation: fadeInUp 0.8s ease-out 0.4s forwards;
+}
+
+/* FAQ Section Animations */
+@keyframes fadeInRight {
+    from {
+        opacity: 0;
+        transform: translateX(30px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+@keyframes fadeInLeft {
+    from {
+        opacity: 0;
+        transform: translateX(-30px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+@keyframes expandDown {
+    from {
+        opacity: 0;
+        transform: scaleY(0);
+        transform-origin: top;
+    }
+    to {
+        opacity: 1;
+        transform: scaleY(1);
+        transform-origin: top;
+    }
+}
+
+/* Fresh FAQ Scroll Reveal Animations */
+@keyframes faqFadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(40px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes faqSlideInLeft {
+    from {
+        opacity: 0;
+        transform: translateX(-50px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+@keyframes faqSlideInRight {
+    from {
+        opacity: 0;
+        transform: translateX(50px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+/* FAQ Animation Base Class */
+.faq-animate {
+    opacity: 0;
+    transform: translateY(40px);
+    transition: none;
+}
+
+/* FAQ Animation Triggered State */
+.faq-animate.faq-visible {
+    opacity: 1;
+    transform: translateY(0);
+    animation: faqFadeInUp 0.8s ease-out forwards;
+}
+
+/* FAQ Section Header Animation */
+.faq-section .section-header.faq-animate.faq-visible {
+    animation: faqFadeInUp 0.8s ease-out forwards;
+}
+
+/* FAQ Container Animation */
+.faq-container.faq-animate.faq-visible {
+    animation: faqFadeInUp 0.6s ease-out 0.2s forwards;
+}
+
+/* FAQ Items Staggered Animation */
+.faq-item.faq-animate.faq-visible:nth-child(odd) {
+    animation: faqSlideInLeft 0.6s ease-out forwards;
+}
+
+.faq-item.faq-animate.faq-visible:nth-child(even) {
+    animation: faqSlideInRight 0.6s ease-out forwards;
+}
+
+/* FAQ Footer Animation */
+.faq-footer.faq-animate.faq-visible {
+    animation: faqFadeInUp 0.6s ease-out 0.8s forwards;
+}
+
+/* Ensure FAQ dropdown functionality is not affected */
+.faq-item.active .faq-answer {
+    /* Keep the original dropdown animation separate */
+    max-height: 1000px;
+    opacity: 1;
+    padding: 0 1.5rem 1.5rem;
+    transition: all 0.3s ease;
+}
+
+/* Testimonials Section Animations */
+@keyframes fadeInScale {
+    from {
+        opacity: 0;
+        transform: scale(0.9);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@keyframes floatUp {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+}
+
+/* Testimonials Reveal Animations */
+.testimonials .section-header.reveal.active {
+    animation: fadeInUp 0.8s ease-out forwards;
+}
+
+.testimonials-slider.reveal.active {
+    animation: fadeInScale 0.8s ease-out forwards;
+}
+
+.testimonial-card.reveal.active {
+    animation: fadeInScale 0.6s ease-out forwards;
+}
+
+.testimonial-stats.reveal.active {
+    animation: fadeInUp 0.8s ease-out 0.3s forwards;
+}
+
+.stat-item.reveal.active {
+    animation: fadeInUp 0.6s ease-out forwards;
+}
+
+.stat-item.reveal.active:hover {
+    animation: floatUp 2s ease-in-out infinite;
+}
+
+/* ============================================ */
+/* MOBILE RESPONSIVE ANIMATIONS                */
+/* ============================================ */
+
+/* Reduce motion for mobile performance */
+@media (max-width: 768px) {
+    /* Faster, lighter animations for mobile */
+    .reveal {
+        transition: all 0.4s ease !important;
+    }
+    
+    .reveal.active {
+        animation-duration: 0.4s !important;
+    }
+    
+    /* Simplified hover effects for touch devices */
+    .benefit-item:hover,
+    .feature-item:hover,
+    .testimonial-card:hover {
+        transform: none !important;
+        animation: none !important;
+    }
+    
+    /* Touch-friendly button feedback */
+    .btn:active,
+    .primary-btn:active,
+    .secondary-btn:active {
+        transform: scale(0.98) !important;
+        transition: transform 0.1s ease !important;
+    }
+    
+    /* Simplified floating animations */
+    .floating {
+        animation: mobileFloat 4s ease-in-out infinite !important;
+    }
+    
+    @keyframes mobileFloat {
+        0%, 100% { 
+            transform: translateY(0px); 
+        }
+        50% { 
+            transform: translateY(-10px); 
+        }
+    }
+    
+    /* Mobile-optimized FAQ animations */
+    .faq-animate.faq-visible {
+        animation: mobileFadeIn 0.3s ease-out forwards !important;
+    }
+    
+    @keyframes mobileFadeIn {
+        from {
+            opacity: 0;
+            transform: translateY(10px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+    
+    /* Mobile hero animations */
+    .hero_content {
+        animation: mobileSlideUp 0.6s ease-out forwards !important;
+    }
+    
+    @keyframes mobileSlideUp {
+        from {
+            opacity: 0;
+            transform: translateY(20px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+    
+    /* Disable complex 3D transforms on mobile */
+    .feature-icon,
+    .benefit-icon {
+        transition: background-color 0.3s ease, color 0.3s ease !important;
+    }
+    
+    .feature-item:hover .feature-icon,
+    .benefit-item:hover .benefit-icon {
+        transform: none !important;
+    }
+}
+
+/* Prefers reduced motion for accessibility */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+    
+    .floating,
+    .enhanced-float,
+    .background-shape {
+        animation: none !important;
+    }
+}

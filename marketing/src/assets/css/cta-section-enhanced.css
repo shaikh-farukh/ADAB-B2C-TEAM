@@ -1,0 +1,225 @@
+/* Enhanced CTA Section Styles */
+.enhanced-cta-card {
+    background: linear-gradient(135deg, var(--primary-green), var(--primary-orange));
+    border-radius: 20px;
+    padding: 3rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: white;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.5s ease;
+    box-shadow: 0 15px 30px rgba(118, 185, 71, 0.3);
+    transform: translateY(0);
+}
+
+.enhanced-cta-card:hover {
+    transform: translateY(-10px);
+    box-shadow: 0 20px 40px rgba(245, 130, 32, 0.4);
+}
+
+/* Animated background elements */
+.enhanced-cta-card::before {
+    content: '';
+    position: absolute;
+    width: 300px;
+    height: 300px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 50%;
+    top: -150px;
+    right: -150px;
+    transition: transform 0.8s ease;
+}
+
+.enhanced-cta-card::after {
+    content: '';
+    position: absolute;
+    width: 200px;
+    height: 200px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 50%;
+    bottom: -100px;
+    left: -100px;
+    transition: transform 0.8s ease;
+}
+
+.enhanced-cta-card:hover::before {
+    transform: scale(1.2) translateX(-20px);
+}
+
+.enhanced-cta-card:hover::after {
+    transform: scale(1.2) translateX(20px);
+}
+
+/* Floating icons */
+.enhanced-cta-card .floating-icon {
+    position: absolute;
+    font-size: 1.5rem;
+    color: rgba(255, 255, 255, 0.3);
+    z-index: 1;
+    animation: floatingIcons 3s ease-in-out infinite;
+}
+
+.enhanced-cta-card .icon-1 {
+    top: 20%;
+    left: 10%;
+    animation-delay: 0s;
+}
+
+.enhanced-cta-card .icon-2 {
+    top: 60%;
+    left: 20%;
+    animation-delay: 0.5s;
+}
+
+.enhanced-cta-card .icon-3 {
+    top: 30%;
+    right: 15%;
+    animation-delay: 1s;
+}
+
+.enhanced-cta-card .icon-4 {
+    bottom: 20%;
+    right: 10%;
+    animation-delay: 1.5s;
+}
+
+@keyframes floatingIcons {
+    0%, 100% {
+        transform: translateY(0) rotate(0deg);
+    }
+    50% {
+        transform: translateY(-15px) rotate(10deg);
+    }
+}
+
+/* Enhanced content styles */
+.enhanced-cta-content {
+    position: relative;
+    z-index: 2;
+    transition: transform 0.3s ease;
+}
+
+.enhanced-cta-card:hover .enhanced-cta-content {
+    transform: translateX(-10px);
+}
+
+.enhanced-cta-content h3 {
+    font-size: 2.2rem;
+    margin-bottom: 0.5rem;
+    position: relative;
+    display: inline-block;
+}
+
+.enhanced-cta-content h3::after {
+    content: '';
+    position: absolute;
+    bottom: -5px;
+    left: 0;
+    width: 0;
+    height: 3px;
+    background-color: white;
+    transition: width 0.5s ease;
+}
+
+.enhanced-cta-card:hover .enhanced-cta-content h3::after {
+    width: 100%;
+}
+
+.enhanced-cta-content p {
+    font-size: 1.1rem;
+    opacity: 0.9;
+    max-width: 400px;
+    transition: opacity 0.3s ease;
+
+}
+
+.enhanced-cta-card:hover .enhanced-cta-content p {
+    opacity: 1;
+}
+
+/* Enhanced buttons */
+.enhanced-cta-buttons {
+    display: flex;
+    gap: 1rem;
+    z-index: 2;
+    transition: transform 0.3s ease;
+}
+
+.enhanced-cta-card:hover .enhanced-cta-buttons {
+    transform: translateX(10px);
+}
+
+.enhanced-cta-buttons .primary-btn {
+    background: white !important;
+    color: var(--primary-color) !important;
+    border: 2px solid white !important;
+    transition: all 0.3s ease;
+}
+
+.enhanced-cta-buttons .primary-btn:hover {
+    background: transparent !important;
+    color: white !important;
+    transform: translateY(-5px);
+}
+
+.enhanced-cta-buttons .primary-btn i {
+    transition: transform 0.3s ease;
+}
+
+.enhanced-cta-buttons .primary-btn:hover i {
+    transform: translateX(5px);
+}
+
+.enhanced-cta-buttons .secondary-btn {
+    background: transparent;
+    border: 2px solid white;
+    color: white;
+}
+
+.enhanced-cta-buttons .secondary-btn:hover {
+    background: white;
+    color: var(--primary-color);
+    transform: translateY(-5px);
+}
+
+/* Scroll reveal animation */
+.cta-reveal {
+    opacity: 0;
+    transform: translateY(30px);
+    transition: opacity 0.8s ease, transform 0.8s ease;
+}
+
+.cta-reveal.active {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+/* Responsive styles */
+@media (max-width: 768px) {
+    .enhanced-cta-card {
+        flex-direction: column;
+        text-align: center;
+        gap: 2rem;
+        padding: 2rem;
+    }
+
+    .enhanced-cta-buttons {
+        flex-direction: column;
+        width: 100%;
+    }
+
+    .enhanced-cta-card:hover .enhanced-cta-content,
+    .enhanced-cta-card:hover .enhanced-cta-buttons {
+        transform: translateX(0);
+    }
+
+    .enhanced-cta-content h3::after {
+        left: 50%;
+        transform: translateX(-50%);
+    }
+}
+
+
+
