@@ -210,46 +210,14 @@ async function validateCoupon(couponCode, { subtotal = 0, deliveryFee = 0 } = {}
     [code]
   );
 
-  let dbCoupon = couponRes.rows[0];
+  const dbCoupon = couponRes.rows[0];
 
   if (!dbCoupon) {
-    if (code === 'BALAJI15') {
-      dbCoupon = {
-        code: 'BALAJI15',
-        discount_type: 'PERCENTAGE',
-        discount_value: '15.00',
-        min_order_value: '199.00',
-        is_active: true,
-        valid_until: '2026-12-31T23:59:59.000Z',
-        description: '15% OFF at Shri Balaji & partner stores'
-      };
-    } else if (code === 'ADAB100') {
-      dbCoupon = {
-        code: 'ADAB100',
-        discount_type: 'FLAT_AMOUNT',
-        discount_value: '100.00',
-        min_order_value: '399.00',
-        is_active: true,
-        valid_until: '2026-12-31T23:59:59.000Z',
-        description: '₹100 Flat OFF on orders above ₹399'
-      };
-    } else if (code === 'WELCOME50') {
-      dbCoupon = {
-        code: 'WELCOME50',
-        discount_type: 'FLAT_AMOUNT',
-        discount_value: '50.00',
-        min_order_value: '150.00',
-        is_active: true,
-        valid_until: '2026-12-31T23:59:59.000Z',
-        description: '₹50 OFF on your first grocery basket'
-      };
-    } else {
-      return {
-        isValid: false,
-        status: 'NOT_FOUND',
-        message: `Coupon "${code}" does not exist`
-      };
-    }
+    return {
+      isValid: false,
+      status: 'NOT_FOUND',
+      message: `Coupon "${code}" does not exist`
+    };
   }
   const now = new Date();
 

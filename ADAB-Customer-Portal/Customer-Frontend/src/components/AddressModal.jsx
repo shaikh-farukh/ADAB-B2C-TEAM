@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useCallback, useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { CustomerAPI } from '../services/api';
 import { lookupPincode, getOfflinePincodeHint } from '../utils/pincode';
@@ -73,17 +73,7 @@ export default function AddressModal({
     is_default: false
   });
 
-  // Load addresses whenever modal is opened
-  useEffect(() => {
-    if (isOpen) {
-      loadAddresses();
-      setModalView(initialView || 'list');
-      setAddressModalError(null);
-      setPinHint('');
-    }
-  }, [isOpen, initialView]);
-
-  const loadAddresses = async () => {
+  const loadAddresses = useCallback(async () => {
     const userStr = localStorage.getItem('adab_user');
     if (!userStr) {
       setSavedAddresses([]);
@@ -104,7 +94,23 @@ export default function AddressModal({
     } finally {
       setLoadingAddresses(false);
     }
-  };
+  }, []);
+
+  // Load addresses whenever modal is opened
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      setModalView(initialView || 'list');
+      setAddressModalError(null);
+      setPinHint('');
+      loadAddresses();
+    });
+    return () => {
+      active = false;
+    };
+  }, [isOpen, initialView, loadAddresses]);
 
   const handlePincodeChange = async (rawVal) => {
     const val = rawVal.replace(/\D/g, '').slice(0, 6);
@@ -158,7 +164,7 @@ export default function AddressModal({
         defaultRecipient = parsed.name || parsed.full_name || '';
         defaultPhone = parsed.phone || '';
       }
-    } catch {}
+    } catch { /* ignore storage parse error */ }
     const parsedPh = parsePhone(defaultPhone);
     setCountryCode(parsedPh.countryCode || '+91');
     setPhoneDigits(parsedPh.phoneDigits || '');

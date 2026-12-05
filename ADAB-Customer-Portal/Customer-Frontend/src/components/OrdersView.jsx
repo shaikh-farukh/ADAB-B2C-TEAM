@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { OrderAPI } from '../services/api';
 
 /**
@@ -22,6 +22,11 @@ export default function OrdersView({
   onRequestReturn
 }) {
   const [currentView, setCurrentView] = useState(initialView); // 'orders' | 'orderhistory'
+  const [prevInitialView, setPrevInitialView] = useState(initialView);
+  if (initialView && initialView !== prevInitialView) {
+    setPrevInitialView(initialView);
+    setCurrentView(initialView);
+  }
   const [searchQuery, setSearchQuery] = useState('');
   const [cancellingOrderId, setCancellingOrderId] = useState(null);
   const [reorderingOrderId, setReorderingOrderId] = useState(null);
@@ -29,13 +34,6 @@ export default function OrdersView({
   const [cancelPreviewData, setCancelPreviewData] = useState(null);
   const [loadingCancelPreview, setLoadingCancelPreview] = useState(false);
   const [cancelReason, setCancelReason] = useState('Found a better price elsewhere');
-
-  // Sync currentView when initialView prop changes
-  useEffect(() => {
-    if (initialView) {
-      setCurrentView(initialView);
-    }
-  }, [initialView]);
 
   const handleSwitchView = (view) => {
     setCurrentView(view);

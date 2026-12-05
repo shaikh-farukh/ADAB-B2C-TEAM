@@ -27,7 +27,7 @@ import OffersPage from './pages/OffersPage';
 import BrandPage from './pages/BrandPage';
 import GuestAuthGate from './components/GuestAuthGate';
 import ErrorBoundary from './components/ErrorBoundary';
-import { CartAPI, CheckoutAPI, WishlistAPI, OrderAPI, CustomerAPI, RewardAPI, getCurrentUserId, resetSessionToken } from './services/api';
+import { CartAPI, CheckoutAPI, WishlistAPI, OrderAPI, CustomerAPI, RewardAPI, getCurrentUserId, getSessionToken, resetSessionToken } from './services/api';
 import { api, clearApiCache } from './api/api';
 
 export default function App() {
@@ -659,7 +659,7 @@ export default function App() {
         await refreshNotifications();
         await refreshCustomerStats();
         showToast('🎉 Order placed & verified! Confirmation generated.');
-        try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); } catch {}
+        try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); } catch { /* ignore scroll error */ }
         setActiveTab('order-success');
         return orderPayloadOrResult;
       }
@@ -674,7 +674,7 @@ export default function App() {
         await refreshNotifications();
         await refreshCustomerStats();
         showToast('🎉 Order placed successfully! Confirmation generated.');
-        try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); } catch {}
+        try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); } catch { /* ignore scroll error */ }
         setActiveTab('order-success');
         return res.data;
       } else {
@@ -883,6 +883,11 @@ export default function App() {
 
   const totalItemCount = cartData.items.reduce((acc, it) => acc + Number(it.quantity), 0);
   const grandTotal = cartData.summary?.grand_total || cartData.summary?.subtotal || 0;
+
+  const hasActiveOrder = Boolean(currentUser) && (ordersList || []).some((o) => {
+    const status = (o?.order_status || '').toUpperCase();
+    return status && !['DELIVERED', 'CANCELLED', 'RETURNED', 'REFUNDED', 'FAILED'].includes(status);
+  });
 
   // Calculate distinct stores in cart
   const storeNames = [...new Set(cartData.items.map(it => it.store_name || it.store || 'ADAB Store'))];
@@ -1697,7 +1702,7 @@ export default function App() {
         )}
 
         {/* Account Page */}
-        {activeTab === 'account' && (
+        {(activeTab === 'account' || activeTab === 'wallet') && (
           <AccountPage
             onNavigate={setActiveTab}
             currentUser={currentUser}
@@ -1711,6 +1716,7 @@ export default function App() {
             points={points}
             walletBalance={walletBalance}
             unreadNotifications={unreadNotifications}
+            initialView={activeTab === 'wallet' ? 'wallet' : undefined}
           />
         )}
 
@@ -1912,13 +1918,19 @@ export default function App() {
                     return;
                   }
 
+                  if (cleanPath === 'wallet') {
+                    setActiveTab('account', { state: { view: 'wallet', fromAccount: true } });
+                    return;
+                  }
+
                   const tabMap = {
                     orders: 'orders',
                     returns: 'returns',
                     refunds: 'returns',
                     rewards: 'points',
                     points: 'points',
-                    wallet: 'wallet',
+                    offers: 'offers',
+                    coupons: 'offers',
                     addresses: 'addresses',
                     account: 'account',
                     cart: 'cart',
@@ -2026,6 +2038,7 @@ export default function App() {
               showToast={showToast}
               preselectedOrder={supportTargetOrder}
               initialView={activeTab === 'messages' ? 'chat' : 'hub'}
+              initialSection={location.state?.scrollTo || null}
               orders={ordersList}
             />
           )
@@ -2067,6 +2080,8 @@ export default function App() {
         {activeTab !== 'home' &&
           activeTab !== 'cart' &&
           activeTab !== 'checkout' &&
+          activeTab !== 'order-success' &&
+          activeTab !== 'ordersuccess' &&
           activeTab !== 'orders' &&
           activeTab !== 'orderhistory' &&
           activeTab !== 'track' &&
@@ -2085,8 +2100,10 @@ export default function App() {
           activeTab !== 'brands' &&
           !activeTab.startsWith('brands/') &&
           activeTab !== 'categories' &&
+          activeTab !== 'offers' &&
           activeTab !== 'wishlist' &&
           activeTab !== 'account' &&
+          activeTab !== 'wallet' &&
           activeTab !== 'login' &&
           activeTab !== 'signup' &&
           activeTab !== 'register' &&
@@ -2124,14 +2141,14 @@ export default function App() {
             <h4>Account</h4>
             <a onClick={() => setActiveTab('orders')}>My orders</a>
             <a onClick={() => setActiveTab('orderhistory')}>Order history</a>
-            <a onClick={() => showToast('Wallet balance: ₹0')}>Wallet</a>
-            <a onClick={() => showToast(`Rewards Points: ${points}`)}>Rewards</a>
+            <a onClick={() => setActiveTab('account', { state: { view: 'wallet', fromAccount: true } })}>Wallet</a>
+            <a onClick={() => setActiveTab('points')}>Rewards</a>
           </div>
           <div>
             <h4>Support</h4>
-            <a onClick={() => showToast('Help centre: support@adab.shop')}>Help centre</a>
-            <a onClick={() => showToast('Frequently asked questions')}>FAQs</a>
-            <a onClick={() => showToast('Returns & refund policy')}>Returns</a>
+            <a onClick={() => setActiveTab('help')}>Help centre</a>
+            <a onClick={() => setActiveTab('help', { state: { scrollTo: 'faqs' } })}>FAQs</a>
+            <a onClick={() => setActiveTab('returns')}>Returns</a>
           </div>
           <div className="copy">
             © 2026 ADAB · {selectedAddress?.city ? `${selectedAddress.city} · ` : ''}Made for local businesses
@@ -2198,7 +2215,9 @@ export default function App() {
               <i className="fa-solid fa-bag-shopping text-[22px]"></i>
               <span className="text-[10px] font-bold">Orders</span>
               <span className="nav-dot"></span>
-              <span className="absolute top-1 right-1 w-2 h-2 bg-brand-coral rounded-full"></span>
+              {hasActiveOrder && (
+                <span className="absolute top-1 right-1 w-2 h-2 bg-brand-coral rounded-full"></span>
+              )}
             </button>
 
             <button

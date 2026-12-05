@@ -2,15 +2,15 @@ const pool = require('../db');
 const geocodingService = require('./geocodingService');
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const ELIGIBLE_LISTING_STATUS_SQL = `(sl.approval_status IN ('APPROVED', 'PUBLISHED') OR sl.approval_status IS NULL)`;
-const ELIGIBLE_BARE_LISTING_STATUS_SQL = `(approval_status IN ('APPROVED', 'PUBLISHED') OR approval_status IS NULL)`;
+const ELIGIBLE_LISTING_STATUS_SQL = `sl.approval_status IN ('APPROVED', 'PUBLISHED')`;
+const ELIGIBLE_BARE_LISTING_STATUS_SQL = `approval_status IN ('APPROVED', 'PUBLISHED')`;
 
 function isValidUuid(value) {
   return typeof value === 'string' && UUID_REGEX.test(value.trim());
 }
 
 function isApprovedListingStatus(status) {
-  return status === 'APPROVED' || status === 'PUBLISHED' || status === null;
+  return status === 'APPROVED' || status === 'PUBLISHED';
 }
 
 /**
@@ -98,10 +98,82 @@ async function resolveCustomerCoordinates(locationFilters = {}, userId = null) {
   return { customerLat, customerLng };
 }
 
-// In-memory store for search feedback (bounded FIFO log + monotonic counter)
-const MAX_FEEDBACK_LOG = 200;
-const searchFeedbackLog = [];
-let totalFeedbackCount = 0;
+const SEARCH_FEEDBACK_TABLE_DDL = `
+  CREATE TABLE IF NOT EXISTS search_feedback (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    query TEXT NOT NULL DEFAULT '',
+    clicked_listing_id UUID,
+    rating INTEGER DEFAULT 5,
+    helpful BOOLEAN,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+  );
+  CREATE INDEX IF NOT EXISTS idx_search_feedback_created_at ON search_feedback(created_at DESC);
+`;
+
+async function queryWithSearchFeedbackTable(sql, params = []) {
+  try {
+    return await pool.query(sql, params);
+  } catch (err) {
+    if (err && err.code === '42P01') {
+      await pool.query(SEARCH_FEEDBACK_TABLE_DDL);
+      return pool.query(sql, params);
+    }
+    throw err;
+  }
+}
+
+async function fetchProductVariantsForListing(listing) {
+  const masterId = isValidUuid(listing.master_catalog_id) ? listing.master_catalog_id : null;
+  const listingId = isValidUuid(listing.id) ? listing.id : null;
+  const sku = listing.sku ? String(listing.sku).trim() : null;
+
+  try {
+    const res = await pool.query(`
+      SELECT
+        pv.id,
+        pv.variant_name as name,
+        pv.sku,
+        pv.pack_size,
+        pv.mrp,
+        COALESCE(pv.base_cost, pv.mrp) as price,
+        pv.is_active
+      FROM product_variants pv
+      WHERE (
+        ($1::uuid IS NOT NULL AND pv.product_id = $1::uuid)
+        OR ($2::uuid IS NOT NULL AND pv.product_id = $2::uuid)
+        OR ($3::varchar IS NOT NULL AND pv.sku = $3::varchar)
+      )
+      AND (pv.is_active IS NULL OR pv.is_active = true)
+      ORDER BY pv.created_at ASC, pv.variant_name ASC
+    `, [masterId, listingId, sku]);
+
+    if (res.rows.length > 0) {
+      return res.rows.map(r => ({
+        id: r.id,
+        name: r.name,
+        sku: r.sku,
+        pack_size: r.pack_size,
+        mrp: parseFloat(r.mrp || listing.mrp || listing.sell_price || listing.price || 0),
+        price: parseFloat(r.price || listing.sell_price || listing.price || 0),
+        is_active: r.is_active !== false
+      }));
+    }
+  } catch (err) {
+    console.warn('Could not query product_variants:', err.message);
+  }
+
+  return [
+    {
+      id: listing.id,
+      name: listing.unit || 'Standard Pack',
+      sku: listing.sku || 'SKU-STD',
+      pack_size: listing.unit || '1 pc',
+      price: parseFloat(listing.sell_price || listing.price || 0),
+      mrp: parseFloat(listing.mrp || listing.sell_price || listing.price || 0),
+      inStock: parseInt(listing.stock_qty || 0, 10) > 0
+    }
+  ];
+}
 
 /**
  * 1. GET /api/v1/catalog/products
@@ -163,8 +235,8 @@ exports.getProductById = async (id) => {
     LEFT JOIN LATERAL (
       SELECT image_url FROM product_images
       WHERE product_id = sl.id
-         OR image_url ILIKE '%' || LOWER(TRIM(sl.title)) || '%'
-      ORDER BY is_primary DESC, display_order ASC
+         OR (sl.master_catalog_id IS NOT NULL AND product_id = sl.master_catalog_id)
+      ORDER BY (product_id = sl.id) DESC, is_primary DESC, display_order ASC
       LIMIT 1
     ) pi ON true
     WHERE sl.id = $1
@@ -218,6 +290,36 @@ exports.getProductById = async (id) => {
     }
   }
 
+  const [variants, galleryImages] = await Promise.all([
+    fetchProductVariantsForListing({
+      id: row.id,
+      master_catalog_id: row.master_catalog_id,
+      unit: row.unit,
+      sell_price: price,
+      mrp,
+      stock_qty: stockQty,
+      sku: row.sku
+    }),
+    (async () => {
+      try {
+        const imgRes = await pool.query(`
+          SELECT image_url
+          FROM product_images
+          WHERE product_id = $1::uuid
+             OR ($2::uuid IS NOT NULL AND product_id = $2::uuid)
+          ORDER BY (product_id = $1::uuid) DESC, is_primary DESC, display_order ASC
+          LIMIT 6
+        `, [row.id, isValidUuid(row.master_catalog_id) ? row.master_catalog_id : null]);
+        if (imgRes.rows.length > 0) {
+          return imgRes.rows.map(r => r.image_url).filter(Boolean);
+        }
+      } catch {
+        // fallback below
+      }
+      return [row.image, 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=500&q=80'];
+    })()
+  ]);
+
   return {
     ...row,
     isResellerProduct: Boolean(row.isResellerProduct),
@@ -234,11 +336,9 @@ exports.getProductById = async (id) => {
     in_stock: stockQty > 0,
     discount: mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0,
     description: "Detailed product description sourced directly from verified merchant listings on ADAB Marketplace.",
-    images: [row.image, 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=500&q=80'],
+    images: galleryImages,
     specs,
-    variants: [
-      { id: 1, name: row.unit || "Standard Pack", price }
-    ],
+    variants,
     deliveryEstimate: '14-45 mins Express Delivery available',
     returnPolicy: '7 Days Returnable',
     reviewsList
@@ -329,8 +429,8 @@ exports.getRelatedProducts = async (id) => {
     LEFT JOIN LATERAL (
       SELECT image_url FROM product_images
       WHERE product_id = sl.id
-         OR image_url ILIKE '%' || LOWER(TRIM(sl.title)) || '%'
-      ORDER BY is_primary DESC, display_order ASC
+         OR (sl.master_catalog_id IS NOT NULL AND product_id = sl.master_catalog_id)
+      ORDER BY (product_id = sl.id) DESC, is_primary DESC, display_order ASC
       LIMIT 1
     ) pi ON true
     WHERE sl.id != $1
@@ -405,50 +505,15 @@ exports.getProductAvailability = async (id) => {
  */
 exports.getProductVariants = async (id) => {
   if (!isValidUuid(id)) return [];
-  // Query product_variants table if linked through products or listing
-  const res = await pool.query(`
-    SELECT
-      pv.id,
-      pv.variant_name as name,
-      pv.sku,
-      pv.pack_size,
-      pv.mrp,
-      pv.base_cost as price,
-      pv.is_active
-    FROM product_variants pv
-    JOIN products p ON pv.product_id = p.id
-    JOIN seller_listings sl ON sl.master_catalog_id = p.id OR sl.category_id = p.category_id
-    WHERE sl.id = $1
-  `, [id]);
 
-  if (res.rows.length > 0) {
-    return res.rows.map(r => ({
-      ...r,
-      mrp: parseFloat(r.mrp || 0),
-      price: parseFloat(r.price || 0)
-    }));
-  }
-
-  // Fallback to primary listing variant
   const listingRes = await pool.query(`
-    SELECT id, unit, sell_price, mrp, stock_qty, sku
+    SELECT id, master_catalog_id, unit, sell_price, mrp, stock_qty, sku
     FROM seller_listings
     WHERE id = $1 AND is_active = true AND ${ELIGIBLE_BARE_LISTING_STATUS_SQL}
   `, [id]);
 
   if (listingRes.rows.length === 0) return [];
-  const l = listingRes.rows[0];
-  return [
-    {
-      id: l.id,
-      name: l.unit || "Standard Pack",
-      sku: l.sku || "SKU-STD",
-      pack_size: l.unit || "1 pc",
-      price: parseFloat(l.sell_price),
-      mrp: parseFloat(l.mrp || l.sell_price),
-      inStock: parseInt(l.stock_qty || 0, 10) > 0
-    }
-  ];
+  return fetchProductVariantsForListing(listingRes.rows[0]);
 };
 
 /**
@@ -765,8 +830,8 @@ exports.searchProducts = async (qOrFilters = {}, pageArg = 1, limitArg = 20, fil
     LEFT JOIN LATERAL (
       SELECT image_url FROM product_images
       WHERE product_id = sl.id
-         OR image_url ILIKE '%' || LOWER(TRIM(sl.title)) || '%'
-      ORDER BY is_primary DESC, display_order ASC
+         OR (sl.master_catalog_id IS NOT NULL AND product_id = sl.master_catalog_id)
+      ORDER BY (product_id = sl.id) DESC, is_primary DESC, display_order ASC
       LIMIT 1
     ) pi ON true
     ${whereClause}
@@ -859,7 +924,7 @@ exports.getSearchFilters = async (q = '') => {
     const listingBrandsRes = await pool.query(`
       SELECT DISTINCT TRIM(brand_tag) as brand
       FROM seller_listings
-      WHERE brand_tag IS NOT NULL AND TRIM(brand_tag) <> '' AND is_active = true
+      WHERE brand_tag IS NOT NULL AND TRIM(brand_tag) <> '' AND is_active = true AND ${ELIGIBLE_BARE_LISTING_STATUS_SQL}
       ORDER BY brand ASC
     `);
     const listingBrands = listingBrandsRes.rows.map(r => r.brand);
@@ -878,7 +943,7 @@ exports.getSearchFilters = async (q = '') => {
     const priceStatsRes = await pool.query(`
       SELECT MIN(sell_price) as min_p, MAX(sell_price) as max_p
       FROM seller_listings
-      WHERE is_active = true AND sell_price > 0
+      WHERE is_active = true AND sell_price > 0 AND ${ELIGIBLE_BARE_LISTING_STATUS_SQL}
     `);
     if (priceStatsRes.rows.length > 0 && priceStatsRes.rows[0].min_p !== null) {
       const minP = Math.floor(parseFloat(priceStatsRes.rows[0].min_p));
@@ -912,22 +977,32 @@ exports.getSearchFilters = async (q = '') => {
 exports.getPopularSearches = async () => {
   const terms = new Set();
 
-  // 1. Check recently submitted high-relevance search queries from customers
-  if (Array.isArray(searchFeedbackLog) && searchFeedbackLog.length > 0) {
-    for (let i = searchFeedbackLog.length - 1; i >= 0 && terms.size < 3; i--) {
-      const q = searchFeedbackLog[i]?.query?.trim();
-      if (q && q.length >= 2 && q.length <= 30) {
-        terms.add(q);
+  // 1. Check recently submitted high-relevance search queries persisted in PostgreSQL
+  try {
+    const fbRes = await queryWithSearchFeedbackTable(`
+      SELECT TRIM(query) as query
+      FROM search_feedback
+      WHERE query IS NOT NULL
+        AND LENGTH(TRIM(query)) BETWEEN 2 AND 30
+      GROUP BY TRIM(query)
+      ORDER BY MAX(created_at) DESC
+      LIMIT 3
+    `);
+    for (const r of fbRes.rows) {
+      if (r.query && terms.size < 3) {
+        terms.add(r.query);
       }
     }
+  } catch (err) {
+    console.warn('Failed to query search_feedback for popular searches:', err.message);
   }
 
   try {
-    // 2. Fetch top active brands directly from seller listings
+    // 2. Fetch top active brands directly from approved seller listings
     const brandsRes = await pool.query(`
       SELECT brand_tag, COUNT(*) as cnt
       FROM seller_listings
-      WHERE brand_tag IS NOT NULL AND TRIM(brand_tag) != '' AND is_active = true
+      WHERE brand_tag IS NOT NULL AND TRIM(brand_tag) != '' AND is_active = true AND ${ELIGIBLE_BARE_LISTING_STATUS_SQL}
       GROUP BY brand_tag
       ORDER BY cnt DESC
       LIMIT 4
@@ -960,7 +1035,7 @@ exports.getPopularSearches = async () => {
     const prodRes = await pool.query(`
       SELECT title
       FROM seller_listings
-      WHERE is_active = true AND title IS NOT NULL AND LENGTH(title) <= 28
+      WHERE is_active = true AND ${ELIGIBLE_BARE_LISTING_STATUS_SQL} AND title IS NOT NULL AND LENGTH(title) <= 28
       ORDER BY rating DESC NULLS LAST, review_count DESC NULLS LAST
       LIMIT 3
     `);
@@ -984,19 +1059,22 @@ exports.getPopularSearches = async () => {
  * Record search relevance feedback
  */
 exports.recordSearchFeedback = async (body = {}) => {
-  const feedback = {
-    query: body.query || '',
-    clickedId: body.clickedId || body.clickedProductId || null,
-    rating: body.rating ?? 5,
-    helpful: body.helpful !== undefined ? body.helpful : null,
-    timestamp: new Date().toISOString()
-  };
-  totalFeedbackCount += 1;
-  searchFeedbackLog.push(feedback);
-  if (searchFeedbackLog.length > MAX_FEEDBACK_LOG) {
-    searchFeedbackLog.shift();
-  }
-  return { recorded: true, count: totalFeedbackCount };
+  const queryText = String(body.query || '').trim().slice(0, 255);
+  const rawClickedId = body.clickedId || body.clickedProductId || null;
+  const clickedListingId = isValidUuid(String(rawClickedId || '')) ? String(rawClickedId).trim() : null;
+  const parsedRating = body.rating !== undefined && body.rating !== null ? parseInt(body.rating, 10) : 5;
+  const rating = Number.isFinite(parsedRating) ? Math.min(5, Math.max(1, parsedRating)) : 5;
+  const helpful = body.helpful !== undefined && body.helpful !== null ? Boolean(body.helpful) : null;
+
+  await queryWithSearchFeedbackTable(
+    `INSERT INTO search_feedback (query, clicked_listing_id, rating, helpful, created_at)
+     VALUES ($1, $2, $3, $4, NOW())`,
+    [queryText, clickedListingId, rating, helpful]
+  );
+
+  const countRes = await queryWithSearchFeedbackTable(`SELECT COUNT(*)::int AS count FROM search_feedback`);
+  const count = countRes.rows[0]?.count ?? 1;
+  return { recorded: true, count };
 };
 
 /**
@@ -1098,8 +1176,8 @@ exports.getProductsByCategory = async (slug) => {
     LEFT JOIN LATERAL (
       SELECT image_url FROM product_images
       WHERE product_id = sl.id
-         OR image_url ILIKE '%' || LOWER(TRIM(sl.title)) || '%'
-      ORDER BY is_primary DESC, display_order ASC
+         OR (sl.master_catalog_id IS NOT NULL AND product_id = sl.master_catalog_id)
+      ORDER BY (product_id = sl.id) DESC, is_primary DESC, display_order ASC
       LIMIT 1
     ) pi ON true
     WHERE sl.is_active = true
@@ -1150,7 +1228,7 @@ exports.getBrands = async () => {
   const distinctRes = await pool.query(`
     SELECT DISTINCT brand_tag as name, LOWER(brand_tag) as slug
     FROM seller_listings
-    WHERE brand_tag IS NOT NULL AND is_active = true
+    WHERE brand_tag IS NOT NULL AND is_active = true AND ${ELIGIBLE_BARE_LISTING_STATUS_SQL}
   `);
 
   return distinctRes.rows.map((b, i) => ({
@@ -1197,8 +1275,8 @@ exports.getBrandProducts = async (slug) => {
     LEFT JOIN LATERAL (
       SELECT image_url FROM product_images
       WHERE product_id = sl.id
-         OR image_url ILIKE '%' || LOWER(TRIM(sl.title)) || '%'
-      ORDER BY is_primary DESC, display_order ASC
+         OR (sl.master_catalog_id IS NOT NULL AND product_id = sl.master_catalog_id)
+      ORDER BY (product_id = sl.id) DESC, is_primary DESC, display_order ASC
       LIMIT 1
     ) pi ON true
     WHERE LOWER(sl.brand_tag) = LOWER($1)
@@ -1378,8 +1456,8 @@ exports.getRecommendedProducts = async () => {
     LEFT JOIN LATERAL (
       SELECT image_url FROM product_images
       WHERE product_id = sl.id
-         OR image_url ILIKE '%' || LOWER(TRIM(sl.title)) || '%'
-      ORDER BY is_primary DESC, display_order ASC
+         OR (sl.master_catalog_id IS NOT NULL AND product_id = sl.master_catalog_id)
+      ORDER BY (product_id = sl.id) DESC, is_primary DESC, display_order ASC
       LIMIT 1
     ) pi ON true
     WHERE sl.is_active = true
@@ -1524,8 +1602,8 @@ exports.getDeals = async (filters = {}) => {
     LEFT JOIN LATERAL (
       SELECT image_url FROM product_images
       WHERE product_id = sl.id
-         OR image_url ILIKE '%' || LOWER(TRIM(sl.title)) || '%'
-      ORDER BY is_primary DESC, display_order ASC
+         OR (sl.master_catalog_id IS NOT NULL AND product_id = sl.master_catalog_id)
+      ORDER BY (product_id = sl.id) DESC, is_primary DESC, display_order ASC
       LIMIT 1
     ) pi ON true
     WHERE ${conditions.join(' AND ')}
@@ -1665,8 +1743,8 @@ exports.getDealById = async (id) => {
     LEFT JOIN LATERAL (
       SELECT image_url FROM product_images
       WHERE product_id = sl.id
-         OR image_url ILIKE '%' || LOWER(TRIM(sl.title)) || '%'
-      ORDER BY is_primary DESC, display_order ASC
+         OR (sl.master_catalog_id IS NOT NULL AND product_id = sl.master_catalog_id)
+      ORDER BY (product_id = sl.id) DESC, is_primary DESC, display_order ASC
       LIMIT 1
     ) pi ON true
     WHERE sl.id = $1

@@ -132,10 +132,7 @@ export default function ProductDetailPage({ onAddToCart, onToggleWishlist, wishl
           variants: fetchedProduct.variants || [
             { id: 1, name: 'Standard', price: fetchedProduct.price }
           ],
-          reviewsList: fetchedProduct.reviewsList || [
-            { id: 'rev-1', user: 'Alex M.', rating: 5, title: 'Superb Freshness', comment: 'Excellent quality and fast delivery!', date: '2 days ago', is_verified: true },
-            { id: 'rev-2', user: 'Sarah J.', rating: 4, title: 'Worth the price', comment: 'Good product, exactly as described.', date: '1 week ago', is_verified: true }
-          ]
+          reviewsList: Array.isArray(fetchedProduct.reviewsList) ? fetchedProduct.reviewsList : []
         });
         setSellers(Array.isArray(sellersRes?.data?.data) ? sellersRes.data.data : []);
         setRelated(Array.isArray(relatedRes?.data?.data) ? relatedRes.data.data : []);
@@ -841,8 +838,14 @@ export default function ProductDetailPage({ onAddToCart, onToggleWishlist, wishl
             <div className="w-12 h-12 bg-gray-50 rounded-full flex items-center justify-center mx-auto text-gray-400">
               <Award className="w-6 h-6" />
             </div>
-            <h4 className="font-bold text-sm text-gray-900">No reviews found for this filter</h4>
-            <p className="text-xs text-gray-500">Try selecting "All Reviews" to see full community feedback.</p>
+            <h4 className="font-bold text-sm text-gray-900">
+              {totalReviews === 0 ? 'No reviews yet' : 'No reviews found for this filter'}
+            </h4>
+            <p className="text-xs text-gray-500">
+              {totalReviews === 0
+                ? 'Be the first to share your experience with this product.'
+                : 'Try selecting "All Reviews" to see full community feedback.'}
+            </p>
           </div>
         )}
       </div>

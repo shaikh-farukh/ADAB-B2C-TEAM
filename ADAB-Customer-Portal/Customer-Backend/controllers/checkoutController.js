@@ -3,6 +3,7 @@ const checkoutService = require('../services/checkoutService');
 const orderService = require('../services/orderService');
 const paymentAdapter = require('../services/paymentAdapter');
 const { formatError } = require('../utils/errorHandler');
+const { getAuthenticatedUserId, requireAuthenticatedUser } = require('../middleware/auth');
 
 /**
  * Checkout Controller with empty-cart guards and structured error handling
@@ -14,9 +15,11 @@ const { formatError } = require('../utils/errorHandler');
  */
 async function previewCheckout(req, res) {
   try {
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
+
     const {
       cart_id,
-      customer_id,
       session_token,
       delivery_speed = 'STANDARD',
       coupon_code = null
@@ -26,7 +29,7 @@ async function previewCheckout(req, res) {
     if (!targetCartId) {
       const token = session_token || req.headers['x-session-token'] || 'guest-session';
       const cart = await cartService.getOrCreateCart({
-        customerId: customer_id,
+        customerId,
         sessionToken: token
       });
       targetCartId = cart.id;
@@ -62,9 +65,11 @@ async function previewCheckout(req, res) {
  */
 async function placeOrder(req, res) {
   try {
+    const resolvedCustomerId = requireAuthenticatedUser(req, res);
+    if (!resolvedCustomerId) return;
+
     const {
       cart_id,
-      customer_id,
       session_token,
       customer_name,
       customer_phone,
@@ -76,8 +81,6 @@ async function placeOrder(req, res) {
       points_redeemed = 0
     } = req.body;
 
-    const resolvedCustomerId = customer_id || req.headers['x-user-id'] || null;
-
     let targetCartId = cart_id;
     if (!targetCartId) {
       const token = session_token || req.headers['x-session-token'] || 'guest-session';
@@ -88,16 +91,7 @@ async function placeOrder(req, res) {
       targetCartId = cart.id;
     }
 
-    // Try resolving customer ID from cart if not explicitly provided
-    let effectiveCustomerId = resolvedCustomerId;
-    if (!effectiveCustomerId && targetCartId) {
-      try {
-        const cartUserRes = await pool.query('SELECT customer_id FROM carts WHERE id = $1', [targetCartId]);
-        if (cartUserRes.rows.length > 0 && cartUserRes.rows[0].customer_id) {
-          effectiveCustomerId = cartUserRes.rows[0].customer_id;
-        }
-      } catch (e) {}
-    }
+    const effectiveCustomerId = resolvedCustomerId;
 
     // 1. Guard: Check if cart has items before attempting transaction
     const cartItems = await cartService.getCartItems(targetCartId);
@@ -219,9 +213,11 @@ async function placeOrder(req, res) {
  */
 async function createPaymentIntent(req, res) {
   try {
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
+
     const {
       cart_id,
-      customer_id,
       session_token,
       amount,
       currency = 'INR',
@@ -241,10 +237,10 @@ async function createPaymentIntent(req, res) {
 
     // 1. If cart_id or session token is available, resolve cart and calculate authoritative total
     const token = session_token || req.headers['x-session-token'];
-    if (targetCartId || token || customer_id) {
+    if (targetCartId || token || customerId) {
       if (!targetCartId) {
         const cart = await cartService.getOrCreateCart({
-          customerId: customer_id,
+          customerId,
           sessionToken: token || 'guest-session'
         });
         targetCartId = cart.id;
@@ -299,7 +295,7 @@ async function createPaymentIntent(req, res) {
       receipt: receiptId,
       paymentMethod: payment_method,
       customer: {
-        id: customer_id || null,
+        id: customerId,
         name: customer_name,
         phone: customer_phone,
         email: customer_email
@@ -378,11 +374,11 @@ async function checkServiceability(req, res) {
 /**
  * Helper to resolve cart_id from params, body, query, or session
  */
-async function resolveCartId(req) {
+async function resolveCartId(req, authenticatedCustomerId = null) {
   let targetCartId = req.query?.cart_id || req.body?.cart_id || null;
   if (!targetCartId) {
     const token = req.query?.session_token || req.body?.session_token || req.headers['x-session-token'] || 'guest-session';
-    const customerId = req.query?.customer_id || req.body?.customer_id || req.headers['x-user-id'] || null;
+    const customerId = authenticatedCustomerId || getAuthenticatedUserId(req);
     const cart = await cartService.getOrCreateCart({
       customerId,
       sessionToken: token
@@ -398,8 +394,9 @@ async function resolveCartId(req) {
  */
 async function getSummary(req, res) {
   try {
-    const cartId = await resolveCartId(req);
-    const customerId = req.query?.customer_id || req.headers['x-user-id'] || null;
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
+    const cartId = await resolveCartId(req, customerId);
     const sessionToken = req.query?.session_token || req.headers['x-session-token'] || null;
     const deliverySpeed = req.query?.delivery_speed || 'STANDARD';
     const couponCode = req.query?.coupon_code || null;
@@ -430,8 +427,9 @@ async function getSummary(req, res) {
  */
 async function lockAddress(req, res) {
   try {
-    const cartId = await resolveCartId(req);
-    const customerId = req.body?.customer_id || req.headers['x-user-id'] || null;
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
+    const cartId = await resolveCartId(req, customerId);
     const sessionToken = req.body?.session_token || req.headers['x-session-token'] || null;
     const { address_id, address } = req.body;
 
@@ -460,8 +458,9 @@ async function lockAddress(req, res) {
  */
 async function selectDeliverySlot(req, res) {
   try {
-    const cartId = await resolveCartId(req);
-    const customerId = req.body?.customer_id || req.headers['x-user-id'] || null;
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
+    const cartId = await resolveCartId(req, customerId);
     const sessionToken = req.body?.session_token || req.headers['x-session-token'] || null;
     const { slot_id, slot_date, slot_time } = req.body;
 
@@ -491,8 +490,9 @@ async function selectDeliverySlot(req, res) {
  */
 async function selectShippingMethod(req, res) {
   try {
-    const cartId = await resolveCartId(req);
-    const customerId = req.body?.customer_id || req.headers['x-user-id'] || null;
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
+    const cartId = await resolveCartId(req, customerId);
     const sessionToken = req.body?.session_token || req.headers['x-session-token'] || null;
     const { shipping_method = 'STANDARD', seller_preferences = {} } = req.body;
 
@@ -521,8 +521,9 @@ async function selectShippingMethod(req, res) {
  */
 async function selectPaymentMethod(req, res) {
   try {
-    const cartId = await resolveCartId(req);
-    const customerId = req.body?.customer_id || req.headers['x-user-id'] || null;
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
+    const cartId = await resolveCartId(req, customerId);
     const sessionToken = req.body?.session_token || req.headers['x-session-token'] || null;
     const { payment_method = 'RAZORPAY', upi_id = null } = req.body;
 
@@ -551,8 +552,9 @@ async function selectPaymentMethod(req, res) {
  */
 async function validateCheckout(req, res) {
   try {
-    const cartId = await resolveCartId(req);
-    const customerId = req.body?.customer_id || req.headers['x-user-id'] || null;
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
+    const cartId = await resolveCartId(req, customerId);
     const sessionToken = req.body?.session_token || req.headers['x-session-token'] || null;
     const { address_id, coupon_code } = req.body;
 
@@ -589,6 +591,9 @@ async function validateCheckout(req, res) {
  */
 async function idempotencyCheck(req, res) {
   try {
+    const userId = requireAuthenticatedUser(req, res);
+    if (!userId) return;
+
     const key = req.headers['x-idempotency-key'] || req.body?.idempotency_key || req.body?.key;
     if (!key) {
       return res.status(400).json({
@@ -597,7 +602,6 @@ async function idempotencyCheck(req, res) {
       });
     }
 
-    const userId = req.headers['x-user-id'] || req.body?.user_id || req.body?.customer_id || null;
     const requestPath = req.body?.request_path || req.originalUrl || '/api/v1/checkout/place-order';
 
     const result = await checkoutService.checkIdempotency({

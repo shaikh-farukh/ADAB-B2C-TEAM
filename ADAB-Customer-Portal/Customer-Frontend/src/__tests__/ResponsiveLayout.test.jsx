@@ -1,5 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import React from 'react';
+import { describe, it, expect, vi } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import fs from 'fs';
@@ -33,8 +32,8 @@ vi.mock('../services/api.js', () => ({
 }));
 
 describe('Responsive Layout & Dynamic Viewport Containment', () => {
-  const indexCss = fs.readFileSync(path.resolve(__dirname, '../index.css'), 'utf-8');
-  const appCss = fs.readFileSync(path.resolve(__dirname, '../App.css'), 'utf-8');
+  const indexCss = fs.readFileSync(path.resolve(import.meta.dirname, '../index.css'), 'utf-8');
+  const appCss = fs.readFileSync(path.resolve(import.meta.dirname, '../App.css'), 'utf-8');
 
   it('1. Enforces global viewport containment with overflow-x clipping in CSS', () => {
     // html, body, and #root must contain horizontal overflow

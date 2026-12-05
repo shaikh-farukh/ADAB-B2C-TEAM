@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { OrderAPI } from '../services/api';
 
 /**
@@ -14,8 +14,7 @@ export default function OrderSuccessView({
   showToast = null
 }) {
   const [copied, setCopied] = useState(false);
-  const [orderData, setOrderData] = useState(order || null);
-  const [loadingDetails, setLoadingDetails] = useState(false);
+  const [fetchedOrder, setFetchedOrder] = useState(null);
 
   // Auto-reset scroll to top immediately on mount
   useEffect(() => {
@@ -27,34 +26,28 @@ export default function OrderSuccessView({
   }, [order?.id]);
 
   useEffect(() => {
-    if (order) {
-      setOrderData(order);
-    }
-  }, [order]);
-
-  useEffect(() => {
     let isMounted = true;
+    const needsFullFetch = Boolean(
+      order?.id && (!order.items || order.items.length === 0 || !order.seller_orders || order.seller_orders.length === 0)
+    );
     async function fetchFullOrder() {
-      if (order?.id && (!order.items || order.items.length === 0 || !order.seller_orders || order.seller_orders.length === 0)) {
+      if (needsFullFetch) {
         try {
-          setLoadingDetails(true);
           const res = await OrderAPI.getOrderById(order.id);
           if (isMounted && res?.data) {
-            setOrderData(res.data);
+            setFetchedOrder(res.data);
           }
         } catch (err) {
           console.warn('Could not fetch complete order details:', err);
-        } finally {
-          if (isMounted) setLoadingDetails(false);
         }
       }
     }
     fetchFullOrder();
     return () => { isMounted = false; };
-  }, [order?.id]);
+  }, [order?.id, order?.items, order?.seller_orders]);
 
   // Fallback safe order structure if navigated without loaded order
-  const effectiveOrder = orderData || order || {};
+  const effectiveOrder = (fetchedOrder && fetchedOrder.id === order?.id ? fetchedOrder : order) || {};
   const orderNumber = effectiveOrder.order_number || effectiveOrder.orderId || (effectiveOrder.id ? `ORD-${effectiveOrder.id.slice(0, 8)}` : 'ORD-CONFIRMED');
   const orderId = effectiveOrder.id || effectiveOrder.order_id || 'N/A';
   const orderStatus = effectiveOrder.order_status || effectiveOrder.status || 'CONFIRMED';
@@ -118,7 +111,7 @@ export default function OrderSuccessView({
         if (showToast) showToast('Order ID copied to clipboard!');
         setTimeout(() => setCopied(false), 2000);
       }
-    } catch {}
+    } catch { /* ignore clipboard error */ }
   };
 
   return (
@@ -312,7 +305,7 @@ export default function OrderSuccessView({
                 {onTrackOrder && (
                   <button
                     type="button"
-                    onClick={() => onTrackOrder(orderData)}
+                    onClick={() => onTrackOrder(effectiveOrder)}
                     className="w-full bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl py-3 px-4 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md shadow-emerald-600/20 transition cursor-pointer"
                   >
                     <span className="text-base">🛵</span>

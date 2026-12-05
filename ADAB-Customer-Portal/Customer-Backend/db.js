@@ -36,9 +36,26 @@ dns.lookup = (hostname, options, callback) => {
   });
 };
 
-// Load environment variables reliably from backend directory, falling back to root
-dotenv.config({ path: path.resolve(__dirname, '.env') });
-dotenv.config();
+// Load environment variables reliably from backend directory, falling back to root.
+// In test mode (NODE_ENV === 'test'), only allow .env.test or TEST_DATABASE_URL / TEST_DB_*
+// so automated tests NEVER mutate the shared Neon database configured in .env.
+const isTestEnv = process.env.NODE_ENV === 'test';
+if (isTestEnv) {
+  dotenv.config({ path: path.resolve(__dirname, '.env.test'), quiet: true });
+}
+
+const explicitTestDatabaseUrl = process.env.TEST_DATABASE_URL?.trim() || (isTestEnv ? process.env.DATABASE_URL?.trim() : '');
+const explicitTestDbHost = process.env.TEST_DB_HOST?.trim() || (isTestEnv ? process.env.DB_HOST?.trim() : '');
+const explicitTestDbUser = process.env.TEST_DB_USER?.trim() || (isTestEnv ? process.env.DB_USER?.trim() : '');
+const explicitTestDbPassword = process.env.TEST_DB_PASSWORD !== undefined
+  ? process.env.TEST_DB_PASSWORD
+  : (isTestEnv ? process.env.DB_PASSWORD : undefined);
+const explicitTestDbName = process.env.TEST_DB_NAME?.trim() || (isTestEnv ? process.env.DB_NAME?.trim() : '');
+const explicitTestDbPort = process.env.TEST_DB_PORT || (isTestEnv ? process.env.DB_PORT : undefined);
+
+// Snapshot primary .env database config before loading .env so we can guard against accidental reuse in test mode
+dotenv.config({ path: path.resolve(__dirname, '.env'), quiet: true });
+dotenv.config({ quiet: true });
 
 // Fixes slow IPv6 fallback when connecting to remote database
 if (net.setDefaultAutoSelectFamilyAttemptTimeout) {
@@ -82,31 +99,88 @@ const baseConfig = {
   keepAlive: true,
 };
 
-const poolConfig = process.env.DATABASE_URL
-  ? {
-      ...baseConfig,
-      connectionString: process.env.DATABASE_URL,
-      ...(ssl !== undefined ? { ssl } : {})
-    }
-  : {
-      ...baseConfig,
-      host: process.env.DB_HOST || 'ep-restless-hat-azawryc7-pooler.c-3.ap-southeast-1.aws.neon.tech',
-      user: process.env.DB_USER || 'neondb_owner',
-      password: process.env.DB_PASSWORD || 'npg_YHgOFwUDz54R',
-      database: process.env.DB_NAME || 'neondb',
-      port: Number(process.env.DB_PORT) || 5432,
-      ssl,
+let pool;
+
+if (isTestEnv) {
+  const primaryUrl = process.env.DATABASE_URL?.trim();
+  const hasTestUrl = Boolean(explicitTestDatabaseUrl);
+  const hasTestVars = Boolean(explicitTestDbHost && explicitTestDbUser && explicitTestDbPassword !== undefined);
+
+  if (hasTestUrl && primaryUrl && explicitTestDatabaseUrl === primaryUrl && process.env.ALLOW_TEST_ON_PRIMARY_DB !== 'true') {
+    throw new Error(
+      'Refusing to run tests against primary DATABASE_URL. Configure a separate TEST_DATABASE_URL or .env.test.'
+    );
+  }
+
+  if (hasTestUrl || hasTestVars) {
+    const testPoolConfig = hasTestUrl
+      ? {
+          ...baseConfig,
+          connectionString: explicitTestDatabaseUrl,
+          ...(ssl !== undefined ? { ssl } : {})
+        }
+      : {
+          ...baseConfig,
+          host: explicitTestDbHost,
+          user: explicitTestDbUser,
+          password: explicitTestDbPassword,
+          database: explicitTestDbName || 'adab_customer_test',
+          port: Number(explicitTestDbPort) || 5432,
+          ssl,
+        };
+    pool = new Pool(testPoolConfig);
+    pool.on('error', (err) => {
+      console.error('❌ Unexpected database error on Customer Portal test client:', err);
+    });
+  } else {
+    const unconfiguredTestPoolError = () => new Error(
+      'Test database is not configured. Set TEST_DATABASE_URL (or create Customer-Backend/.env.test) to run database integration tests without touching the shared database.'
+    );
+    pool = {
+      isTestUnconfigured: true,
+      query: async () => { throw unconfiguredTestPoolError(); },
+      connect: async () => { throw unconfiguredTestPoolError(); },
+      end: async () => {},
+      on: () => {}
     };
+  }
+} else {
+  const databaseUrl = process.env.DATABASE_URL?.trim();
+  const requiredDbVars = ['DB_HOST', 'DB_USER', 'DB_PASSWORD'];
+  const missingDbVars = requiredDbVars.filter((key) => !process.env[key]?.trim());
 
-const pool = new Pool(poolConfig);
+  if (!databaseUrl && missingDbVars.length > 0) {
+    throw new Error(
+      `Missing database configuration in .env: set DATABASE_URL or provide ${missingDbVars.join(', ')}.`
+    );
+  }
 
-// Test the connection at startup
-pool.query('SELECT 1')
-  .then(() => console.log('✅ Customer Portal database connected successfully'))
-  .catch((err) => console.error('❌ Error connecting to Customer Portal database:', err.message || err));
+  const poolConfig = databaseUrl
+    ? {
+        ...baseConfig,
+        connectionString: databaseUrl,
+        ...(ssl !== undefined ? { ssl } : {})
+      }
+    : {
+        ...baseConfig,
+        host: process.env.DB_HOST.trim(),
+        user: process.env.DB_USER.trim(),
+        password: process.env.DB_PASSWORD,
+        database: process.env.DB_NAME || 'neondb',
+        port: Number(process.env.DB_PORT) || 5432,
+        ssl,
+      };
 
-pool.on('error', (err) => {
-  console.error('❌ Unexpected database error on Customer Portal client:', err);
-});
+  pool = new Pool(poolConfig);
+
+  // Test the connection at startup
+  pool.query('SELECT 1')
+    .then(() => console.log('✅ Customer Portal database connected successfully'))
+    .catch((err) => console.error('❌ Error connecting to Customer Portal database:', err.message || err));
+
+  pool.on('error', (err) => {
+    console.error('❌ Unexpected database error on Customer Portal client:', err);
+  });
+}
 
 module.exports = pool;

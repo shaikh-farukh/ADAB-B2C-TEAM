@@ -1,5 +1,186 @@
+const crypto = require('crypto');
 const pool = require('../db');
 const paymentAdapter = require('./paymentAdapter');
+
+function createWebhookError(statusCode, message) {
+  const err = new Error(message);
+  err.status = statusCode;
+  err.statusCode = statusCode;
+  return err;
+}
+
+function timingSafeHexEqual(expectedHex, receivedHex) {
+  if (!expectedHex || !receivedHex) return false;
+  const expectedBuf = Buffer.from(String(expectedHex), 'utf8');
+  const receivedBuf = Buffer.from(String(receivedHex), 'utf8');
+  return expectedBuf.length === receivedBuf.length && crypto.timingSafeEqual(expectedBuf, receivedBuf);
+}
+
+function verifyStripeWebhookSignature({ rawBody, signatureHeader }) {
+  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET && process.env.STRIPE_WEBHOOK_SECRET.trim();
+  if (!webhookSecret) {
+    throw createWebhookError(503, 'Stripe webhook secret is not configured.');
+  }
+  if (!signatureHeader || typeof signatureHeader !== 'string') {
+    throw createWebhookError(401, 'Missing stripe-signature header.');
+  }
+
+  const parts = signatureHeader.split(',').map((p) => p.trim());
+  let timestamp = null;
+  const v1Signatures = [];
+  for (const part of parts) {
+    const eqIdx = part.indexOf('=');
+    if (eqIdx === -1) continue;
+    const key = part.slice(0, eqIdx).trim();
+    const val = part.slice(eqIdx + 1).trim();
+    if (key === 't') timestamp = val;
+    if (key === 'v1' && val) v1Signatures.push(val);
+  }
+
+  const parsedTs = Number(timestamp);
+  if (!timestamp || !Number.isFinite(parsedTs) || v1Signatures.length === 0) {
+    throw createWebhookError(401, 'Malformed stripe-signature header.');
+  }
+
+  const toleranceSeconds = Number(process.env.STRIPE_WEBHOOK_TOLERANCE_SECONDS) || 300;
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  if (Math.abs(nowSeconds - parsedTs) > toleranceSeconds) {
+    throw createWebhookError(401, 'Stripe webhook timestamp is outside tolerance window.');
+  }
+
+  const payloadString = Buffer.isBuffer(rawBody) ? rawBody.toString('utf8') : String(rawBody || '');
+  const expectedSig = crypto
+    .createHmac('sha256', webhookSecret)
+    .update(`${timestamp}.${payloadString}`)
+    .digest('hex');
+
+  const matched = v1Signatures.some((sig) => timingSafeHexEqual(expectedSig, sig));
+  if (!matched) {
+    throw createWebhookError(401, 'Invalid Stripe webhook signature.');
+  }
+  return true;
+}
+
+async function verifyPayPalWebhookSignature({ rawBody, headers = {}, payload = {} }) {
+  const transmissionId = headers['paypal-transmission-id'];
+  const transmissionTime = headers['paypal-transmission-time'];
+  const transmissionSig = headers['paypal-transmission-sig'];
+  const certUrl = headers['paypal-cert-url'];
+  const authAlgo = headers['paypal-auth-algo'];
+
+  if (!transmissionId || !transmissionTime || !transmissionSig || !certUrl || !authAlgo) {
+    throw createWebhookError(401, 'Missing required PayPal webhook signature headers.');
+  }
+
+  const webhookSecret = process.env.PAYPAL_WEBHOOK_SECRET && process.env.PAYPAL_WEBHOOK_SECRET.trim();
+  const paypalClientId = process.env.PAYPAL_CLIENT_ID && process.env.PAYPAL_CLIENT_ID.trim();
+  const paypalClientSecret = process.env.PAYPAL_CLIENT_SECRET && process.env.PAYPAL_CLIENT_SECRET.trim();
+  const paypalWebhookId = process.env.PAYPAL_WEBHOOK_ID && process.env.PAYPAL_WEBHOOK_ID.trim();
+
+  if (paypalClientId && paypalClientSecret && paypalWebhookId) {
+    const apiBase =
+      process.env.PAYPAL_API_BASE ||
+      (process.env.PAYPAL_ENV === 'sandbox'
+        ? 'https://api-m.sandbox.paypal.com'
+        : 'https://api-m.paypal.com');
+
+    const basicAuth = Buffer.from(`${paypalClientId}:${paypalClientSecret}`).toString('base64');
+    const tokenRes = await fetch(`${apiBase}/v1/oauth2/token`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Basic ${basicAuth}`,
+        'Content-Type': 'application/x-www-form-urlencoded'
+      },
+      body: 'grant_type=client_credentials',
+      signal: AbortSignal.timeout(5000)
+    });
+
+    if (!tokenRes.ok) {
+      throw createWebhookError(502, 'Failed to authenticate with PayPal verification API.');
+    }
+    const tokenData = await tokenRes.json();
+
+    const verifyRes = await fetch(`${apiBase}/v1/notifications/verify-webhook-signature`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${tokenData.access_token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        auth_algo: authAlgo,
+        cert_url: certUrl,
+        transmission_id: transmissionId,
+        transmission_sig: transmissionSig,
+        transmission_time: transmissionTime,
+        webhook_id: paypalWebhookId,
+        webhook_event: payload
+      }),
+      signal: AbortSignal.timeout(5000)
+    });
+
+    if (!verifyRes.ok) {
+      throw createWebhookError(401, 'PayPal webhook signature verification failed.');
+    }
+    const verifyData = await verifyRes.json();
+    if (verifyData.verification_status !== 'SUCCESS') {
+      throw createWebhookError(401, 'Invalid PayPal webhook signature.');
+    }
+    return true;
+  }
+
+  if (webhookSecret) {
+    const payloadString = Buffer.isBuffer(rawBody) ? rawBody.toString('utf8') : String(rawBody || '');
+    const expectedSig = crypto
+      .createHmac('sha256', webhookSecret)
+      .update(`${transmissionId}|${transmissionTime}|${paypalWebhookId || ''}|${payloadString}`)
+      .digest('hex');
+
+    if (!timingSafeHexEqual(expectedSig, transmissionSig)) {
+      throw createWebhookError(401, 'Invalid PayPal webhook signature.');
+    }
+    return true;
+  }
+
+  throw createWebhookError(503, 'PayPal webhook verification credentials are not configured.');
+}
+
+async function verifyProviderWebhookSignature({ provider, rawBody, signature, headers = {}, payload = {} }) {
+  const normalized = String(provider || '').toLowerCase().trim();
+  if (normalized === 'razorpay') {
+    const sig = signature || headers['x-razorpay-signature'];
+    if (!sig) {
+      throw createWebhookError(401, 'Missing x-razorpay-signature header.');
+    }
+    let isValid = false;
+    try {
+      isValid = paymentAdapter.verifyWebhookSignature({
+        rawBody: rawBody || JSON.stringify(payload || {}),
+        signature: sig
+      });
+    } catch (err) {
+      throw createWebhookError(503, err.message || 'Razorpay webhook secret is not configured.');
+    }
+    if (!isValid) {
+      throw createWebhookError(401, 'Invalid Razorpay webhook signature.');
+    }
+    return true;
+  }
+
+  if (normalized === 'stripe') {
+    const sigHeader = signature || headers['stripe-signature'];
+    return verifyStripeWebhookSignature({ rawBody: rawBody || JSON.stringify(payload || {}), signatureHeader: sigHeader });
+  }
+
+  if (normalized === 'paypal') {
+    return verifyPayPalWebhookSignature({
+      rawBody: rawBody || JSON.stringify(payload || {}),
+      headers,
+      payload
+    });
+  }
+
+  throw createWebhookError(400, `Unsupported webhook provider: ${normalized || 'unknown'}`);
+}
 
 /**
  * Normalizes payment methods to match orders_payment_method_check constraint
@@ -316,20 +497,9 @@ async function confirmPayment({
         }
       }
 
-      // If method was card or save_card requested but cardData is still null, supply standard card fallback
-      if (!cardData && (txMode === 'CARD' || verification.payment_mode === 'card' || payment.payment_method === 'CARD' || responsePayload?.save_card)) {
-        cardData = {
-          last4: '4321',
-          network: 'Visa',
-          issuer: 'Razorpay Verified Card',
-          expiry_month: 12,
-          expiry_year: 2029
-        };
-      }
-
-      if (cardData && (cardData.last4 || cardData.network)) {
+      if (cardData && cardData.last4) {
         try {
-          const last4 = String(cardData.last4 || '1111').slice(-4);
+          const last4 = String(cardData.last4).slice(-4);
           const network = cardData.network || 'Card';
           const issuer = cardData.issuer ? `${cardData.issuer} ` : '';
           const provider = (issuer + network).trim().slice(0, 50) || 'Bank Card';
@@ -1147,38 +1317,57 @@ async function getPaymentRefunds(paymentId, customerId = null) {
 /**
  * 21-23. POST /api/v1/webhooks/:provider (Universal Webhook Engine)
  */
-async function processUniversalWebhook({ source, eventType, payload, signature = null }) {
+async function processUniversalWebhook({
+  source,
+  eventType,
+  payload,
+  rawBody = null,
+  signature = null,
+  headers = {},
+  skipSignatureCheck = false
+}) {
+  const normalizedSource = String(source || '').toLowerCase().trim();
+  if (!['razorpay', 'stripe', 'paypal'].includes(normalizedSource)) {
+    throw createWebhookError(400, `Unsupported webhook provider: ${normalizedSource || 'unknown'}`);
+  }
+
+  if (!skipSignatureCheck) {
+    await verifyProviderWebhookSignature({
+      provider: normalizedSource,
+      rawBody: rawBody || JSON.stringify(payload || {}),
+      signature,
+      headers,
+      payload
+    });
+  }
+
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
 
-    // 1. Record webhook in webhook_events
+    // 1. Record verified webhook in webhook_events
     const eventRes = await client.query(
       `INSERT INTO webhook_events (source, event_type, payload, status, created_at)
        VALUES ($1, $2, $3, 'PROCESSED', NOW())
        RETURNING *`,
-      [source, eventType || 'payment.event', JSON.stringify(payload || {})]
+      [normalizedSource, eventType || 'payment.event', JSON.stringify(payload || {})]
     );
     const webhookEvent = eventRes.rows[0];
 
     // 2. Process source-specific events
-    if (source === 'razorpay') {
-      try {
-        await processWebhookEvent({ eventName: eventType, payload, signature });
-      } catch (err) {
-        console.warn('Razorpay webhook internal process warning:', err.message);
-      }
-    } else if (source === 'stripe') {
-      // Process Stripe event
-      const obj = payload.data?.object || {};
+    if (normalizedSource === 'razorpay') {
+      await processWebhookEvent({ eventName: eventType, event: eventType, payload: payload?.payload || payload, signature });
+    } else if (normalizedSource === 'stripe') {
+      // Process verified Stripe event
+      const obj = payload?.data?.object || {};
       const orderId = obj.metadata?.order_id;
       if (orderId && eventType === 'payment_intent.succeeded') {
         await client.query(`UPDATE orders SET payment_status = 'PAID', updated_at = NOW() WHERE id = $1`, [orderId]);
         await client.query(`UPDATE payments SET status = 'SUCCESS' WHERE order_id = $1`, [orderId]);
       }
-    } else if (source === 'paypal') {
-      // Process PayPal event
-      const customId = payload.resource?.custom_id;
+    } else if (normalizedSource === 'paypal') {
+      // Process verified PayPal event
+      const customId = payload?.resource?.custom_id;
       if (customId && eventType === 'PAYMENT.CAPTURE.COMPLETED') {
         await client.query(`UPDATE orders SET payment_status = 'PAID', updated_at = NOW() WHERE id = $1`, [customId]);
         await client.query(`UPDATE payments SET status = 'SUCCESS' WHERE order_id = $1`, [customId]);
@@ -1189,7 +1378,7 @@ async function processUniversalWebhook({ source, eventType, payload, signature =
     return {
       success: true,
       webhook_id: webhookEvent.id,
-      source,
+      source: normalizedSource,
       event_type: eventType,
       status: 'PROCESSED'
     };
@@ -1202,34 +1391,40 @@ async function processUniversalWebhook({ source, eventType, payload, signature =
 }
 
 /**
- * 24. POST /api/v1/webhooks/payment/:provider/replay
- * Replay or recover dropped webhooks idempotently
+ * 24. POST /api/v1/webhooks/payment/:provider/replay (admin-only)
+ * Replay an existing recorded webhook_events entry idempotently
  */
-async function replayWebhook({ provider, webhookId = null, payload = null, eventType = null }) {
-  let targetPayload = payload;
-  let targetEventType = eventType;
-
-  if (webhookId) {
-    const existing = await pool.query(`SELECT * FROM webhook_events WHERE id = $1`, [webhookId]);
-    if (existing.rows.length > 0) {
-      targetPayload = existing.rows[0].payload;
-      targetEventType = existing.rows[0].event_type;
-    }
+async function replayWebhook({ provider, webhookId = null }) {
+  const normalizedProvider = String(provider || '').toLowerCase().trim();
+  if (!['razorpay', 'stripe', 'paypal'].includes(normalizedProvider)) {
+    throw createWebhookError(400, `Unsupported webhook provider: ${normalizedProvider || 'unknown'}`);
   }
 
-  if (!targetPayload) {
-    targetPayload = { event: targetEventType || 'payment.captured', replayed: true };
+  if (!webhookId) {
+    throw createWebhookError(400, 'webhook_id of a previously recorded webhook event is required for replay.');
   }
+
+  const existing = await pool.query(`SELECT * FROM webhook_events WHERE id = $1 AND source = $2 LIMIT 1`, [
+    webhookId,
+    normalizedProvider
+  ]);
+  if (existing.rows.length === 0) {
+    throw createWebhookError(404, `Webhook event ${webhookId} not found for provider ${normalizedProvider}.`);
+  }
+
+  const targetPayload = existing.rows[0].payload;
+  const targetEventType = existing.rows[0].event_type;
 
   const result = await processUniversalWebhook({
-    source: provider || 'razorpay',
+    source: normalizedProvider,
     eventType: targetEventType || 'payment.replayed',
-    payload: targetPayload
+    payload: targetPayload,
+    skipSignatureCheck: true
   });
 
   return {
     replayed: true,
-    provider,
+    provider: normalizedProvider,
     webhook_id: webhookId || result.webhook_id,
     status: 'REPLAYED'
   };
@@ -1251,5 +1446,8 @@ module.exports = {
   refundPayment,
   getPaymentRefunds,
   processUniversalWebhook,
+  verifyProviderWebhookSignature,
+  verifyStripeWebhookSignature,
+  verifyPayPalWebhookSignature,
   replayWebhook
 };

@@ -4,7 +4,7 @@ const cartService = require('./cartService');
 const cloudinary = require('../utils/cloudinary');
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const ELIGIBLE_LISTING_STATUS_SQL = `(sl.approval_status IN ('APPROVED', 'PUBLISHED') OR sl.approval_status IS NULL)`;
+const ELIGIBLE_LISTING_STATUS_SQL = `sl.approval_status IN ('APPROVED', 'PUBLISHED')`;
 
 function isValidUuid(value) {
   return typeof value === 'string' && UUID_REGEX.test(value.trim());
@@ -29,50 +29,46 @@ async function assertValidListingId(listingId) {
   return normalized;
 }
 
-// In-memory store for recently viewed listings per customer
-const recentlyViewedStore = new Map();
+const RECENTLY_VIEWED_TABLE_DDL = `
+  CREATE TABLE IF NOT EXISTS customer_recently_viewed (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    customer_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    listing_id UUID NOT NULL REFERENCES seller_listings(id) ON DELETE CASCADE,
+    viewed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE(customer_id, listing_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_cust_recent_viewed_customer_time
+    ON customer_recently_viewed(customer_id, viewed_at DESC);
+`;
+
+async function queryWithRecentlyViewedTable(sql, params = []) {
+  try {
+    return await pool.query(sql, params);
+  } catch (err) {
+    if (err && err.code === '42P01') {
+      await pool.query(RECENTLY_VIEWED_TABLE_DDL);
+      return pool.query(sql, params);
+    }
+    throw err;
+  }
+}
 
 /**
- * Resolves any customer identifier (UUID, session token, phone, or default)
- * to a valid, persistent user UUID in the users table
+ * Resolves a customer UUID against the users table.
+ * Unauthenticated or unknown identifiers never fall back to another customer.
  */
 async function resolveCustomerUserId(identifier) {
-  // Unauthenticated requests with no identifier must NEVER resolve to another customer
   if (!identifier || typeof identifier !== 'string' || !identifier.trim()) {
     return null;
   }
   const cleanId = identifier.trim();
 
-  // 1. If valid UUID, check if user exists
-  if (UUID_REGEX.test(cleanId)) {
-    const res = await pool.query(`SELECT id FROM users WHERE id = $1 LIMIT 1`, [cleanId]);
-    if (res.rows.length > 0) return res.rows[0].id;
+  if (!UUID_REGEX.test(cleanId)) {
+    return null;
   }
 
-  // 2. Check if a cart with this session_token has a customer_id
-  const cartRes = await pool.query(
-    `SELECT customer_id FROM carts WHERE session_token = $1 AND customer_id IS NOT NULL LIMIT 1`,
-    [cleanId]
-  );
-  if (cartRes.rows.length > 0 && cartRes.rows[0].customer_id) {
-    return cartRes.rows[0].customer_id;
-  }
-
-  // 3. Fallback to active default customer in the database
-  const defaultUserRes = await pool.query(
-    `SELECT id FROM users WHERE user_type = 'CUSTOMER' ORDER BY created_at ASC LIMIT 1`
-  );
-  if (defaultUserRes.rows.length > 0) {
-    return defaultUserRes.rows[0].id;
-  }
-
-  // 4. If no customer exists in DB, create one
-  const newCust = await pool.query(
-    `INSERT INTO users (email, phone, password_hash, full_name, user_type, status, is_phone_verified)
-     VALUES ('customer@adab.com', '+919876512340', 'otp_guest', 'Pooja Sharma', 'CUSTOMER', 'ACTIVE', true)
-     RETURNING id`
-  );
-  return newCust.rows[0].id;
+  const res = await pool.query(`SELECT id FROM users WHERE id = $1 LIMIT 1`, [cleanId]);
+  return res.rows.length > 0 ? res.rows[0].id : null;
 }
 
 exports.resolveCustomerUserId = resolveCustomerUserId;
@@ -486,71 +482,103 @@ exports.updateNotificationPreferences = async (rawUserId, body) => {
   return res.rows[0];
 };
 
+function mapRecentlyViewedRow(r) {
+  return {
+    ...r,
+    price: parseFloat(r.price),
+    mrp: parseFloat(r.mrp || r.price),
+    stock_qty: parseInt(r.stock_qty || 0, 10),
+    in_stock: parseInt(r.stock_qty || 0, 10) > 0
+  };
+}
+
 /**
  * 10. GET /api/v1/customers/me/recently-viewed
  * Get recently viewed products
  */
 exports.getRecentlyViewed = async (rawUserId) => {
   const userId = await resolveCustomerUserId(rawUserId);
-  const list = (userId ? recentlyViewedStore.get(userId) : []) || [];
-  if (list.length === 0) {
-    const fallback = await pool.query(`
+
+  if (userId) {
+    const res = await queryWithRecentlyViewedTable(`
       SELECT sl.id, sl.title as name, sl.sell_price as price, sl.mrp, sl.stock_qty,
              COALESCE(pi.image_url, '/product_images/' || LOWER(TRIM(sl.title)) || '.jpeg', 'https://via.placeholder.com/150') as image
-      FROM seller_listings sl
+      FROM customer_recently_viewed crv
+      JOIN seller_listings sl ON sl.id = crv.listing_id
       LEFT JOIN LATERAL (
-        SELECT image_url FROM product_images WHERE product_id = sl.id LIMIT 1
+        SELECT image_url FROM product_images
+        WHERE product_id = sl.id
+           OR (sl.master_catalog_id IS NOT NULL AND product_id = sl.master_catalog_id)
+        ORDER BY (product_id = sl.id) DESC, is_primary DESC, display_order ASC
+        LIMIT 1
       ) pi ON true
-      WHERE sl.is_active = true AND ${ELIGIBLE_LISTING_STATUS_SQL}
-      LIMIT 4
-    `);
-    return fallback.rows.map(r => ({
-      ...r,
-      price: parseFloat(r.price),
-      mrp: parseFloat(r.mrp || r.price),
-      stock_qty: parseInt(r.stock_qty || 0, 10),
-      in_stock: parseInt(r.stock_qty || 0, 10) > 0
-    }));
+      WHERE crv.customer_id = $1
+        AND sl.is_active = true
+        AND ${ELIGIBLE_LISTING_STATUS_SQL}
+      ORDER BY crv.viewed_at DESC
+      LIMIT 15
+    `, [userId]);
+
+    if (res.rows.length > 0) {
+      return res.rows.map(mapRecentlyViewedRow);
+    }
   }
 
-  const validList = list.map(String).filter(isValidUuid);
-  if (validList.length === 0) return [];
-
-  const res = await pool.query(`
+  const fallback = await pool.query(`
     SELECT sl.id, sl.title as name, sl.sell_price as price, sl.mrp, sl.stock_qty,
            COALESCE(pi.image_url, '/product_images/' || LOWER(TRIM(sl.title)) || '.jpeg', 'https://via.placeholder.com/150') as image
     FROM seller_listings sl
     LEFT JOIN LATERAL (
-      SELECT image_url FROM product_images WHERE product_id = sl.id LIMIT 1
+      SELECT image_url FROM product_images
+      WHERE product_id = sl.id
+         OR (sl.master_catalog_id IS NOT NULL AND product_id = sl.master_catalog_id)
+      ORDER BY (product_id = sl.id) DESC, is_primary DESC, display_order ASC
+      LIMIT 1
     ) pi ON true
-    WHERE sl.id = ANY($1::uuid[])
-      AND sl.is_active = true
-      AND ${ELIGIBLE_LISTING_STATUS_SQL}
-  `, [validList]);
-
-  return res.rows.map(r => ({
-    ...r,
-    price: parseFloat(r.price),
-    mrp: parseFloat(r.mrp || r.price),
-    stock_qty: parseInt(r.stock_qty || 0, 10),
-    in_stock: parseInt(r.stock_qty || 0, 10) > 0
-  }));
+    WHERE sl.is_active = true AND ${ELIGIBLE_LISTING_STATUS_SQL}
+    LIMIT 4
+  `);
+  return fallback.rows.map(mapRecentlyViewedRow);
 };
 
 /**
  * 11. POST /api/v1/customers/me/recently-viewed
  * Record a recently viewed product
  */
-exports.recordRecentlyViewed = async (rawUserId, body) => {
+exports.recordRecentlyViewed = async (rawUserId, body = {}) => {
   const userId = await resolveCustomerUserId(rawUserId);
-  const productId = body.productId || body.listingId || body.id;
-  if (!productId) return { recorded: false, error: 'Product ID required' };
+  if (!userId) return { recorded: false, error: 'Customer ID required' };
 
-  let list = (userId ? recentlyViewedStore.get(userId) : []) || [];
-  list = [productId, ...list.filter(id => id !== productId)].slice(0, 15);
-  if (userId) recentlyViewedStore.set(userId, list);
+  const rawProductId = body.productId || body.listingId || body.id;
+  const productId = typeof rawProductId === 'string' ? rawProductId.trim() : '';
+  if (!isValidUuid(productId)) {
+    return { recorded: false, error: 'Valid product UUID is required' };
+  }
 
-  return { recorded: true, count: list.length };
+  await queryWithRecentlyViewedTable(`
+    INSERT INTO customer_recently_viewed (customer_id, listing_id, viewed_at)
+    VALUES ($1, $2, NOW())
+    ON CONFLICT (customer_id, listing_id)
+    DO UPDATE SET viewed_at = NOW()
+  `, [userId, productId]);
+
+  await queryWithRecentlyViewedTable(`
+    DELETE FROM customer_recently_viewed
+    WHERE customer_id = $1
+      AND id NOT IN (
+        SELECT id FROM customer_recently_viewed
+        WHERE customer_id = $1
+        ORDER BY viewed_at DESC
+        LIMIT 15
+      )
+  `, [userId]);
+
+  const countRes = await queryWithRecentlyViewedTable(
+    `SELECT COUNT(*)::int AS count FROM customer_recently_viewed WHERE customer_id = $1`,
+    [userId]
+  );
+
+  return { recorded: true, count: countRes.rows[0]?.count ?? 1 };
 };
 
 /**
@@ -559,10 +587,22 @@ exports.recordRecentlyViewed = async (rawUserId, body) => {
  */
 exports.removeRecentlyViewed = async (rawUserId, id) => {
   const userId = await resolveCustomerUserId(rawUserId);
-  let list = (userId ? recentlyViewedStore.get(userId) : []) || [];
-  list = list.filter(item => item !== id);
-  if (userId) recentlyViewedStore.set(userId, list);
-  return { removed: true, remaining: list.length };
+  if (!userId) return { removed: false, remaining: 0 };
+
+  const listingId = typeof id === 'string' ? id.trim() : '';
+  if (isValidUuid(listingId)) {
+    await queryWithRecentlyViewedTable(
+      `DELETE FROM customer_recently_viewed WHERE customer_id = $1 AND listing_id = $2`,
+      [userId, listingId]
+    );
+  }
+
+  const countRes = await queryWithRecentlyViewedTable(
+    `SELECT COUNT(*)::int AS remaining FROM customer_recently_viewed WHERE customer_id = $1`,
+    [userId]
+  );
+
+  return { removed: true, remaining: countRes.rows[0]?.remaining ?? 0 };
 };
 
 /**

@@ -86,7 +86,6 @@ export function generateInvoiceHtml(data = {}) {
   const storeName = seller.store_name || data.stores?.[0]?.store_name || 'ADAB Local Mart';
   const storeAddress = seller.address || data.stores?.[0]?.address_line || 'Local Store Address';
   const sellerGstin = seller.gstin || data.stores?.[0]?.gstin || '24AAACA1234A1Z5';
-  const storePhone = seller.phone || '+91 98765 43210';
 
   // Customer / Buyer Info
   const recipientName = buyer.name || buyer.recipient_name || 'Customer';
@@ -98,7 +97,6 @@ export function generateInvoiceHtml(data = {}) {
   // Pricing calculations
   const grandTotal = parseFloat(order.pricing?.grand_total || order.grand_total || invoice.total_amount || 0);
   const deliveryFee = parseFloat(order.pricing?.delivery_fee || order.delivery_fee || 29);
-  const totalMrp = parseFloat(order.pricing?.total_mrp || order.total_mrp || grandTotal);
   const totalDiscount = parseFloat(order.pricing?.total_discount || order.total_discount || 0);
 
   // 5% GST Breakdown (2.5% CGST + 2.5% SGST)
@@ -579,7 +577,7 @@ export function printInvoiceDocument(invoicePayload) {
         setTimeout(() => {
           try {
             document.body.removeChild(iframe);
-          } catch (e) {}
+          } catch { /* ignore cleanup error */ }
         }, 3000);
       }
     }, 300);

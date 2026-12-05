@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useCallback, useMemo, useState, useEffect, useRef } from 'react';
 import { OrderAPI } from '../services/api';
 import { printInvoiceDocument, downloadTaxInvoicePdf } from '../utils/printInvoice';
 
@@ -16,8 +16,7 @@ export default function OrderStatusView({
   order,
   onBackToOrders,
   showToast = () => {},
-  onRequestReturn,
-  onRequestReview
+  onRequestReturn
 }) {
   const [liveOrder, setLiveOrder] = useState(order);
   const [trackingData, setTrackingData] = useState(null);
@@ -26,15 +25,15 @@ export default function OrderStatusView({
   const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false);
   const [loadingInvoice, setLoadingInvoice] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [lastTelemetryTime, setLastTelemetryTime] = useState(null);
+  const [, setLastTelemetryTime] = useState(null);
 
   // Phase 4 Enterprise Order States
   const [deliveryEta, setDeliveryEta] = useState(null);
-  const [granularItems, setGranularItems] = useState([]);
-  const [paymentReceipt, setPaymentReceipt] = useState(null);
+  const [, setGranularItems] = useState([]);
+  const [, setPaymentReceipt] = useState(null);
   const [shipmentsList, setShipmentsList] = useState([]);
   const [activeShipmentModal, setActiveShipmentModal] = useState(null);
-  const [loadingShipmentModal, setLoadingShipmentModal] = useState(false);
+  const [, setLoadingShipmentModal] = useState(false);
   const [cancelPreviewData, setCancelPreviewData] = useState(null);
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('Found a better price elsewhere');
@@ -45,18 +44,22 @@ export default function OrderStatusView({
   const [isReorderModalOpen, setIsReorderModalOpen] = useState(false);
   const [validatingReorder, setValidatingReorder] = useState(false);
   const [executingReorder, setExecutingReorder] = useState(false);
+  const [nowMs] = useState(() => Date.now());
 
   // Sync internal order state whenever prop changes
-  useEffect(() => {
-    if (order) {
-      setLiveOrder(order);
-    }
-  }, [order?.id, order?.order_status]);
+  const [prevOrderSync, setPrevOrderSync] = useState(() => ({
+    id: order?.id,
+    status: order?.order_status
+  }));
+  if (order && (order.id !== prevOrderSync.id || order.order_status !== prevOrderSync.status)) {
+    setPrevOrderSync({ id: order.id, status: order.order_status });
+    setLiveOrder(order);
+  }
 
   const telemetryInFlightRef = useRef(false);
 
   // Telemetry & Phase 4 data fetcher
-  const fetchLiveTelemetry = async (silent = true) => {
+  const fetchLiveTelemetry = useCallback(async (silent = true) => {
     if (!order?.id) return;
     if (telemetryInFlightRef.current) return;
     telemetryInFlightRef.current = true;
@@ -119,25 +122,30 @@ export default function OrderStatusView({
       telemetryInFlightRef.current = false;
       if (!silent) setIsRefreshing(false);
     }
-  };
+  }, [order]);
 
   // Live polling for tracking & status updates (every 4000ms until terminal status)
   useEffect(() => {
     if (!order?.id) return;
 
-    fetchLiveTelemetry(true);
+    const initTimer = setTimeout(() => {
+      fetchLiveTelemetry(true);
+    }, 0);
 
     const curStatus = (liveOrder?.order_status || order?.order_status || '').toUpperCase();
     if (curStatus === 'DELIVERED' || curStatus === 'CANCELLED') {
-      return; // Do not poll for completed/cancelled orders
+      return () => clearTimeout(initTimer); // Do not poll for completed/cancelled orders
     }
 
     const interval = setInterval(() => {
       fetchLiveTelemetry(true);
     }, 4000);
 
-    return () => clearInterval(interval);
-  }, [order?.id, liveOrder?.order_status]);
+    return () => {
+      clearTimeout(initTimer);
+      clearInterval(interval);
+    };
+  }, [order?.id, order?.order_status, liveOrder?.order_status, fetchLiveTelemetry]);
 
   const mapRef = useRef(null);
   const riderMarkerRef = useRef(null);
@@ -334,7 +342,7 @@ export default function OrderStatusView({
     const initMap = () => {
       try {
         if (mapRef.current) {
-          try { mapRef.current.remove(); } catch (e) {}
+          try { mapRef.current.remove(); } catch { /* ignore map cleanup error */ }
           mapRef.current = null;
         }
         if (mapContainer._leaflet_id) {
@@ -425,7 +433,53 @@ export default function OrderStatusView({
     return () => {
       clearTimeout(timer);
     };
-  }, [order?.id, trackingData]);
+  }, [order, liveOrder, trackingData]);
+
+  const storeName =
+    order?.seller_orders?.[0]?.store_name ||
+    order?.items?.[0]?.store_name ||
+    trackingData?.store?.name ||
+    'Balaji Store';
+
+  const allItems = useMemo(
+    () => (Array.isArray(order?.items) && order.items.length > 0 ? order.items : []),
+    [order]
+  );
+
+  // Multi-seller grouping (hook declared before early return)
+  const multiSellerGroups = useMemo(() => {
+    if (!order) return [];
+    if (order.seller_orders && Array.isArray(order.seller_orders) && order.seller_orders.length > 0) {
+      return order.seller_orders.map((so) => ({
+        store_id: so.store_id || so.id,
+        store_name: so.store_name || storeName,
+        status: so.status || so.seller_order_status || order.order_status,
+        subtotal: Number(so.subtotal || 0),
+        items: Array.isArray(so.items) && so.items.length > 0
+          ? so.items
+          : allItems.filter((it) => it.seller_order_id === so.id || !it.seller_order_id)
+      }));
+    }
+
+    // Fallback: group items by store_name if seller_orders not present
+    const map = {};
+    allItems.forEach((it) => {
+      const sName = it.store_name || storeName;
+      if (!map[sName]) {
+        map[sName] = {
+          store_id: it.store_id || 'default_store',
+          store_name: sName,
+          status: order.order_status,
+          subtotal: 0,
+          items: []
+        };
+      }
+      map[sName].items.push(it);
+      map[sName].subtotal += Number(it.total_price || (it.unit_price * it.quantity) || 0);
+    });
+
+    return Object.values(map);
+  }, [order, allItems, storeName]);
 
   if (!order) {
     return (
@@ -458,15 +512,9 @@ export default function OrderStatusView({
   const fullAddressLine = addrObj.address_line || addrObj.address || order.shipping_address_line || '';
   const city = addrObj.city || '';
   const pincode = addrObj.pincode || addrObj.zip || '';
-  const addressLabel = addrObj.label || 'Home';
 
   // Order identifiers & Meta
   const orderNum = order.order_number || (order.id ? order.id.slice(0, 8).toUpperCase() : '9021');
-  const storeName =
-    order.seller_orders?.[0]?.store_name ||
-    order.items?.[0]?.store_name ||
-    trackingData?.store?.name ||
-    'Balaji Store';
   const riderName = trackingData?.rider?.name || 'Ramesh';
   const riderPhone = trackingData?.rider?.phone || '+91 98765 43210';
   const isPickup = (order.delivery_mode || '').toUpperCase() === 'STORE_PICKUP';
@@ -474,16 +522,10 @@ export default function OrderStatusView({
   const etaMins = rawEta > 120 ? (isPickup ? 15 : 25) : (rawEta || 15);
 
   // Items count calculation
-  const allItems = Array.isArray(order.items) && order.items.length > 0 ? order.items : [];
   const itemsCount = allItems.reduce((acc, it) => acc + Number(it.quantity || 1), 0) || 4;
 
   // Order Date & Formatting
-  const orderDate = order.created_at ? new Date(order.created_at) : new Date();
-  const dateStr = orderDate.toLocaleDateString('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric'
-  });
+  const orderDate = order.created_at ? new Date(order.created_at) : new Date(nowMs);
   const timeStr = orderDate.toLocaleTimeString('en-IN', {
     hour: '2-digit',
     minute: '2-digit',
@@ -514,9 +556,6 @@ export default function OrderStatusView({
   };
 
   const activeStep = getActiveStep(statusUpper);
-
-  // Connecting track width percentage
-  const trackFillWidth = activeStep === 0 ? '0%' : activeStep === 1 ? '33.33%' : activeStep === 2 ? '66.66%' : '100%';
 
   // Helper to extract authoritative milestone timestamp from statusHistory
   const getMilestoneTimestamp = (key) => {
@@ -597,40 +636,6 @@ export default function OrderStatusView({
       : statusUpper === 'PACKED' || statusUpper === 'PREPARING'
       ? `${storeName} is packing your order`
       : `${riderName} is on the way with your order`;
-
-  // Multi-seller grouping
-  const multiSellerGroups = React.useMemo(() => {
-    if (order.seller_orders && Array.isArray(order.seller_orders) && order.seller_orders.length > 0) {
-      return order.seller_orders.map((so) => ({
-        store_id: so.store_id || so.id,
-        store_name: so.store_name || storeName,
-        status: so.status || so.seller_order_status || order.order_status,
-        subtotal: Number(so.subtotal || 0),
-        items: Array.isArray(so.items) && so.items.length > 0
-          ? so.items
-          : allItems.filter((it) => it.seller_order_id === so.id || !it.seller_order_id)
-      }));
-    }
-
-    // Fallback: group items by store_name if seller_orders not present
-    const map = {};
-    allItems.forEach((it) => {
-      const sName = it.store_name || storeName;
-      if (!map[sName]) {
-        map[sName] = {
-          store_id: it.store_id || 'default_store',
-          store_name: sName,
-          status: order.order_status,
-          subtotal: 0,
-          items: []
-        };
-      }
-      map[sName].items.push(it);
-      map[sName].subtotal += Number(it.total_price || (it.unit_price * it.quantity) || 0);
-    });
-
-    return Object.values(map);
-  }, [order, allItems, storeName]);
 
   // Financials
   const grandTotal = Number(order.grand_total || 0);
@@ -1213,7 +1218,7 @@ export default function OrderStatusView({
               <div>
                 <span className="text-gray-500 block text-[10px]">INVOICE DATE</span>
                 <span className="font-bold text-gray-900">
-                  {new Date(invoiceData.invoice?.generated_at || invoiceData.order?.created_at || Date.now()).toLocaleDateString('en-IN', {
+                  {new Date(invoiceData.invoice?.generated_at || invoiceData.order?.created_at || nowMs).toLocaleDateString('en-IN', {
                     day: 'numeric',
                     month: 'short',
                     year: 'numeric'

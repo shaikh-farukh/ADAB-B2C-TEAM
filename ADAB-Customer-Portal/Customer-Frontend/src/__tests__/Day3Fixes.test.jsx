@@ -1,7 +1,5 @@
-import { describe, it, expect, vi } from 'vitest';
-import React from 'react';
+import { describe, it, expect } from 'vitest';
 import { renderToString } from 'react-dom/server';
-import { MemoryRouter } from 'react-router-dom';
 import OrderStatusView from '../components/OrderStatusView.jsx';
 import AddressModal from '../components/AddressModal.jsx';
 

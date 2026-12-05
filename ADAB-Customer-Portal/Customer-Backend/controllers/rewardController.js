@@ -1,35 +1,6 @@
-const jwt = require('jsonwebtoken');
 const rewardService = require('../services/rewardService');
 const { formatError } = require('../utils/errorHandler');
-
-const JWT_SECRET = process.env.JWT_SECRET || 'adab_customer_portal_jwt_secret_2026';
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-const getCustomerId = (req) => {
-  if (req.userId) return req.userId;
-  if (req.user && (req.user.id || req.user.userId)) return req.user.id || req.user.userId;
-
-  const authHeader = req.headers['authorization'];
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    const token = authHeader.substring(7).trim();
-    if (token) {
-      try {
-        const decoded = jwt.verify(token, JWT_SECRET);
-        return decoded.id || decoded.userId || decoded.customerId || decoded.sub;
-      } catch (err) {
-        return null;
-      }
-    }
-  }
-
-  const rawId = req.headers['x-user-id'] ||
-    req.headers['x-customer-id'] ||
-    (req.query && req.query.customer_id) ||
-    (req.body && req.body.customer_id) ||
-    null;
-  if (!rawId) return null;
-  return UUID_REGEX.test(rawId) ? rawId : null;
-};
+const { requireAuthenticatedUser } = require('../middleware/auth');
 
 /**
  * Fetch customer's active points balance, tier, and lifetime earned
@@ -38,7 +9,8 @@ const getCustomerId = (req) => {
  */
 async function getRewardsSummary(req, res) {
   try {
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
     const summary = await rewardService.getRewardsSummary(customerId);
 
     return res.json({
@@ -63,7 +35,8 @@ async function getRewardsSummary(req, res) {
  */
 async function getRewardsLedger(req, res) {
   try {
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
     const { transaction_type, limit, page } = req.query || {};
 
     const result = await rewardService.getRewardsLedger(customerId, {
@@ -95,7 +68,8 @@ async function getRewardsLedger(req, res) {
  */
 async function redeemRewardPoints(req, res) {
   try {
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
     const { points, order_id, order_amount } = req.body || {};
 
     const redemption = await rewardService.redeemRewardPoints(customerId, {

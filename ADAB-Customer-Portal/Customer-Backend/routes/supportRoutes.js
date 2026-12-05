@@ -1,13 +1,15 @@
 const express = require('express');
 const supportController = require('../controllers/supportController');
 const cloudinary = require('../utils/cloudinary');
+const { requireAuth } = require('../middleware/auth');
 
 const router = express.Router();
+router.use(requireAuth);
 
 // POST /api/v1/support/upload-sign — Cloudinary signature for support screenshots/attachments
 router.post('/upload-sign', (req, res) => {
   try {
-    const customerId = req.userId || (req.user && req.user.id) || req.headers['x-user-id'] || 'customer';
+    const customerId = req.userId;
     const { fileType, fileSize, contextId } = req.body || {};
     const signatureData = cloudinary.generateUploadSignature(customerId, fileType, fileSize, 'support', contextId);
     return res.json({ status: 'success', data: signatureData });
@@ -21,7 +23,7 @@ router.post('/upload-sign', (req, res) => {
 });
 router.post('/tickets/upload-sign', (req, res) => {
   try {
-    const customerId = req.userId || (req.user && req.user.id) || req.headers['x-user-id'] || 'customer';
+    const customerId = req.userId;
     const { fileType, fileSize, contextId } = req.body || {};
     const signatureData = cloudinary.generateUploadSignature(customerId, fileType, fileSize, 'support', contextId);
     return res.json({ status: 'success', data: signatureData });

@@ -1,5 +1,4 @@
-import React from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 
 export default function ProductCard({ 
   product, 
@@ -8,8 +7,7 @@ export default function ProductCard({
   onRemove,
   wishlist, 
   actionButtonText = 'ADD',
-  customClassName = '',
-  compact = false
+  customClassName = ''
 }) {
   const navigate = useNavigate();
   const discount = product.mrp > product.price ? Math.round(((product.mrp - product.price) / product.mrp) * 100) : (product.discount || 0);

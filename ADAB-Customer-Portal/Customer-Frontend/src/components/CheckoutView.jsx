@@ -1,10 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useCallback, useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import AddressModal from './AddressModal';
 import { CustomerAPI, CheckoutAPI, PaymentAPI, RewardAPI, generateIdempotencyKey } from '../services/api';
 import { openRazorpayCheckout } from '../utils/razorpay';
-import { detectCardBrand, detectCardIssuer, formatCardNumber, formatExpiry, validateLuhn } from '../utils/cardDetector';
-import { api } from '../api/api';
+import { detectCardBrand, detectCardIssuer } from '../utils/cardDetector';
 import { clearAccountCache } from '../pages/AccountPage';
 
 /**
@@ -52,9 +51,7 @@ export default function CheckoutView({
   
   // Modal / Drawer state matching unified-customer-portal-demo.html
   const [isAddressModalOpen, setIsAddressModalOpen] = useState(false);
-  const [modalView, setModalView] = useState('list'); // 'list' | 'add' | 'edit'
-  const [savingAddress, setSavingAddress] = useState(false);
-  const [addressModalError, setAddressModalError] = useState(null);
+  const [, setModalView] = useState('list'); // 'list' | 'add' | 'edit'
   
   // Selected delivery address for this checkout session
   const [address, setAddress] = useState({
@@ -73,7 +70,7 @@ export default function CheckoutView({
   });
 
   // Form state for adding/editing an address
-  const [addressForm, setAddressForm] = useState({
+  const [, setAddressForm] = useState({
     id: null,
     label: 'Home',
     recipient_name: '',
@@ -113,24 +110,14 @@ export default function CheckoutView({
   const [cardTab, setCardTab] = useState('saved'); // 'saved' | 'new'
   const [selectedSavedCardId, setSelectedSavedCardId] = useState(null);
   const [savedCardCvv, setSavedCardCvv] = useState('');
-  const [newCardNumber, setNewCardNumber] = useState('');
-  const [newCardName, setNewCardName] = useState('');
-  const [newCardExpiry, setNewCardExpiry] = useState('');
-  const [newCardCvv, setNewCardCvv] = useState('');
-  const [saveCardForFuture, setSaveCardForFuture] = useState(true);
-  const [savingCardState, setSavingCardState] = useState(false);
+  const [newCardNumber] = useState('');
+  const [newCardExpiry] = useState('');
+  const [saveCardForFuture] = useState(true);
   const [cardActionFeedback, setCardActionFeedback] = useState(null);
-
-  // UPI Sub-options (GPay, PhonePe, Paytm, VPA, QR)
-  const [upiSubMethod, setUpiSubMethod] = useState('apps'); // 'apps' | 'vpa' | 'qr'
-  const [upiApp, setUpiApp] = useState('gpay'); // 'gpay' | 'phonepe' | 'paytm'
-  const [upiVpa, setUpiVpa] = useState('pooja@okhdfcbank');
-  const [vpaVerified, setVpaVerified] = useState(true);
 
   // ADAB 0% Pay Later & Digital Wallet states
   const [walletData, setWalletData] = useState({ balance: 0, bnpl_limit: 0, bnpl_available: 0 });
-  const [loadingWallet, setLoadingWallet] = useState(false);
-  const [useWalletBalance, setUseWalletBalance] = useState(false);
+  const [useWalletBalance] = useState(false);
 
   // Reward Points & Loyalty Deduction States (Day 6 Frontend Task 5)
   const [rewardsAccount, setRewardsAccount] = useState({
@@ -138,7 +125,6 @@ export default function CheckoutView({
     lifetime_earned: 0,
     tier: 'BRONZE'
   });
-  const [loadingRewards, setLoadingRewards] = useState(false);
   const [useRewardPoints, setUseRewardPoints] = useState(false);
   const [appliedRewardPoints, setAppliedRewardPoints] = useState(0);
 
@@ -194,7 +180,7 @@ export default function CheckoutView({
               phone: prev.phone || phone
             }));
           }
-        } catch {}
+        } catch { /* ignore storage parse error */ }
       }
     } catch (err) {
       console.warn('Could not load saved addresses from database:', err.message);
@@ -204,7 +190,7 @@ export default function CheckoutView({
   };
 
   // Check checkout serviceability for the selected address / pincode
-  const runServiceabilityCheck = async (targetPincode, targetAddressLine) => {
+  const runServiceabilityCheck = useCallback(async (targetPincode, targetAddressLine) => {
     try {
       setLoadingServiceability(true);
       const pin = targetPincode || address.pincode || '395002';
@@ -224,32 +210,30 @@ export default function CheckoutView({
     } finally {
       setLoadingServiceability(false);
     }
-  };
+  }, [address.pincode, address.address_line, deliverySpeed]);
 
   // Inspect available delivery slots from database
-  const fetchDeliverySlots = async () => {
+  const fetchDeliverySlots = useCallback(async () => {
     try {
       setLoadingSlots(true);
       const res = await CheckoutAPI.getDeliverySlots();
       if (res && res.status === 'success' && Array.isArray(res.data)) {
         setDeliverySlots(res.data);
-        if (!selectedSlot && res.data.length > 0) {
-          const firstAvailable = res.data.find((s) => s.is_available) || res.data[0];
-          setSelectedSlot(firstAvailable);
-        }
+        setSelectedSlot((prev) => {
+          if (prev || res.data.length === 0) return prev;
+          return res.data.find((s) => s.is_available) || res.data[0];
+        });
       }
     } catch (err) {
       console.warn('Could not fetch delivery slots:', err.message);
     } finally {
       setLoadingSlots(false);
     }
-  };
+  }, []);
 
   // Load saved payment methods, customer wallet, and rewards account from DB
-  const fetchPaymentMethodsAndWallet = async () => {
+  const fetchPaymentMethodsAndWallet = useCallback(async () => {
     try {
-      setLoadingWallet(true);
-      setLoadingRewards(true);
       const [cardsRes, walletRes, rewardsRes, profileRes] = await Promise.all([
         CustomerAPI.getPaymentMethods().catch(() => ({ data: [] })),
         CustomerAPI.getWallet().catch(() => ({ data: { balance: 0, bnpl_limit: 0, bnpl_available: 0 } })),
@@ -278,11 +262,8 @@ export default function CheckoutView({
       }
     } catch (err) {
       console.warn('Could not load payment methods / wallet / rewards:', err.message);
-    } finally {
-      setLoadingWallet(false);
-      setLoadingRewards(false);
     }
-  };
+  }, [pointsBalance]);
 
   // Sync external points prop if it changes
   useEffect(() => {
@@ -292,11 +273,11 @@ export default function CheckoutView({
   }, [pointsBalance]);
 
   // Map internal speeds to backend DB constraints
-  const getBackendDeliverySpeed = (speed = deliverySpeed) => {
+  const getBackendDeliverySpeed = useCallback((speed = deliverySpeed) => {
     if (speed === 'same') return 'SAME_DAY';
     if (speed === 'pickup') return 'STORE_PICKUP';
     return 'EXPRESS_30M';
-  };
+  }, [deliverySpeed]);
 
   // Map internal payment methods to backend DB constraints
   const getBackendPaymentMethod = (method = paymentMethod, channel = selectedOnlineChannel) => {
@@ -317,7 +298,7 @@ export default function CheckoutView({
     null;
 
   // Fetch authoritative preview from server when speed or coupon changes
-  const fetchServerPreview = async (speedToPreview) => {
+  const fetchServerPreview = useCallback(async (speedToPreview) => {
     try {
       setLoadingPreview(true);
       const bSpeed = getBackendDeliverySpeed(speedToPreview);
@@ -330,34 +311,9 @@ export default function CheckoutView({
     } finally {
       setLoadingPreview(false);
     }
-  };
+  }, [appliedCouponCode, getBackendDeliverySpeed]);
 
-  useEffect(() => {
-    fetchSavedAddresses();
-    fetchDeliverySlots();
-    fetchPaymentMethodsAndWallet();
-  }, []);
-
-  // Whenever selected address changes, trigger serviceability verification
-  useEffect(() => {
-    if (address && address.pincode) {
-      runServiceabilityCheck(address.pincode, address.address_line);
-    }
-  }, [address.pincode, address.address_line]);
-
-  // Whenever delivery speed or coupon changes, refresh authoritative backend preview
-  useEffect(() => {
-    fetchServerPreview(deliverySpeed);
-  }, [deliverySpeed, appliedCouponCode, cartData.summary?.subtotal, cartData.summary?.discount]);
-
-  // If parent provided a selected delivery address, use it
-  useEffect(() => {
-    if (selectedDeliveryAddress && (selectedDeliveryAddress.id || selectedDeliveryAddress.address_line || selectedDeliveryAddress.address)) {
-      selectAddress(selectedDeliveryAddress);
-    }
-  }, [selectedDeliveryAddress?.id, selectedDeliveryAddress?.address_line, selectedDeliveryAddress?.address]);
-
-  const selectAddress = (addr) => {
+  const selectAddress = useCallback((addr) => {
     if (!addr) return;
     setSelectedAddressId(addr.id);
 
@@ -419,7 +375,33 @@ export default function CheckoutView({
     if (onSelectDeliveryAddress) {
       onSelectDeliveryAddress(chosen);
     }
-  };
+  }, [onSelectDeliveryAddress]);
+
+  useEffect(() => {
+    fetchSavedAddresses();
+    fetchDeliverySlots();
+    fetchPaymentMethodsAndWallet();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Whenever selected address changes, trigger serviceability verification
+  useEffect(() => {
+    if (address && address.pincode) {
+      runServiceabilityCheck(address.pincode, address.address_line);
+    }
+  }, [address, runServiceabilityCheck]);
+
+  // Whenever delivery speed or coupon changes, refresh authoritative backend preview
+  useEffect(() => {
+    fetchServerPreview(deliverySpeed);
+  }, [deliverySpeed, appliedCouponCode, cartData.summary?.subtotal, cartData.summary?.discount, fetchServerPreview]);
+
+  // If parent provided a selected delivery address, use it
+  useEffect(() => {
+    if (selectedDeliveryAddress && (selectedDeliveryAddress.id || selectedDeliveryAddress.address_line || selectedDeliveryAddress.address)) {
+      selectAddress(selectedDeliveryAddress);
+    }
+  }, [selectedDeliveryAddress, selectAddress]);
 
   const handleOpenAddAddress = () => {
     setAddressForm({
@@ -437,97 +419,8 @@ export default function CheckoutView({
       pincode: '',
       is_default: savedAddresses.length === 0
     });
-    setAddressModalError(null);
     setModalView('add');
     setIsAddressModalOpen(true);
-  };
-
-  const handleOpenEditAddress = (addrToEdit) => {
-    let building = addrToEdit.building_name || addrToEdit.building || '';
-    let house = addrToEdit.house_number || addrToEdit.flat_no || '';
-    let area = addrToEdit.area_name || addrToEdit.area || '';
-    const line = addrToEdit.address_line || addrToEdit.address || '';
-    if (!building && line) {
-      const parts = line.split(',').map((s) => s.trim()).filter(Boolean);
-      if (parts.length >= 2) {
-        if (/house|flat|block|unit|apt|room|no\.?/i.test(parts[0])) {
-          if (!house) house = parts[0].replace(/^house\/flat\s*/i, '');
-          building = parts[1];
-          if (!area && parts[2]) area = parts[2];
-        } else {
-          building = parts[0];
-          if (!area && parts[1]) area = parts[1];
-        }
-      }
-    }
-
-    setAddressForm({
-      id: addrToEdit.id,
-      label: addrToEdit.label || 'Home',
-      recipient_name: addrToEdit.recipient_name || addrToEdit.full_name || '',
-      phone: addrToEdit.phone || '',
-      house_number: house,
-      building_name: building,
-      area_name: area,
-      address_line: line,
-      landmark: addrToEdit.landmark || '',
-      city: addrToEdit.city || '',
-      state: addrToEdit.state || '',
-      pincode: addrToEdit.pincode || addrToEdit.zip || '',
-      is_default: !!addrToEdit.is_default
-    });
-    setAddressModalError(null);
-    setModalView('edit');
-    setIsAddressModalOpen(true);
-  };
-
-  const handleSaveAddressSubmit = async (e) => {
-    if (e) e.preventDefault();
-    const compositeAddress = [
-      addressForm.house_number ? `House/Flat ${addressForm.house_number}` : null,
-      addressForm.building_name,
-      addressForm.area_name
-    ].filter(Boolean).join(', ') || addressForm.address_line || '';
-
-    if (!addressForm.recipient_name.trim() || !addressForm.phone.trim() || (!compositeAddress.trim() && !addressForm.building_name.trim())) {
-      setAddressModalError('Please provide recipient name, phone number, and address.');
-      return;
-    }
-
-    setSavingAddress(true);
-    setAddressModalError(null);
-    const payload = {
-      ...addressForm,
-      address_line: compositeAddress,
-      address: compositeAddress
-    };
-
-    try {
-      let savedRecord = null;
-      if (modalView === 'edit' && addressForm.id) {
-        const res = await CustomerAPI.updateAddress(addressForm.id, payload);
-        savedRecord = res.data;
-      } else {
-        const res = await CustomerAPI.addAddress(payload);
-        savedRecord = res.data;
-      }
-
-      const freshRes = await CustomerAPI.getAddresses();
-      if (freshRes && freshRes.status === 'success' && Array.isArray(freshRes.data)) {
-        setSavedAddresses(freshRes.data);
-        const newlySelected = savedRecord
-          ? freshRes.data.find((a) => a.id === savedRecord.id)
-          : null;
-        selectAddress(newlySelected || freshRes.data[0]);
-      }
-
-      setIsAddressModalOpen(false);
-      setModalView('list');
-    } catch (err) {
-      setAddressModalError(err.message || 'Failed to save address to database.');
-    } finally {
-      setSavingAddress(false);
-    }
   };
 
   // Custom standalone pincode checker handler
@@ -633,81 +526,6 @@ export default function CheckoutView({
     address?.email ||
     '';
 
-  // Dynamic real-time card detection properties
-  const detectedBrand = detectCardBrand(newCardNumber);
-  const detectedIssuer = detectCardIssuer(newCardNumber);
-  const isCardLuhnValid = newCardNumber.replace(/\D/g, '').length >= 13 && validateLuhn(newCardNumber);
-
-  const handleSaveNewCardDirectly = async (e) => {
-    if (e) e.preventDefault();
-    setCardActionFeedback(null);
-
-    const digits = newCardNumber.replace(/\D/g, '');
-    if (digits.length < 15) {
-      setCardActionFeedback({ type: 'error', text: 'Please enter a valid 15 or 16-digit card number.' });
-      return;
-    }
-
-    const expDigits = newCardExpiry.replace(/\D/g, '');
-    if (expDigits.length < 4) {
-      setCardActionFeedback({ type: 'error', text: 'Please enter a valid expiry date (MM/YY).' });
-      return;
-    }
-
-    const expMonth = parseInt(expDigits.slice(0, 2), 10);
-    const expYear = 2000 + parseInt(expDigits.slice(2, 4), 10);
-    if (expMonth < 1 || expMonth > 12) {
-      setCardActionFeedback({ type: 'error', text: 'Please enter a valid expiry month (01-12).' });
-      return;
-    }
-
-    const currentYear = new Date().getFullYear();
-    const currentMonth = new Date().getMonth() + 1;
-    if (expYear < currentYear || (expYear === currentYear && expMonth < currentMonth)) {
-      setCardActionFeedback({ type: 'error', text: 'Card has already expired. Please check expiry date.' });
-      return;
-    }
-
-    if (!newCardName.trim()) {
-      setCardActionFeedback({ type: 'error', text: 'Please enter the cardholder name.' });
-      return;
-    }
-
-    setSavingCardState(true);
-    try {
-      const brandObj = detectCardBrand(newCardNumber);
-      const issuerObj = detectCardIssuer(newCardNumber);
-      const providerName = issuerObj?.bankName ? `${issuerObj.bankName} - ${brandObj.displayName}` : brandObj.displayName;
-      const last4 = digits.slice(-4);
-
-      const res = await CustomerAPI.addPaymentMethod({
-        method_type: 'CARD',
-        provider: providerName,
-        token_reference: 'tok_' + brandObj.brand + '_' + last4 + '_' + Date.now(),
-        last4,
-        expiry_month: expMonth,
-        expiry_year: expYear,
-        is_default: savedCards.length === 0
-      });
-
-      const newCard = res?.data || res;
-      setSavedCards((prev) => [newCard, ...prev.filter((c) => c.id !== newCard.id)]);
-      setSelectedSavedCardId(newCard.id);
-      setCardTab('saved');
-      setCardActionFeedback({
-        type: 'success',
-        text: `✓ ${providerName} ending in ${last4} saved successfully!`
-      });
-    } catch (err) {
-      setCardActionFeedback({
-        type: 'error',
-        text: err.message || 'Failed to save card. Please try again.'
-      });
-    } finally {
-      setSavingCardState(false);
-    }
-  };
-
   const handleDeleteSavedCard = async (cardId, e) => {
     if (e) e.stopPropagation();
     try {
@@ -723,7 +541,7 @@ export default function CheckoutView({
         return filtered;
       });
       setCardActionFeedback({ type: 'success', text: 'Card removed successfully.' });
-    } catch (err) {
+    } catch {
       setCardActionFeedback({ type: 'error', text: 'Failed to remove card.' });
     }
   };

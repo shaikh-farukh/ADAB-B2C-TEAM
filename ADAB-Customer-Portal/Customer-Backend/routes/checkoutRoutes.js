@@ -2,6 +2,9 @@ const express = require('express');
 const router = express.Router();
 const checkoutController = require('../controllers/checkoutController');
 const { idempotencyMiddleware } = require('../middleware/idempotency');
+const { requireAuth } = require('../middleware/auth');
+
+router.use(requireAuth);
 
 // --- Phase 2: Enterprise Multi-Seller Checkout & Order Locking Routes ---
 router.get('/summary', checkoutController.getSummary);

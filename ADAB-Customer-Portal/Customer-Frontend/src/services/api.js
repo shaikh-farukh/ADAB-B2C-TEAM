@@ -3,10 +3,7 @@
  * Connects to Customer-Backend on port 5002
  */
 
-import axios from 'axios';
 import api from '../api/api';
-
-const API_BASE_URL = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) || '/api/v1';
 
 // Get or initialize persistent session token for guest/logged-in cart
 export function getSessionToken() {

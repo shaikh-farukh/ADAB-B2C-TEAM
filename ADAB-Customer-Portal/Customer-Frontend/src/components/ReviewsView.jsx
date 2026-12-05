@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { ReviewAPI } from '../services/api';
 
 /**
@@ -89,17 +89,6 @@ export default function ReviewsView({
     }
   };
 
-  useEffect(() => {
-    refreshData();
-  }, []);
-
-  // If preselectedPendingItem is passed from parent, initialize modal
-  useEffect(() => {
-    if (preselectedPendingItem) {
-      openCreateModal(preselectedPendingItem);
-    }
-  }, [preselectedPendingItem]);
-
   // Open creation modal for a pending delivered item
   const openCreateModal = (item, initialRating = 5) => {
     setEditingReview(null);
@@ -113,6 +102,23 @@ export default function ReviewsView({
     setErrorMessage('');
     setIsModalOpen(true);
   };
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) refreshData();
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // If preselectedPendingItem is passed from parent, initialize modal
+  useEffect(() => {
+    if (preselectedPendingItem) {
+      Promise.resolve().then(() => openCreateModal(preselectedPendingItem));
+    }
+  }, [preselectedPendingItem]);
 
   // Open edit modal for an existing submitted review
   const openEditModal = (review) => {

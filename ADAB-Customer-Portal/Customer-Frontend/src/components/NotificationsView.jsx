@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useState, useEffect, useMemo, useRef } from 'react';
 import { CustomerAPI } from '../services/api';
 
 /**
@@ -23,14 +23,16 @@ export default function NotificationsView({
   const [loading, setLoading] = useState(!initialNotifications);
   const [activeFilter, setActiveFilter] = useState('ALL'); // 'ALL' | 'ORDERS' | 'DELIVERY' | 'ACCOUNT' | 'OFFERS'
   const [markingAll, setMarkingAll] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   // Fetch notifications from real backend API on mount
-  const fetchNotifications = async () => {
+  const fetchNotifications = useCallback(async () => {
     try {
       setLoading(true);
       const res = await CustomerAPI.getNotifications();
       if (res?.data && Array.isArray(res.data)) {
         setNotifications(res.data);
+        setNowMs(Date.now());
         const unread = res.data.filter((n) => !n.is_read).length;
         onUnreadCountChange(unread);
       }
@@ -39,13 +41,19 @@ export default function NotificationsView({
     } finally {
       setLoading(false);
     }
-  };
+  }, [onUnreadCountChange]);
 
   useEffect(() => {
     if (!initialNotifications) {
-      fetchNotifications();
+      let active = true;
+      Promise.resolve().then(() => {
+        if (active) fetchNotifications();
+      });
+      return () => {
+        active = false;
+      };
     }
-  }, [initialNotifications]);
+  }, [initialNotifications, fetchNotifications]);
 
   // Calculate unread count
   const unreadCount = useMemo(() => {
@@ -127,7 +135,7 @@ export default function NotificationsView({
   // Relative time helper
   const formatTimeAgo = (dateStr) => {
     if (!dateStr) return 'Just now';
-    const diffMs = Date.now() - new Date(dateStr).getTime();
+    const diffMs = nowMs - new Date(dateStr).getTime();
     const diffSec = Math.floor(diffMs / 1000);
     const diffMin = Math.floor(diffSec / 60);
     const diffHours = Math.floor(diffMin / 60);

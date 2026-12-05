@@ -1,75 +1,39 @@
-const jwt = require('jsonwebtoken');
 const orderService = require('../services/orderService');
 const { formatError } = require('../utils/errorHandler');
+const { requireAuthenticatedUser } = require('../middleware/auth');
 
 /**
  * Order Controller handling customer order retrieval, lifecycle, tracking, and invoicing
  * Strictly isolates customer orders: users can ONLY access their own orders.
  */
 
-const JWT_SECRET = process.env.JWT_SECRET || 'adab_customer_portal_jwt_secret_2026';
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-const getCustomerId = (req) => {
-  if (req.userId) return req.userId;
-  if (req.user && (req.user.id || req.user.userId)) return req.user.id || req.user.userId;
-
-  const authHeader = req.headers['authorization'];
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    const token = authHeader.substring(7).trim();
-    if (token) {
-      try {
-        const decoded = jwt.verify(token, JWT_SECRET);
-        return decoded.id || decoded.userId || decoded.customerId || decoded.sub;
-      } catch (err) {
-        return null;
-      }
-    }
-  }
-
-  const rawId = req.headers['x-user-id'] ||
-    req.headers['x-customer-id'] ||
-    (req.query && req.query.customer_id) ||
-    (req.body && req.body.customer_id) ||
-    null;
-  if (!rawId) return null;
-  return UUID_REGEX.test(rawId) ? rawId : null;
-};
-
 /**
  * Verifies that the requested order exists and strictly belongs to the requesting customer
  */
 async function verifyOrderAccess(orderId, customerId) {
+  if (!customerId) {
+    const err = new Error('Authentication required. Please log in to view or manage this order.');
+    err.statusCode = 401;
+    throw err;
+  }
   const order = await orderService.getOrderById(orderId);
   if (!order) {
     const err = new Error(`Order #${orderId} not found`);
     err.statusCode = 404;
     throw err;
   }
-  if (order.customer_id) {
-    if (!customerId) {
-      const err = new Error('Authentication required. Please log in to view or manage this order.');
-      err.statusCode = 401;
-      throw err;
-    }
-    if (order.customer_id !== customerId) {
-      const err = new Error('Access denied. You do not have permission to access another customer’s order.');
-      err.statusCode = 403;
-      throw err;
-    }
+  if (order.customer_id && order.customer_id !== customerId) {
+    const err = new Error('Access denied. You do not have permission to access another customer’s order.');
+    err.statusCode = 403;
+    throw err;
   }
   return order;
 }
 
 async function getOrders(req, res) {
   try {
-    const customerId = getCustomerId(req);
-    if (!customerId) {
-      return res.json({
-        status: 'success',
-        data: []
-      });
-    }
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
     const orders = await orderService.getCustomerOrders(customerId);
 
     return res.json({
@@ -79,7 +43,7 @@ async function getOrders(req, res) {
   } catch (error) {
     console.error('Error fetching orders:', error.message);
     const { statusCode, response } = formatError(error);
-    return res.status(statusCode).json(response);
+    return res.status(error.statusCode || error.status || statusCode).json(response);
   }
 }
 
@@ -90,7 +54,8 @@ async function getOrder(req, res) {
       return res.status(400).json({ status: 'error', message: 'Order ID is required' });
     }
 
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
     const order = await verifyOrderAccess(id, customerId);
 
     return res.json({
@@ -100,7 +65,7 @@ async function getOrder(req, res) {
   } catch (error) {
     console.error('Error fetching order by ID:', error.message);
     const { statusCode, response } = formatError(error);
-    return res.status(statusCode).json(response);
+    return res.status(error.statusCode || error.status || statusCode).json(response);
   }
 }
 
@@ -110,7 +75,8 @@ async function cancelOrder(req, res) {
     if (!id) {
       return res.status(400).json({ status: 'error', message: 'Order ID is required' });
     }
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
     await verifyOrderAccess(id, customerId);
 
     const cancelledOrder = await orderService.cancelOrder(id, customerId);
@@ -123,7 +89,7 @@ async function cancelOrder(req, res) {
   } catch (error) {
     console.error('Error cancelling order:', error.message);
     const { statusCode, response } = formatError(error);
-    return res.status(statusCode).json(response);
+    return res.status(error.statusCode || error.status || statusCode).json(response);
   }
 }
 
@@ -133,7 +99,8 @@ async function reorderOrder(req, res) {
     if (!id) {
       return res.status(400).json({ status: 'error', message: 'Order ID is required' });
     }
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
     await verifyOrderAccess(id, customerId);
 
     const sessionToken = req.headers['x-session-token'] || null;
@@ -147,7 +114,7 @@ async function reorderOrder(req, res) {
   } catch (error) {
     console.error('Error reordering order:', error.message);
     const { statusCode, response } = formatError(error);
-    return res.status(statusCode).json(response);
+    return res.status(error.statusCode || error.status || statusCode).json(response);
   }
 }
 
@@ -158,7 +125,8 @@ async function getOrderStatusHistory(req, res) {
       return res.status(400).json({ status: 'error', message: 'Order ID is required' });
     }
 
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
     await verifyOrderAccess(id, customerId);
 
     const history = await orderService.getOrderStatusHistory(id);
@@ -170,7 +138,7 @@ async function getOrderStatusHistory(req, res) {
   } catch (error) {
     console.error('Error fetching order status history:', error.message);
     const { statusCode, response } = formatError(error);
-    return res.status(statusCode).json(response);
+    return res.status(error.statusCode || error.status || statusCode).json(response);
   }
 }
 
@@ -181,7 +149,8 @@ async function getOrderShipments(req, res) {
       return res.status(400).json({ status: 'error', message: 'Order ID is required' });
     }
 
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
     await verifyOrderAccess(id, customerId);
 
     const shipments = await orderService.getOrderShipments(id);
@@ -193,7 +162,7 @@ async function getOrderShipments(req, res) {
   } catch (error) {
     console.error('Error fetching order shipments:', error.message);
     const { statusCode, response } = formatError(error);
-    return res.status(statusCode).json(response);
+    return res.status(error.statusCode || error.status || statusCode).json(response);
   }
 }
 
@@ -204,7 +173,8 @@ async function getOrderTracking(req, res) {
       return res.status(400).json({ status: 'error', message: 'Order ID is required' });
     }
 
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
     await verifyOrderAccess(id, customerId);
 
     const tracking = await orderService.getOrderTracking(id);
@@ -216,7 +186,7 @@ async function getOrderTracking(req, res) {
   } catch (error) {
     console.error('Error fetching order tracking:', error.message);
     const { statusCode, response } = formatError(error);
-    return res.status(statusCode).json(response);
+    return res.status(error.statusCode || error.status || statusCode).json(response);
   }
 }
 
@@ -227,7 +197,8 @@ async function getOrderInvoice(req, res) {
       return res.status(400).json({ status: 'error', message: 'Order ID is required' });
     }
 
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
     await verifyOrderAccess(id, customerId);
 
     const invoice = await orderService.getOrderInvoice(id);
@@ -239,7 +210,7 @@ async function getOrderInvoice(req, res) {
   } catch (error) {
     console.error('Error fetching order invoice:', error.message);
     const { statusCode, response } = formatError(error);
-    return res.status(statusCode).json(response);
+    return res.status(error.statusCode || error.status || statusCode).json(response);
   }
 }
 
@@ -265,7 +236,16 @@ async function updateOrderStatus(req, res) {
       });
     }
 
-    const changedByUserId = req.headers['x-user-id'] || null;
+    const changedByUserId = requireAuthenticatedUser(req, res);
+    if (!changedByUserId) return;
+
+    const role = String(req.user?.userType || req.user?.user_type || req.user?.role || '').toUpperCase();
+    if (!['ADMIN', 'SELLER', 'STAFF'].includes(role)) {
+      return res.status(403).json({
+        status: 'error',
+        message: 'Access denied. Customers cannot directly modify order status.'
+      });
+    }
 
     const updatedOrder = await orderService.updateOrderStatus(id, status, {
       changedByUserId,
@@ -289,7 +269,7 @@ async function updateOrderStatus(req, res) {
   } catch (error) {
     console.error('Error updating order status:', error.message);
     const { statusCode, response } = formatError(error);
-    return res.status(statusCode).json(response);
+    return res.status(error.statusCode || error.status || statusCode).json(response);
   }
 }
 
@@ -307,7 +287,8 @@ async function getOrderPayment(req, res) {
     if (!id) {
       return res.status(400).json({ status: 'error', message: 'Order ID is required' });
     }
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
     const paymentData = await orderService.getOrderPaymentDetails(id, customerId);
 
     return res.json({
@@ -317,7 +298,7 @@ async function getOrderPayment(req, res) {
   } catch (error) {
     console.error('Error fetching order payment details:', error.message);
     const { statusCode, response } = formatError(error);
-    return res.status(statusCode).json(response);
+    return res.status(error.statusCode || error.status || statusCode).json(response);
   }
 }
 
@@ -331,7 +312,8 @@ async function downloadInvoice(req, res) {
     if (!id) {
       return res.status(400).json({ status: 'error', message: 'Order ID is required' });
     }
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
     const invoiceData = await orderService.getOrderInvoiceDownload(id, customerId);
 
     // Provide Content-Disposition header for attachment downloads
@@ -343,7 +325,7 @@ async function downloadInvoice(req, res) {
   } catch (error) {
     console.error('Error downloading invoice:', error.message);
     const { statusCode, response } = formatError(error);
-    return res.status(statusCode).json(response);
+    return res.status(error.statusCode || error.status || statusCode).json(response);
   }
 }
 
@@ -357,7 +339,8 @@ async function cancelPreview(req, res) {
     if (!id) {
       return res.status(400).json({ status: 'error', message: 'Order ID is required' });
     }
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
     const preview = await orderService.previewOrderCancellation(id, customerId, req.body || {});
 
     return res.json({
@@ -367,7 +350,7 @@ async function cancelPreview(req, res) {
   } catch (error) {
     console.error('Error previewing cancellation:', error.message);
     const { statusCode, response } = formatError(error);
-    return res.status(statusCode).json(response);
+    return res.status(error.statusCode || error.status || statusCode).json(response);
   }
 }
 
@@ -381,7 +364,8 @@ async function cancelConfirm(req, res) {
     if (!id) {
       return res.status(400).json({ status: 'error', message: 'Order ID is required' });
     }
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
     const result = await orderService.confirmOrderCancellation(id, customerId, req.body || {});
 
     return res.json({
@@ -392,7 +376,7 @@ async function cancelConfirm(req, res) {
   } catch (error) {
     console.error('Error confirming cancellation:', error.message);
     const { statusCode, response } = formatError(error);
-    return res.status(statusCode).json(response);
+    return res.status(error.statusCode || error.status || statusCode).json(response);
   }
 }
 
@@ -406,7 +390,8 @@ async function validateReorder(req, res) {
     if (!id) {
       return res.status(400).json({ status: 'error', message: 'Order ID is required' });
     }
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
     const validation = await orderService.validateOrderReorder(id, customerId);
 
     return res.json({
@@ -416,7 +401,7 @@ async function validateReorder(req, res) {
   } catch (error) {
     console.error('Error validating reorder:', error.message);
     const { statusCode, response } = formatError(error);
-    return res.status(statusCode).json(response);
+    return res.status(error.statusCode || error.status || statusCode).json(response);
   }
 }
 
@@ -430,7 +415,8 @@ async function getOrderItems(req, res) {
     if (!id) {
       return res.status(400).json({ status: 'error', message: 'Order ID is required' });
     }
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
     const itemsData = await orderService.getOrderItemsGranular(id, customerId);
 
     return res.json({
@@ -440,7 +426,7 @@ async function getOrderItems(req, res) {
   } catch (error) {
     console.error('Error getting granular order items:', error.message);
     const { statusCode, response } = formatError(error);
-    return res.status(statusCode).json(response);
+    return res.status(error.statusCode || error.status || statusCode).json(response);
   }
 }
 
@@ -457,7 +443,8 @@ async function getShipmentPackage(req, res) {
     if (!shipmentId) {
       return res.status(400).json({ status: 'error', message: 'Shipment ID is required' });
     }
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
     const shipmentData = await orderService.getShipmentPackageDetails(id, shipmentId, customerId);
 
     return res.json({
@@ -467,7 +454,7 @@ async function getShipmentPackage(req, res) {
   } catch (error) {
     console.error('Error getting shipment package details:', error.message);
     const { statusCode, response } = formatError(error);
-    return res.status(statusCode).json(response);
+    return res.status(error.statusCode || error.status || statusCode).json(response);
   }
 }
 
@@ -481,7 +468,8 @@ async function getOrderDeliveryEta(req, res) {
     if (!id) {
       return res.status(400).json({ status: 'error', message: 'Order ID is required' });
     }
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
     const etaData = await orderService.getOrderDeliveryEta(id, customerId);
 
     return res.json({
@@ -491,7 +479,7 @@ async function getOrderDeliveryEta(req, res) {
   } catch (error) {
     console.error('Error getting delivery ETA:', error.message);
     const { statusCode, response } = formatError(error);
-    return res.status(statusCode).json(response);
+    return res.status(error.statusCode || error.status || statusCode).json(response);
   }
 }
 

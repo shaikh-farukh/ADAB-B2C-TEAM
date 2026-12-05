@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { CartAPI, CustomerAPI } from '../services/api';
 
 /**
@@ -58,21 +58,23 @@ export default function CartView({
   // Address selection state - loaded live from database for logged in user
   const [addressList, setAddressList] = useState([]);
   const [selectedAddressId, setSelectedAddressId] = useState(selectedDeliveryAddress?.id || null);
+  const [prevPropAddressId, setPrevPropAddressId] = useState(selectedDeliveryAddress?.id || null);
+  if (selectedDeliveryAddress?.id && selectedDeliveryAddress.id !== prevPropAddressId) {
+    setPrevPropAddressId(selectedDeliveryAddress.id);
+    setSelectedAddressId(selectedDeliveryAddress.id);
+  }
   const [showAddressPicker, setShowAddressPicker] = useState(false);
-
-  // Keep selected ID in sync if parent passes or updates selectedDeliveryAddress
-  useEffect(() => {
-    if (selectedDeliveryAddress?.id) {
-      setSelectedAddressId(selectedDeliveryAddress.id);
-    }
-  }, [selectedDeliveryAddress?.id]);
 
   // Load real customer addresses from database if authenticated
   useEffect(() => {
     let isMounted = true;
     if (!isLoggedIn) {
-      setAddressList([]);
-      return;
+      Promise.resolve().then(() => {
+        if (isMounted) setAddressList([]);
+      });
+      return () => {
+        isMounted = false;
+      };
     }
 
     CustomerAPI.getAddresses()
@@ -108,7 +110,7 @@ export default function CartView({
     return () => {
       isMounted = false;
     };
-  }, [isLoggedIn, selectedDeliveryAddress?.id]);
+  }, [isLoggedIn, selectedDeliveryAddress]);
 
   // Unified active delivery address derivation
   const selectedAddress = (() => {
@@ -157,24 +159,20 @@ export default function CartView({
   const [deliverySpeedChoice, setDeliverySpeedChoice] = useState(() => {
     return selectedDeliverySpeed || 'STANDARD';
   });
+  const [prevPropSpeed, setPrevPropSpeed] = useState(selectedDeliverySpeed);
+  if (selectedDeliverySpeed && selectedDeliverySpeed !== prevPropSpeed) {
+    setPrevPropSpeed(selectedDeliverySpeed);
+    setDeliverySpeedChoice(selectedDeliverySpeed);
+  }
+  const [prevAddrPin, setPrevAddrPin] = useState(selectedAddress?.pincode || '');
+  if (selectedAddress?.pincode && selectedAddress.pincode !== prevAddrPin) {
+    setPrevAddrPin(selectedAddress.pincode);
+    setEstimatePincode(String(selectedAddress.pincode).trim());
+  }
   const [deliveryEstimateData, setDeliveryEstimateData] = useState(null);
   const [isEstimatingDelivery, setIsEstimatingDelivery] = useState(false);
   const [estimateError, setEstimateError] = useState(null);
   const [showCustomPinInput, setShowCustomPinInput] = useState(false);
-
-  // Sync with parent selectedDeliverySpeed if updated externally
-  useEffect(() => {
-    if (selectedDeliverySpeed && selectedDeliverySpeed !== deliverySpeedChoice) {
-      setDeliverySpeedChoice(selectedDeliverySpeed);
-    }
-  }, [selectedDeliverySpeed]);
-
-  // Auto-sync estimate pincode with selected address
-  useEffect(() => {
-    if (selectedAddress?.pincode && (!estimatePincode || estimatePincode !== selectedAddress.pincode)) {
-      setEstimatePincode(String(selectedAddress.pincode).trim());
-    }
-  }, [selectedAddress?.pincode, selectedAddress?.id]);
 
   // Auto-estimate delivery charges whenever pincode or delivery speed choice changes
   useEffect(() => {

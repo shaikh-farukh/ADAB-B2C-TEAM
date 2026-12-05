@@ -1,3 +1,34 @@
+function SidebarNavItem({ icon, label, badge, badgeColor = 'bg-red-100 text-red-600', active, onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+        if (onClick) onClick();
+      }}
+      className={`w-full text-left flex items-center gap-3 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer select-none group ${
+        active
+          ? 'bg-[#E8F5E9] text-[#18753C] shadow-2xs font-extrabold'
+          : 'text-gray-600 hover:bg-gray-50 hover:text-gray-950'
+      }`}
+    >
+      <div
+        className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs shrink-0 transition-colors ${
+          active ? 'bg-[#18753C] text-white' : 'bg-gray-100 text-gray-500 group-hover:bg-gray-200'
+        }`}
+      >
+        <i className={`fa-solid ${icon}`}></i>
+      </div>
+      <span className="flex-1 truncate">{label}</span>
+      {badge && (
+        <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md shrink-0 ${badgeColor}`}>
+          {badge}
+        </span>
+      )}
+    </button>
+  );
+}
+
 export default function AccountSidebar({
   currentUser = null,
   profile = null,
@@ -9,10 +40,8 @@ export default function AccountSidebar({
   unreadNotifications = 0,
   activeTab = 'account',
   activeView = 'dashboard',
-  placeholderTitle = '',
   onNavigate,
   onSelectView,
-  showPlaceholder,
   onLogout,
   onOpenLogin,
   onCloseSidebar,
@@ -94,52 +123,6 @@ export default function AccountSidebar({
       onNavigate(tabName, { state: { fromAccount: true } });
     }
   };
-
-  const handlePlaceholder = (text, title) => {
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-    if (onCloseSidebar) onCloseSidebar();
-    if (showPlaceholder) {
-      showPlaceholder(text, title);
-    } else if (onNavigate) {
-      onNavigate('account', {
-        state: {
-          view: 'placeholder',
-          placeholderText: text,
-          placeholderTitle: title,
-          fromAccount: true
-        }
-      });
-    }
-  };
-
-  const SidebarNavItem = ({ icon, label, badge, badgeColor = 'bg-red-100 text-red-600', active, onClick }) => (
-    <button
-      type="button"
-      onClick={() => {
-        window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-        if (onClick) onClick();
-      }}
-      className={`w-full text-left flex items-center gap-3 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer select-none group ${
-        active
-          ? 'bg-[#E8F5E9] text-[#18753C] shadow-2xs font-extrabold'
-          : 'text-gray-600 hover:bg-gray-50 hover:text-gray-950'
-      }`}
-    >
-      <div
-        className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs shrink-0 transition-colors ${
-          active ? 'bg-[#18753C] text-white' : 'bg-gray-100 text-gray-500 group-hover:bg-gray-200'
-        }`}
-      >
-        <i className={`fa-solid ${icon}`}></i>
-      </div>
-      <span className="flex-1 truncate">{label}</span>
-      {badge && (
-        <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md shrink-0 ${badgeColor}`}>
-          {badge}
-        </span>
-      )}
-    </button>
-  );
 
   return (
     <div className="space-y-3.5 w-full max-h-[calc(100vh-6.5rem)] overflow-y-auto pr-0.5">
@@ -267,28 +250,14 @@ export default function AccountSidebar({
               label="ADAB Wallet"
               badge={`₹${Number(displayWallet).toLocaleString('en-IN')}`}
               badgeColor="bg-emerald-100 text-emerald-800"
-              active={activeTab === 'account' && activeView === 'placeholder' && placeholderTitle === 'ADAB Wallet'}
-              onClick={() =>
-                handlePlaceholder('ADAB Wallet: Instant checkout balance & transaction history.', 'ADAB Wallet')
-              }
+              active={activeTab === 'account' && activeView === 'wallet'}
+              onClick={() => handleSelectView('wallet')}
             />
             <SidebarNavItem
               icon="fa-tag"
               label="Coupons &amp; Offers"
-              active={activeTab === 'account' && activeView === 'placeholder' && placeholderTitle === 'Coupons & Discounts'}
-              onClick={() =>
-                handlePlaceholder('Coupons: View available store discount codes and seasonal promos.', 'Coupons & Discounts')
-              }
-            />
-            <SidebarNavItem
-              icon="fa-hand-holding-dollar"
-              label="Pay Later (0% EMI)"
-              badge="0% Int"
-              badgeColor="bg-green-100 text-green-800"
-              active={activeTab === 'account' && activeView === 'placeholder' && placeholderTitle === 'Pay Later & Credit'}
-              onClick={() =>
-                handlePlaceholder('Pay Later & Credit Line: Instant credit limit via partner banks.', 'Pay Later & Credit')
-              }
+              active={activeTab === 'offers'}
+              onClick={() => handleNavigate('offers')}
             />
             <SidebarNavItem
               icon="fa-credit-card"

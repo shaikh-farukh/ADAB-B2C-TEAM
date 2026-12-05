@@ -1,5 +1,4 @@
 import { describe, it, expect } from 'vitest';
-import React from 'react';
 import { renderToString } from 'react-dom/server';
 import ReturnsView, { RETURN_MILESTONE_STEPS, getReturnStepIndex } from '../components/ReturnsView.jsx';
 

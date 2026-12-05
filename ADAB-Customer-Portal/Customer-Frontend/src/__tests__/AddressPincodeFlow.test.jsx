@@ -1,5 +1,4 @@
 import { describe, it, expect } from 'vitest';
-import React from 'react';
 import { renderToString } from 'react-dom/server';
 import { getOfflinePincodeHint, lookupPincode } from '../utils/pincode';
 import CartView from '../components/CartView';

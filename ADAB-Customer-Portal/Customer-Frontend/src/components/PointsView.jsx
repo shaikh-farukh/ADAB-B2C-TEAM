@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useCallback, useState, useEffect } from 'react';
 import { RewardAPI } from '../services/api';
 
 /**
@@ -21,7 +21,6 @@ import { RewardAPI } from '../services/api';
 export default function PointsView({
   onBack,
   onNavigate,
-  showToast = () => {},
   initialSummary = null,
   initialLedger = [],
   pointsBalance: pointsBalanceProp = null,
@@ -33,7 +32,7 @@ export default function PointsView({
   const [activeFilter, setActiveFilter] = useState('ALL');
 
   // Load live rewards data from backend API
-  const refreshRewardsData = async () => {
+  const refreshRewardsData = useCallback(async () => {
     try {
       setLoading(true);
       const [sumRes, ledRes] = await Promise.allSettled([
@@ -58,16 +57,22 @@ export default function PointsView({
     } finally {
       setLoading(false);
     }
-  };
+  }, [activeFilter, onPointsChange]);
 
   useEffect(() => {
-    refreshRewardsData();
-  }, [activeFilter]);
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) refreshRewardsData();
+    });
+    return () => {
+      active = false;
+    };
+  }, [refreshRewardsData]);
 
   // Points values
   const pointsBalance = typeof summary?.points_balance === 'number'
     ? summary.points_balance
-    : (typeof pointsBalanceProp === 'number' ? pointsBalanceProp : 2840);
+    : (typeof pointsBalanceProp === 'number' ? pointsBalanceProp : 0);
   const lifetimeEarned = summary?.lifetime_earned ?? pointsBalance;
   const currentTier = summary?.tier || (lifetimeEarned >= 2000 ? 'GOLD' : lifetimeEarned >= 500 ? 'SILVER' : 'BRONZE');
   const rupeeValue = summary?.rupee_value || Number(pointsBalance).toFixed(2);

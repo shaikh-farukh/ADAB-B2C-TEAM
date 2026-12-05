@@ -4,6 +4,7 @@
 const express = require('express');
 const catalogController = require('../controllers/catalogController');
 const reviewController = require('../controllers/reviewController');
+const { requireAuth } = require('../middleware/auth');
 const router = express.Router();
 
 const deprecatedAlias = (canonicalEndpoint) => (req, res, next) => {
@@ -59,7 +60,7 @@ router.get('/sellers/:id', catalogController.getSellerById);
 router.get('/products/:id/sellers', catalogController.getProductSellers);
 router.get('/products/:id/related', catalogController.getRelatedProducts);
 router.get('/products/:id/reviews', reviewController.getProductReviews);
-router.post('/products/:id/reviews', reviewController.createVerifiedReview);
+router.post('/products/:id/reviews', requireAuth, reviewController.createVerifiedReview);
 router.get('/products/:id/availability', catalogController.getProductAvailability);
 router.get('/products/:id/variants', catalogController.getProductVariants);
 router.get('/products/:id/price', catalogController.getProductPrice);

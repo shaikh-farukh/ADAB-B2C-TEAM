@@ -1,36 +1,7 @@
-const jwt = require('jsonwebtoken');
 const reviewService = require('../services/reviewService');
 const cloudinary = require('../utils/cloudinary');
 const { formatError } = require('../utils/errorHandler');
-
-const JWT_SECRET = process.env.JWT_SECRET || 'adab_customer_portal_jwt_secret_2026';
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-const getCustomerId = (req) => {
-  if (req.userId) return req.userId;
-  if (req.user && (req.user.id || req.user.userId)) return req.user.id || req.user.userId;
-
-  const authHeader = req.headers['authorization'];
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    const token = authHeader.substring(7).trim();
-    if (token) {
-      try {
-        const decoded = jwt.verify(token, JWT_SECRET);
-        return decoded.id || decoded.userId || decoded.customerId || decoded.sub;
-      } catch (err) {
-        return null;
-      }
-    }
-  }
-
-  const rawId = req.headers['x-user-id'] ||
-    req.headers['x-customer-id'] ||
-    (req.query && req.query.customer_id) ||
-    (req.body && req.body.customer_id) ||
-    null;
-  if (!rawId) return null;
-  return UUID_REGEX.test(rawId) ? rawId : null;
-};
+const { requireAuthenticatedUser } = require('../middleware/auth');
 
 /**
  * List delivered order items awaiting customer review
@@ -38,7 +9,8 @@ const getCustomerId = (req) => {
  */
 async function getPendingReviews(req, res) {
   try {
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
     const limit = parseInt(req.query.limit, 10) || 50;
     const offset = parseInt(req.query.offset, 10) || 0;
 
@@ -66,7 +38,8 @@ async function getPendingReviews(req, res) {
 async function createVerifiedReview(req, res) {
   try {
     const { id } = req.params;
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
     const { order_id, rating, title, comment, media_urls } = req.body || {};
 
     const review = await reviewService.createVerifiedReview(id, {
@@ -130,7 +103,8 @@ async function getProductReviews(req, res) {
 async function updateReview(req, res) {
   try {
     const { id } = req.params;
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
     const { rating, title, comment } = req.body || {};
 
     const updated = await reviewService.updateReview(id, customerId, { rating, title, comment });
@@ -157,7 +131,8 @@ async function updateReview(req, res) {
  */
 async function getReviewUploadSignature(req, res) {
   try {
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
     const { fileType, fileSize, contextId } = req.body || {};
     const signatureData = cloudinary.generateUploadSignature(customerId, fileType, fileSize, 'reviews', contextId);
     return res.json({
@@ -183,7 +158,8 @@ async function getReviewUploadSignature(req, res) {
 async function uploadReviewMedia(req, res) {
   try {
     const { id } = req.params;
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
     const { media_url, media_type, media_public_id, public_id } = req.body || {};
 
     const media = await reviewService.addReviewMedia(id, customerId, {
@@ -214,7 +190,8 @@ async function uploadReviewMedia(req, res) {
  */
 async function getCustomerReviews(req, res) {
   try {
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
     const limit = parseInt(req.query.limit, 10) || 50;
     const offset = parseInt(req.query.offset, 10) || 0;
 
@@ -242,7 +219,8 @@ async function getCustomerReviews(req, res) {
 async function getCustomerReviewById(req, res) {
   try {
     const { id } = req.params;
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
 
     const review = await reviewService.getCustomerReviewById(id, customerId);
 
@@ -268,7 +246,8 @@ async function getCustomerReviewById(req, res) {
 async function deleteReview(req, res) {
   try {
     const { id } = req.params;
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
 
     const result = await reviewService.deleteReview(id, customerId);
 
@@ -295,7 +274,8 @@ async function deleteReview(req, res) {
 async function markReviewHelpful(req, res) {
   try {
     const { id } = req.params;
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
 
     const result = await reviewService.markReviewHelpful(id, customerId);
 
@@ -322,7 +302,8 @@ async function markReviewHelpful(req, res) {
 async function unmarkReviewHelpful(req, res) {
   try {
     const { id } = req.params;
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
 
     const result = await reviewService.unmarkReviewHelpful(id, customerId);
 

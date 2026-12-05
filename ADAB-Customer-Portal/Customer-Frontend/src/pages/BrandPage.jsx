@@ -9,8 +9,6 @@ import {
   Search,
   Sparkles,
   SlidersHorizontal,
-  RefreshCw,
-  ShoppingBag,
   Tag
 } from 'lucide-react';
 
@@ -96,13 +94,13 @@ export default function BrandPage({ onAddToCart, onToggleWishlist, wishlist = []
   // Directory View States (/brands)
   const [allBrands, setAllBrands] = useState([]);
   const [brandsLoading, setBrandsLoading] = useState(!isSlugView);
-  const [brandsError, setBrandsError] = useState(null);
+  const [, setBrandsError] = useState(null);
   const [brandSearchQuery, setBrandSearchQuery] = useState('');
 
   // Brand Products View States (/brands/:slug)
   const [brandProducts, setBrandProducts] = useState([]);
   const [productsLoading, setProductsLoading] = useState(isSlugView);
-  const [productsError, setProductsError] = useState(null);
+  const [, setProductsError] = useState(null);
   const [currentBrandInfo, setCurrentBrandInfo] = useState(null);
 
   const isMountedRef = useRef(true);
@@ -134,7 +132,13 @@ export default function BrandPage({ onAddToCart, onToggleWishlist, wishlist = []
   }, []);
 
   useEffect(() => {
-    fetchAllBrands();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) fetchAllBrands();
+    });
+    return () => {
+      active = false;
+    };
   }, [fetchAllBrands]);
 
   // 2. Load Products for Brand Slug (/brands/:slug)
@@ -161,36 +165,45 @@ export default function BrandPage({ onAddToCart, onToggleWishlist, wishlist = []
 
   useEffect(() => {
     if (isSlugView && rawSlug) {
-      fetchBrandProducts(rawSlug);
+      let active = true;
+      Promise.resolve().then(() => {
+        if (active) fetchBrandProducts(rawSlug);
+      });
+      return () => {
+        active = false;
+      };
     }
   }, [isSlugView, rawSlug, fetchBrandProducts]);
 
   // Derive current brand metadata from loaded brand list or slug
-  useEffect(() => {
-    if (isSlugView && rawSlug) {
-      const match = allBrands.find(
-        b => (b.slug && b.slug.toLowerCase() === rawSlug.toLowerCase()) ||
-             (b.name && b.name.toLowerCase() === rawSlug.toLowerCase())
-      );
-      if (match) {
-        setCurrentBrandInfo(match);
-      } else {
-        // Fallback metadata derived from slug
-        const formattedName = rawSlug
-          .split(/[-_ ]+/)
-          .map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
-          .join(' ');
-        setCurrentBrandInfo({
-          id: `brand-${rawSlug}`,
-          name: formattedName,
-          slug: rawSlug,
-          logo_url: null
-        });
-      }
-    } else {
-      setCurrentBrandInfo(null);
-    }
+  const derivedBrandInfo = useMemo(() => {
+    if (!isSlugView || !rawSlug) return null;
+    const match = allBrands.find(
+      b => (b.slug && b.slug.toLowerCase() === rawSlug.toLowerCase()) ||
+           (b.name && b.name.toLowerCase() === rawSlug.toLowerCase())
+    );
+    if (match) return match;
+    const formattedName = rawSlug
+      .split(/[-_ ]+/)
+      .map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+      .join(' ');
+    return {
+      id: `brand-${rawSlug}`,
+      name: formattedName,
+      slug: rawSlug,
+      logo_url: null
+    };
   }, [isSlugView, rawSlug, allBrands]);
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) setCurrentBrandInfo(derivedBrandInfo);
+    });
+    return () => {
+      active = false;
+    };
+  }, [derivedBrandInfo]);
 
   // Filtered brands in directory view
   const filteredBrands = useMemo(() => {

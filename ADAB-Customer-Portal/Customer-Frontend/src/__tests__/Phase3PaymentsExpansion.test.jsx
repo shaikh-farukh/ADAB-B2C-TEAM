@@ -1,10 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import React from 'react';
 import { renderToString } from 'react-dom/server';
-import { MemoryRouter } from 'react-router-dom';
 import CheckoutView from '../components/CheckoutView.jsx';
 import AccountSidebar from '../components/AccountSidebar.jsx';
-import AccountPage from '../pages/AccountPage.jsx';
 import { PaymentAPI, CustomerAPI, WebhookAPI } from '../services/api.js';
 
 describe('Phase 3 Frontend: Production Payments, Webhook Engine & Saved Instruments', () => {

@@ -2,6 +2,8 @@ const pool = require('./db');
 
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
 const dotenv = require('dotenv');
 dotenv.config();
 
@@ -31,15 +33,81 @@ const isProd = process.env.NODE_ENV === 'production';
 // Disable weak ETags for dynamic REST APIs (prevents HTTP 304 conditional cache matches)
 app.set('etag', false);
 
-// Middleware
-app.use(cors());
+// Security HTTP headers (allow Swagger UI inline assets only on /api-docs)
+app.use((req, res, next) => {
+  if (req.path.startsWith('/api-docs')) {
+    return helmet({
+      contentSecurityPolicy: false,
+      crossOriginResourcePolicy: { policy: 'cross-origin' }
+    })(req, res, next);
+  }
+  return helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' }
+  })(req, res, next);
+});
+
+// Restrict CORS to configured frontend origins from .env
+function getAllowedCorsOrigins() {
+  const raw = [
+    process.env.CORS_ORIGINS,
+    process.env.FRONTEND_URL,
+    process.env.CLIENT_URL
+  ]
+    .filter(Boolean)
+    .join(',');
+
+  const configured = raw
+    .split(',')
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+
+  if (configured.length > 0) {
+    return configured;
+  }
+
+  return isProd
+    ? []
+    : ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:3000'];
+}
+
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin) {
+      return callback(null, true);
+    }
+    const normalizedOrigin = origin.trim().replace(/\/+$/, '');
+    const allowedOrigins = getAllowedCorsOrigins();
+    if (allowedOrigins.includes(normalizedOrigin)) {
+      return callback(null, true);
+    }
+    const err = new Error(`Origin ${origin} is not allowed by CORS`);
+    err.status = 403;
+    return callback(err);
+  },
+  credentials: true
+}));
+
 app.use(express.json({
-  limit: '25mb', // TODO: reduce if you don't upload large JSON/base64 files
+  limit: '1mb',
   verify: (req, res, buf) => {
-    req.rawBody = buf; // TODO: keep only if payment webhooks need it
+    req.rawBody = buf; // Needed for payment webhook signature verification
   }
 }));
-app.use(express.urlencoded({ limit: '25mb', extended: true }));
+app.use(express.urlencoded({ limit: '1mb', extended: true }));
+
+// Rate limiting on auth endpoints to mitigate OTP/login brute-forcing
+const authRateLimiter = rateLimit({
+  windowMs: Number(process.env.AUTH_RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000,
+  limit: Number(process.env.AUTH_RATE_LIMIT_MAX) || 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    status: 'error',
+    success: false,
+    code: 'RATE_LIMITED',
+    message: 'Too many authentication attempts. Please try again after 15 minutes.'
+  }
+});
 
 // Dynamic REST APIs Cache-Control headers
 app.use('/api', (req, res, next) => {
@@ -59,8 +127,8 @@ const deprecatedMount = (canonicalBase) => (req, res, next) => {
 };
 
 // API V1 Mounting (canonical) + unversioned /api aliases for backward compatibility
-app.use('/api/v1/auth', authRoutes);
-app.use('/api/auth', deprecatedMount('/api/v1/auth'), authRoutes);
+app.use('/api/v1/auth', authRateLimiter, authRoutes);
+app.use('/api/auth', authRateLimiter, deprecatedMount('/api/v1/auth'), authRoutes);
 app.use('/api/v1/catalog', catalogRoutes);
 app.use('/api/catalog', deprecatedMount('/api/v1/catalog'), catalogRoutes);
 app.use('/api/v1/customers', customerRoutes);

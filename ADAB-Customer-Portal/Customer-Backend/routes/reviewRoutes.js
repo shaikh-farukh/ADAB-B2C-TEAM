@@ -1,6 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const reviewController = require('../controllers/reviewController');
+const { requireAuth } = require('../middleware/auth');
+
+router.use(requireAuth);
 
 router.post('/upload-sign', reviewController.getReviewUploadSignature);
 router.get('/:id', reviewController.getCustomerReviewById);

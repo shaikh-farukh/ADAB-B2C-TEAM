@@ -818,7 +818,13 @@ export default function HomePage({
 
   useEffect(() => {
     if (activeOrder !== undefined) {
-      setLatestOrder(activeOrder);
+      let active = true;
+      Promise.resolve().then(() => {
+        if (active) setLatestOrder(activeOrder);
+      });
+      return () => {
+        active = false;
+      };
     }
   }, [activeOrder]);
 

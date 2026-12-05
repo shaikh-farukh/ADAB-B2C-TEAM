@@ -105,7 +105,13 @@ export default function SearchPage({ onAddToCart, onToggleWishlist, wishlist }) 
   // Fetch dynamic search facets whenever the filters panel is opened or query changes
   useEffect(() => {
     if (showFilters) {
-      fetchSearchFilters(query);
+      let active = true;
+      Promise.resolve().then(() => {
+        if (active) fetchSearchFilters(query);
+      });
+      return () => {
+        active = false;
+      };
     }
   }, [showFilters, query, fetchSearchFilters]);
 

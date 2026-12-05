@@ -285,6 +285,30 @@ This interactive API documentation covers all customer-facing endpoints for the 
         }
       }
     },
+    '/api/v1/auth/logout': {
+      post: {
+        tags: ['Authentication'],
+        summary: 'Log out and invalidate active backend session',
+        security: [{ BearerAuth: [] }],
+        requestBody: {
+          required: false,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  all_devices: { type: 'boolean', description: 'Revoke all sessions for the user' }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          200: { description: 'Logged out successfully' },
+          401: { description: 'Unauthorized or session already revoked' }
+        }
+      }
+    },
 
     // ==========================================
     // 2. SHOPPING CART

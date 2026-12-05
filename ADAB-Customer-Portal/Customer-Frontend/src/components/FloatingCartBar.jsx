@@ -1,5 +1,3 @@
-import React from 'react';
-
 /**
  * Floating Cart Bar Component
  * Matches unified-customer-portal-demo.html 100%

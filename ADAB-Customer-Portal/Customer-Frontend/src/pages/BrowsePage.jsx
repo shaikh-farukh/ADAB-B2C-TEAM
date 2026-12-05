@@ -14,7 +14,6 @@ export default function BrowsePage({
   selectedStore = null,
   onSelectStore,
   onClearStore,
-  onNavigate,
   selectedAddress = null
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -30,7 +29,7 @@ export default function BrowsePage({
   const [brandsList, setBrandsList] = useState(browseFiltersCache?.brands || []);
   const [priceRangesList, setPriceRangesList] = useState(browseFiltersCache?.priceRanges || []);
   const [storesList, setStoresList] = useState([]);
-  const [sellersLoading, setSellersLoading] = useState(true);
+  const [, setSellersLoading] = useState(true);
   const [sellersLoaded, setSellersLoaded] = useState(false);
   const [sellersError, setSellersError] = useState(null);
   const [currentStore, setCurrentStore] = useState(selectedStore || null);
@@ -133,7 +132,7 @@ export default function BrowsePage({
         const catRes = await api.get('/catalog/categories');
         const cats = catRes.data?.data ?? catRes.data;
         if (Array.isArray(cats)) setCategoriesList(cats);
-      } catch {}
+      } catch { /* ignore category fallback error */ }
       setCategoriesError(err.response?.data?.message || 'Failed to load filters.');
     } finally {
       filtersInFlightRef.current = false;

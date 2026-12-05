@@ -1,35 +1,6 @@
-const jwt = require('jsonwebtoken');
 const returnService = require('../services/returnService');
 const { formatError } = require('../utils/errorHandler');
-
-const JWT_SECRET = process.env.JWT_SECRET || 'adab_customer_portal_jwt_secret_2026';
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-const getCustomerId = (req) => {
-  if (req.userId) return req.userId;
-  if (req.user && (req.user.id || req.user.userId)) return req.user.id || req.user.userId;
-
-  const authHeader = req.headers['authorization'];
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    const token = authHeader.substring(7).trim();
-    if (token) {
-      try {
-        const decoded = jwt.verify(token, JWT_SECRET);
-        return decoded.id || decoded.userId || decoded.customerId || decoded.sub;
-      } catch (err) {
-        return null;
-      }
-    }
-  }
-
-  const rawId = req.headers['x-user-id'] ||
-    req.headers['x-customer-id'] ||
-    (req.query && req.query.customer_id) ||
-    (req.body && req.body.customer_id) ||
-    null;
-  if (!rawId) return null;
-  return UUID_REGEX.test(rawId) ? rawId : null;
-};
+const { requireAuthenticatedUser } = require('../middleware/auth');
 
 /**
  * Submit item-level return request with reason and quantities
@@ -39,7 +10,8 @@ const getCustomerId = (req) => {
 async function createOrderReturn(req, res) {
   try {
     const { id: orderId } = req.params;
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
     const { reason, items, evidence_url, refund_mode } = req.body || {};
 
     const returnRecord = await returnService.createOrderReturn(orderId, {
@@ -72,7 +44,8 @@ async function createOrderReturn(req, res) {
  */
 async function getCustomerReturns(req, res) {
   try {
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
     const limit = parseInt(req.query.limit, 10) || 50;
     const offset = parseInt(req.query.offset, 10) || 0;
 
@@ -100,7 +73,8 @@ async function getCustomerReturns(req, res) {
 async function getReturnById(req, res) {
   try {
     const { id } = req.params;
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
 
     const returnDetail = await returnService.getReturnById(id, customerId);
 
@@ -126,7 +100,8 @@ async function getReturnById(req, res) {
 async function cancelReturn(req, res) {
   try {
     const { id } = req.params;
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
 
     const cancelledReturn = await returnService.cancelReturn(id, customerId);
 
@@ -153,7 +128,8 @@ async function cancelReturn(req, res) {
 async function uploadReturnEvidence(req, res) {
   try {
     const { id } = req.params;
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
     const { evidence_url, notes } = req.body || {};
 
     const result = await returnService.attachReturnEvidence(id, customerId, {
@@ -183,7 +159,8 @@ async function uploadReturnEvidence(req, res) {
  */
 async function getCustomerRefunds(req, res) {
   try {
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
     const limit = parseInt(req.query.limit, 10) || 50;
     const offset = parseInt(req.query.offset, 10) || 0;
 
@@ -211,7 +188,8 @@ async function getCustomerRefunds(req, res) {
 async function getRefundById(req, res) {
   try {
     const { id } = req.params;
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
 
     const refund = await returnService.getRefundById(id, customerId);
 
@@ -237,6 +215,17 @@ async function getRefundById(req, res) {
  */
 async function updateReturnStatus(req, res) {
   try {
+    const actorId = requireAuthenticatedUser(req, res);
+    if (!actorId) return;
+
+    const role = String(req.user?.userType || req.user?.user_type || req.user?.role || '').toUpperCase();
+    if (!['ADMIN', 'SELLER', 'STAFF'].includes(role)) {
+      return res.status(403).json({
+        status: 'error',
+        message: 'Access denied. Customers cannot directly approve or modify return status.'
+      });
+    }
+
     const { id } = req.params;
     const { status, notes, rejection_reason, gateway_refund_id } = req.body || {};
 
@@ -277,7 +266,8 @@ async function updateReturnStatus(req, res) {
 async function checkReturnEligibility(req, res) {
   try {
     const { id: orderId } = req.params;
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
     const { items } = req.body || {};
 
     const eligibility = await returnService.checkReturnEligibility(orderId, customerId, items);
@@ -305,7 +295,8 @@ async function checkReturnEligibility(req, res) {
 async function generateReturnLabel(req, res) {
   try {
     const { id: returnId } = req.params;
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
 
     const label = await returnService.generateReturnLabel(returnId, customerId);
 
@@ -333,7 +324,8 @@ async function generateReturnLabel(req, res) {
 async function scheduleReturnPickup(req, res) {
   try {
     const { id: returnId } = req.params;
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
     const { pickupDate, timeSlot, pickupAddress } = req.body || {};
 
     const pickup = await returnService.scheduleReturnPickup(returnId, customerId, {
@@ -366,7 +358,8 @@ async function scheduleReturnPickup(req, res) {
 async function confirmCancelReturn(req, res) {
   try {
     const { id: returnId } = req.params;
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
     const { reason } = req.body || {};
 
     const result = await returnService.confirmCancelReturn(returnId, customerId, { reason });
@@ -395,7 +388,8 @@ async function confirmCancelReturn(req, res) {
 async function getReturnStatusHistory(req, res) {
   try {
     const { id: returnId } = req.params;
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
 
     const history = await returnService.getReturnStatusHistory(returnId, customerId);
 
@@ -421,7 +415,8 @@ async function getReturnStatusHistory(req, res) {
  */
 async function getCustomerRefundsSummary(req, res) {
   try {
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
 
     const summary = await returnService.getCustomerRefundsSummary(customerId);
 
@@ -448,7 +443,8 @@ async function getCustomerRefundsSummary(req, res) {
 async function raiseRefundDispute(req, res) {
   try {
     const { id: refundId } = req.params;
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
     const { reason, notes, attachments } = req.body || {};
 
     const dispute = await returnService.raiseRefundDispute(refundId, customerId, {

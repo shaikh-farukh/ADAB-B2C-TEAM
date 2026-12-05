@@ -1,20 +1,7 @@
 const paymentService = require('../services/paymentService');
 const paymentAdapter = require('../services/paymentAdapter');
 const { formatError } = require('../utils/errorHandler');
-
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-const getCustomerId = (req) => {
-  const candidate =
-    req.headers['x-user-id'] ||
-    (req.body && req.body.customer_id) ||
-    (req.query && req.query.customer_id) ||
-    null;
-  if (candidate && typeof candidate === 'string' && UUID_REGEX.test(candidate.trim())) {
-    return candidate.trim();
-  }
-  return null;
-};
+const { requireAuthenticatedUser } = require('../middleware/auth');
 
 /**
  * GET /api/v1/payments/:id
@@ -30,7 +17,8 @@ async function getPayment(req, res) {
       });
     }
 
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
     const payment = await paymentService.getPaymentById(id, customerId);
     if (!payment) {
       return res.status(404).json({
@@ -75,7 +63,8 @@ async function confirmPayment(req, res) {
       });
     }
 
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
 
     const result = await paymentService.confirmPayment({
       paymentId: id,
@@ -128,7 +117,8 @@ async function retryPayment(req, res) {
       });
     }
 
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
 
     const result = await paymentService.retryPayment({
       paymentId: id,
@@ -216,8 +206,9 @@ async function getProviders(req, res) {
  */
 async function createOrder(req, res) {
   try {
-    const { order_id, amount, currency = 'INR', customer_id, payment_method = 'CARD' } = req.body;
-    const effectiveCustomerId = customer_id || getCustomerId(req);
+    const { order_id, amount, currency = 'INR', payment_method = 'CARD' } = req.body;
+    const effectiveCustomerId = requireAuthenticatedUser(req, res);
+    if (!effectiveCustomerId) return;
 
     const data = await paymentService.createPaymentOrder({
       orderId: order_id,
@@ -246,7 +237,8 @@ async function createOrder(req, res) {
 async function getStatus(req, res) {
   try {
     const { id } = req.params;
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
     const data = await paymentService.getPaymentStatus(id, customerId);
 
     if (!data) {
@@ -275,7 +267,8 @@ async function capture(req, res) {
   try {
     const { id } = req.params;
     const { amount, gateway_transaction_id } = req.body || {};
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
 
     const data = await paymentService.capturePayment(id, {
       amount,
@@ -303,7 +296,8 @@ async function cancel(req, res) {
   try {
     const { id } = req.params;
     const { reason = 'CUSTOMER_CANCELLED' } = req.body || {};
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
 
     const data = await paymentService.cancelPayment(id, {
       reason,
@@ -330,7 +324,8 @@ async function refund(req, res) {
   try {
     const { id } = req.params;
     const { amount, reason = 'Customer refund', return_id } = req.body || {};
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
 
     const data = await paymentService.refundPayment(id, {
       amount,
@@ -358,7 +353,8 @@ async function refund(req, res) {
 async function getRefunds(req, res) {
   try {
     const { id } = req.params;
-    const customerId = getCustomerId(req);
+    const customerId = requireAuthenticatedUser(req, res);
+    if (!customerId) return;
     const data = await paymentService.getPaymentRefunds(id, customerId);
 
     return res.json({
@@ -377,20 +373,30 @@ async function getRefunds(req, res) {
  */
 async function handleUniversalWebhook(req, res) {
   try {
-    const provider = req.params.provider || req.path.split('/').filter(Boolean).pop() || 'razorpay';
+    const provider = (req.params.provider || req.path.split('/').filter(Boolean).pop() || '').toLowerCase();
+    if (!['razorpay', 'stripe', 'paypal'].includes(provider)) {
+      return res.status(400).json({
+        status: 'error',
+        message: `Unsupported webhook provider: ${provider || 'unknown'}`
+      });
+    }
+
     const signature =
       req.headers['x-razorpay-signature'] ||
       req.headers['stripe-signature'] ||
       req.headers['paypal-transmission-sig'] ||
       null;
 
-    const eventType = req.body?.event || req.body?.type || `${provider}.event`;
+    const rawBody = req.rawBody || JSON.stringify(req.body || {});
+    const eventType = req.body?.event || req.body?.event_type || req.body?.type || `${provider}.event`;
 
     const result = await paymentService.processUniversalWebhook({
-      source: provider.toLowerCase(),
+      source: provider,
       eventType,
       payload: req.body,
-      signature
+      rawBody,
+      signature,
+      headers: req.headers
     });
 
     return res.status(200).json({
@@ -401,23 +407,32 @@ async function handleUniversalWebhook(req, res) {
   } catch (error) {
     console.error('Universal webhook error:', error.message);
     const { statusCode, response } = formatError(error);
-    return res.status(error.status || statusCode).json(response);
+    return res.status(error.status || error.statusCode || statusCode).json(response);
   }
 }
 
 /**
- * 24. POST /api/v1/webhooks/payment/:provider/replay
+ * 24. POST /api/v1/webhooks/payment/:provider/replay (admin-only)
  */
 async function replayWebhook(req, res) {
   try {
+    const actorId = requireAuthenticatedUser(req, res);
+    if (!actorId) return;
+
+    const role = String(req.user?.userType || req.user?.user_type || req.user?.role || '').toUpperCase();
+    if (role !== 'ADMIN') {
+      return res.status(403).json({
+        status: 'error',
+        message: 'Access denied. Only administrators can replay webhooks.'
+      });
+    }
+
     const { provider } = req.params;
-    const { webhook_id, payload, event_type } = req.body || {};
+    const { webhook_id } = req.body || {};
 
     const result = await paymentService.replayWebhook({
-      provider: (provider || 'razorpay').toLowerCase(),
-      webhookId: webhook_id,
-      payload,
-      eventType: event_type
+      provider: (provider || '').toLowerCase(),
+      webhookId: webhook_id
     });
 
     return res.status(200).json({
@@ -428,7 +443,7 @@ async function replayWebhook(req, res) {
   } catch (error) {
     console.error('Webhook replay error:', error.message);
     const { statusCode, response } = formatError(error);
-    return res.status(error.status || statusCode).json(response);
+    return res.status(error.status || error.statusCode || statusCode).json(response);
   }
 }
 

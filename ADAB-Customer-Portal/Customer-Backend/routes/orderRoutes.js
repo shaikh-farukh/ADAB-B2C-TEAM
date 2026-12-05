@@ -2,6 +2,9 @@ const express = require('express');
 const router = express.Router();
 const orderController = require('../controllers/orderController');
 const returnController = require('../controllers/returnController');
+const { requireAuth, requireRole } = require('../middleware/auth');
+
+router.use(requireAuth);
 
 router.get('/', orderController.getOrders);
 router.get('/:id', orderController.getOrder);
@@ -12,8 +15,8 @@ router.get('/:id/status-history', orderController.getOrderStatusHistory);
 router.get('/:id/shipments', orderController.getOrderShipments);
 router.get('/:id/tracking', orderController.getOrderTracking);
 router.get('/:id/invoice', orderController.getOrderInvoice);
-router.patch('/:id/status', orderController.updateOrderStatus);
-router.post('/:id/status', orderController.updateOrderStatus);
+router.patch('/:id/status', requireRole('ADMIN', 'SELLER', 'STAFF'), orderController.updateOrderStatus);
+router.post('/:id/status', requireRole('ADMIN', 'SELLER', 'STAFF'), orderController.updateOrderStatus);
 
 // Phase 4 Enterprise Order Endpoints
 router.get('/:id/payment', orderController.getOrderPayment);

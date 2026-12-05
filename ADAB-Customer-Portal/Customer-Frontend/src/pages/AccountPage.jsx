@@ -29,7 +29,8 @@ export default function AccountPage({
   ordersCount = 0,
   points = 0,
   walletBalance = 0,
-  unreadNotifications = 0
+  unreadNotifications = 0,
+  initialView = null
 }) {
   const isUserLoggedInInitial = Boolean(
     currentUser ||
@@ -83,6 +84,13 @@ export default function AccountPage({
   });
   const [savingCard, setSavingCard] = useState(false);
   const [cardError, setCardError] = useState('');
+  const [walletData, setWalletData] = useState(() => ({
+    wallet_id: accountDataCache?.wallet?.wallet_id || null,
+    balance: Number(accountDataCache?.wallet?.balance ?? walletBalance ?? 0),
+    currency: accountDataCache?.wallet?.currency || 'INR'
+  }));
+  const [loadingWallet, setLoadingWallet] = useState(false);
+  const [walletError, setWalletError] = useState('');
 
   const isMountedRef = useRef(true);
   const hasFetchedRef = useRef(Boolean(accountDataCache) || !isUserLoggedInInitial);
@@ -107,7 +115,7 @@ export default function AccountPage({
   const displayPoints = (typeof points === 'number' && points > 0)
     ? points
     : (profile?.points ?? points ?? 0);
-  const displayWallet = profile?.wallet_balance ?? walletBalance ?? 0;
+  const displayWallet = walletData?.balance ?? profile?.wallet_balance ?? walletBalance ?? 0;
   const displayUnreadNotifications = unreadNotifications ?? 0;
 
   // Keep profile points synchronized with latest points prop from App
@@ -120,27 +128,20 @@ export default function AccountPage({
     }
   }, [points]);
 
-  // Views: 'dashboard' | 'addresses' | 'profile' | 'placeholder'
+  // Views: 'dashboard' | 'addresses' | 'profile' | 'payments' | 'wallet'
   const location = useLocation();
-  const [activeView, setActiveView] = useState(() => location.state?.view || 'dashboard');
-  const [placeholderText, setPlaceholderText] = useState(() => location.state?.placeholderText || '');
-  const [placeholderTitle, setPlaceholderTitle] = useState(() => location.state?.placeholderTitle || 'Under Construction');
+  const [activeView, setActiveView] = useState(() => location.state?.view || initialView || 'dashboard');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [showSidebarOnDashboard, setShowSidebarOnDashboard] = useState(false);
   const [toast, setToast] = useState(null);
 
-  // Synchronize incoming navigation state (e.g. from AccountSidebar on a shared page)
+  // Synchronize incoming navigation state (e.g. from AccountSidebar or footer links)
   useEffect(() => {
-    if (location.state?.view) {
-      setActiveView(location.state.view);
-      if (location.state.placeholderText) {
-        setPlaceholderText(location.state.placeholderText);
-      }
-      if (location.state.placeholderTitle) {
-        setPlaceholderTitle(location.state.placeholderTitle);
-      }
+    const requestedView = location.state?.view || initialView;
+    if (requestedView) {
+      setActiveView(requestedView);
     }
-  }, [location.state]);
+  }, [location.state, initialView]);
 
   // Automatically scroll window to top whenever active view/tab changes inside Account
   useEffect(() => {
@@ -352,11 +353,12 @@ export default function AccountPage({
     }
 
     try {
-      const [profSettled, addrSettled, notifSettled, rewardsSettled] = await Promise.allSettled([
+      const [profSettled, addrSettled, notifSettled, rewardsSettled, walletSettled] = await Promise.allSettled([
         api.get('/customers/me'),
         api.get('/customers/me/addresses'),
         api.get('/customers/me/notification-preferences'),
-        RewardAPI.getRewardsSummary()
+        RewardAPI.getRewardsSummary(),
+        CustomerAPI.getWallet()
       ]);
 
       if (profSettled.status === 'rejected') {
@@ -369,6 +371,7 @@ export default function AccountPage({
       const addrRes = addrSettled.status === 'fulfilled' ? addrSettled.value : { data: { success: false } };
       const notifRes = notifSettled.status === 'fulfilled' ? notifSettled.value : { data: { success: false } };
       const rewardsRes = rewardsSettled.status === 'fulfilled' ? rewardsSettled.value : null;
+      const walletRes = walletSettled.status === 'fulfilled' ? walletSettled.value : null;
 
       if (!profRes.data?.success || !profRes.data?.data) {
         throw new Error(profRes.data?.message || 'Unable to load customer profile.');
@@ -379,20 +382,30 @@ export default function AccountPage({
         ? rewardsData.points_balance
         : (typeof profRes.data.data.points === 'number' ? profRes.data.data.points : points || 0);
       const resolvedTier = rewardsData?.tier || profRes.data.data.loyalty_tier || 'BRONZE';
+      const resolvedWallet = walletRes?.data && typeof walletRes.data.balance === 'number'
+        ? walletRes.data
+        : {
+            wallet_id: null,
+            balance: Number(profRes.data.data.wallet_balance ?? walletBalance ?? 0),
+            currency: 'INR'
+          };
 
       const mergedProfile = {
         ...profRes.data.data,
         points: resolvedPoints,
-        loyalty_tier: resolvedTier
+        loyalty_tier: resolvedTier,
+        wallet_balance: resolvedWallet.balance
       };
 
       const newCache = {
         profile: mergedProfile,
         addresses: addrRes.data?.success && Array.isArray(addrRes.data?.data) ? addrRes.data.data : [],
-        notifications: notifRes.data?.success && notifRes.data?.data ? notifRes.data.data : notificationPrefs
+        notifications: notifRes.data?.success && notifRes.data?.data ? notifRes.data.data : notificationPrefs,
+        wallet: resolvedWallet
       };
 
       setProfile(newCache.profile);
+      setWalletData(resolvedWallet);
       setProfileForm({
         name: newCache.profile.name || '',
         phone: newCache.profile.phone || '',
@@ -415,7 +428,7 @@ export default function AccountPage({
         setLoading(false);
       }
     }
-  }, [currentUser, notificationPrefs, points]);
+  }, [currentUser, notificationPrefs, points, walletBalance]);
 
   useEffect(() => {
     fetchData(false);
@@ -456,11 +469,53 @@ export default function AccountPage({
     }
   }, [isUserLoggedInInitial, currentUser]);
 
+  const fetchWallet = useCallback(async () => {
+    const isAuthed = Boolean(
+      isUserLoggedInInitial ||
+      currentUser ||
+      (typeof localStorage !== 'undefined' && (
+        localStorage.getItem('adab_user') ||
+        localStorage.getItem('adab_auth_token') ||
+        localStorage.getItem('token') ||
+        localStorage.getItem('userId') ||
+        localStorage.getItem('user')
+      ))
+    );
+    if (!isAuthed) return;
+    setLoadingWallet(true);
+    setWalletError('');
+    try {
+      const res = await CustomerAPI.getWallet();
+      if (res?.data && isMountedRef.current) {
+        setWalletData(res.data);
+        if (typeof res.data.balance === 'number') {
+          setProfile(prev => prev ? ({ ...prev, wallet_balance: res.data.balance }) : prev);
+          if (accountDataCache) {
+            accountDataCache.wallet = res.data;
+            if (accountDataCache.profile) {
+              accountDataCache.profile.wallet_balance = res.data.balance;
+            }
+          }
+        }
+      }
+    } catch (err) {
+      if (isMountedRef.current) {
+        setWalletError(err.message || 'Unable to fetch ADAB Wallet balance.');
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setLoadingWallet(false);
+      }
+    }
+  }, [isUserLoggedInInitial, currentUser]);
+
   useEffect(() => {
     if (activeView === 'payments') {
       fetchPaymentMethods();
+    } else if (activeView === 'wallet') {
+      fetchWallet();
     }
-  }, [activeView, fetchPaymentMethods]);
+  }, [activeView, fetchPaymentMethods, fetchWallet]);
 
   const handleSaveCard = async (e) => {
     if (e) e.preventDefault();
@@ -833,13 +888,6 @@ export default function AccountPage({
     }
   };
 
-  const showPlaceholder = (text, title = 'Under Construction') => {
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-    setPlaceholderText(text);
-    setPlaceholderTitle(title);
-    setActiveView('placeholder');
-  };
-
   const isLoggedIn = Boolean(
     currentUser ||
     (typeof localStorage !== 'undefined' && (
@@ -871,31 +919,6 @@ export default function AccountPage({
   })();
 
   const activeAddress = addresses.find(a => a.isDefault || a.is_default) || addresses[0] || savedSelectedAddress;
-
-  const displayRegion = (() => {
-    if (activeAddress?.city && activeAddress?.state) {
-      return `${activeAddress.city}, ${activeAddress.state}`;
-    }
-    if (activeAddress?.city) {
-      return activeAddress.city;
-    }
-    if (profile?.city && profile?.state) {
-      return `${profile.city}, ${profile.state}`;
-    }
-    if (profile?.city) {
-      return profile.city;
-    }
-    if (effectiveUser?.city && effectiveUser?.state) {
-      return `${effectiveUser.city}, ${effectiveUser.state}`;
-    }
-    if (effectiveUser?.city) {
-      return effectiveUser.city;
-    }
-    if (activeAddress?.pincode || activeAddress?.zip) {
-      return `PIN ${activeAddress.pincode || activeAddress.zip}`;
-    }
-    return '';
-  })();
 
   const activeAvatarUrl = pendingAvatar
     ? (pendingAvatar.type === 'file'
@@ -975,14 +998,9 @@ export default function AccountPage({
       unreadNotifications={displayUnreadNotifications}
       activeTab="account"
       activeView={activeView}
-      placeholderTitle={placeholderTitle}
       onNavigate={onNavigate}
       onSelectView={(v) => {
         setActiveView(v);
-        setIsSidebarOpen(false);
-      }}
-      showPlaceholder={(text, title) => {
-        showPlaceholder(text, title);
         setIsSidebarOpen(false);
       }}
       onLogout={onLogout}
@@ -1048,7 +1066,7 @@ export default function AccountPage({
         icon: 'fa-wallet',
         iconColor: 'text-[#18753C]',
         iconBg: 'bg-emerald-50',
-        onClick: () => showPlaceholder('ADAB Wallet: Instant checkout balance & transaction history.', 'ADAB Wallet')
+        onClick: () => setActiveView('wallet')
       },
       {
         id: 'payments',
@@ -1063,14 +1081,14 @@ export default function AccountPage({
       },
       {
         id: 'coupons',
-        title: 'Coupons & Pay Later',
-        subtitle: 'Store promo codes & 0% EMI partner credit',
-        badge: '0% EMI Deals',
+        title: 'Coupons & Offers',
+        subtitle: 'Browse active store deals & discount codes',
+        badge: 'Live Deals',
         badgeColor: 'bg-orange-50 text-orange-700 border border-orange-200',
         icon: 'fa-tag',
         iconColor: 'text-orange-500',
         iconBg: 'bg-orange-50',
-        onClick: () => showPlaceholder('Coupons & Credit Line: View available store discount codes and instant credit limit.', 'Coupons & Credit')
+        onClick: () => onNavigate && onNavigate('offers', { state: { fromAccount: true } })
       },
       {
         id: 'wishlist',
@@ -1260,7 +1278,7 @@ export default function AccountPage({
 
             {/* 3. Wallet */}
             <div
-              onClick={() => showPlaceholder('ADAB Wallet: Instant checkout balance & transaction history.', 'ADAB Wallet')}
+              onClick={() => setActiveView('wallet')}
               className="bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/20 rounded-2xl p-3.5 sm:p-4 transition-all cursor-pointer group hover:-translate-y-0.5"
             >
               <div className="flex items-center justify-between">
@@ -2459,9 +2477,9 @@ export default function AccountPage({
     );
   };
 
-  // Render Placeholder / Coming Soon View
-  const renderPlaceholder = () => (
-    <div className="w-full space-y-4">
+  // Render ADAB Wallet View (wired to GET /customers/me/wallet)
+  const renderWallet = () => (
+    <div className="w-full space-y-5">
       <div className="flex items-center justify-between pb-2 border-b border-gray-200/60">
         <div>
           <div className="flex items-center gap-1.5 text-xs font-bold text-gray-400 mb-0.5">
@@ -2473,33 +2491,119 @@ export default function AccountPage({
               Dashboard
             </button>
             <span>/</span>
-            <span className="text-gray-700">{placeholderTitle}</span>
+            <span className="text-gray-700">ADAB Wallet</span>
           </div>
-          <h2 className="text-lg sm:text-xl font-black text-gray-900">{placeholderTitle}</h2>
+          <h2 className="text-lg sm:text-xl font-black text-gray-900">ADAB Wallet</h2>
         </div>
-        <button
-          type="button"
-          onClick={() => setActiveView('dashboard')}
-          className="text-xs sm:text-sm font-bold text-gray-700 hover:text-gray-950 bg-white border border-gray-200 px-3.5 py-2 rounded-xl transition cursor-pointer"
-        >
-          ← Return to Dashboard
-        </button>
+        <div className="flex items-center gap-2">
+          {isLoggedIn && (
+            <button
+              type="button"
+              disabled={loadingWallet}
+              onClick={fetchWallet}
+              className="text-xs font-bold text-[#18753C] hover:bg-emerald-50 bg-white border border-emerald-200 px-3 py-2 rounded-xl transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+            >
+              <i className={`fa-solid fa-rotate-right ${loadingWallet ? 'animate-spin' : ''}`}></i>
+              <span>Refresh</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setActiveView('dashboard')}
+            className="text-xs sm:text-sm font-bold text-gray-700 hover:text-gray-950 bg-white border border-gray-200 px-3.5 py-2 rounded-xl transition cursor-pointer"
+          >
+            ← Return to Dashboard
+          </button>
+        </div>
       </div>
 
-      <div className="bg-white rounded-2xl shadow-xs border border-gray-200/80 p-8 sm:p-12 text-center">
-        <div className="w-14 h-14 bg-emerald-50 rounded-2xl flex items-center justify-center text-[#18753C] mx-auto mb-3.5 text-2xl">
-          <i className="fa-solid fa-clock-rotate-left"></i>
+      {!isLoggedIn ? (
+        <div className="bg-white rounded-2xl border border-gray-200/80 p-8 text-center space-y-3 shadow-xs">
+          <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-[#18753C] flex items-center justify-center mx-auto text-xl">
+            <i className="fa-solid fa-wallet"></i>
+          </div>
+          <h3 className="font-extrabold text-gray-900 text-base">Sign in to access your ADAB Wallet</h3>
+          <p className="text-xs text-gray-500 max-w-md mx-auto">
+            View your live wallet balance from refunds and apply it at checkout in one click.
+          </p>
+          <button
+            type="button"
+            onClick={() => (onOpenLogin ? onOpenLogin() : onNavigate && onNavigate('login'))}
+            className="px-5 py-2.5 bg-[#18753C] hover:bg-[#156030] text-white text-xs font-extrabold rounded-xl transition cursor-pointer"
+          >
+            Login / Register
+          </button>
         </div>
-        <h3 className="text-base sm:text-lg font-black text-gray-900 mb-1.5">{placeholderTitle}</h3>
-        <p className="text-gray-500 text-xs sm:text-sm max-w-md mx-auto leading-relaxed">{placeholderText}</p>
-        <button
-          type="button"
-          onClick={() => setActiveView('dashboard')}
-          className="mt-5 px-6 py-2.5 bg-[#18753C] hover:bg-[#156030] text-white text-xs sm:text-sm font-extrabold rounded-xl transition cursor-pointer shadow-xs"
-        >
-          Back to Overview
-        </button>
-      </div>
+      ) : (
+        <>
+          {walletError && (
+            <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center justify-between gap-2">
+              <span>{walletError}</span>
+              <button type="button" onClick={fetchWallet} className="font-bold underline cursor-pointer">
+                Retry
+              </button>
+            </div>
+          )}
+
+          <div className="bg-gradient-to-br from-[#064E3B] via-[#0E6C3B] to-[#15803D] rounded-2xl sm:rounded-3xl p-6 text-white shadow-md relative overflow-hidden">
+            <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <div className="text-xs font-extrabold uppercase tracking-wider text-emerald-100/90 flex items-center gap-1.5">
+                  <i className="fa-solid fa-wallet"></i>
+                  <span>Available ADAB Wallet Balance</span>
+                </div>
+                <div className="text-3xl sm:text-4xl font-black mt-2 tracking-tight">
+                  {loadingWallet
+                    ? 'Loading...'
+                    : `₹${Number(displayWallet).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                </div>
+                <p className="text-xs text-emerald-100 mt-1.5">
+                  {walletData?.wallet_id
+                    ? `Wallet Active · Currency: ${walletData?.currency || 'INR'}`
+                    : 'No wallet credits yet · Refunds credited to wallet appear here'}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => onNavigate && onNavigate('cart')}
+                  className="px-4 py-2.5 bg-white text-[#18753C] hover:bg-emerald-50 font-extrabold text-xs rounded-xl transition cursor-pointer shadow-xs"
+                >
+                  Use at Checkout
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate && onNavigate('returns', { state: { fromAccount: true } })}
+                  className="px-4 py-2.5 bg-white/15 hover:bg-white/25 text-white border border-white/25 font-bold text-xs rounded-xl transition cursor-pointer"
+                >
+                  Returns &amp; Refunds
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="bg-white rounded-2xl border border-gray-200/80 p-5 space-y-2">
+              <div className="flex items-center gap-2 text-sm font-extrabold text-gray-900">
+                <i className="fa-solid fa-bolt text-[#18753C]"></i>
+                <span>1-Click Checkout Deduction</span>
+              </div>
+              <p className="text-xs text-gray-600 leading-relaxed">
+                Apply your available ADAB Wallet balance directly on the Checkout screen to reduce your payable total.
+              </p>
+            </div>
+            <div className="bg-white rounded-2xl border border-gray-200/80 p-5 space-y-2">
+              <div className="flex items-center gap-2 text-sm font-extrabold text-gray-900">
+                <i className="fa-solid fa-rotate-left text-purple-600"></i>
+                <span>Instant Return Refunds</span>
+              </div>
+              <p className="text-xs text-gray-600 leading-relaxed">
+                When you choose ADAB Wallet as your refund destination for a return, approved refunds are credited directly here.
+              </p>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 
@@ -2520,7 +2624,7 @@ export default function AccountPage({
                       ? 'Profile & Security'
                       : (activeView === 'payments'
                         ? 'Payment Methods'
-                        : placeholderTitle))}
+                        : 'ADAB Wallet'))}
                 </span>
               </>
             )}
@@ -2534,7 +2638,7 @@ export default function AccountPage({
                   ? 'Profile & Security'
                   : (activeView === 'payments'
                     ? 'Payment Methods & Cards'
-                    : placeholderTitle)))}
+                    : 'ADAB Wallet')))}
           </h1>
         </div>
 
@@ -2595,7 +2699,7 @@ export default function AccountPage({
           {activeView === 'addresses' && renderAddresses()}
           {activeView === 'profile' && renderProfile()}
           {activeView === 'payments' && renderPayments()}
-          {activeView === 'placeholder' && renderPlaceholder()}
+          {activeView === 'wallet' && renderWallet()}
         </main>
       </div>
 

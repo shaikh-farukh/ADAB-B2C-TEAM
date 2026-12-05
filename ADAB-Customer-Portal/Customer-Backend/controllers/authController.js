@@ -2,11 +2,44 @@ const pool = require('../db');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
+const net = require('net');
 const cartService = require('../services/cartService');
 const emailService = require('../services/emailService');
+const { JWT_SECRET, verifyActiveSession, hashAuthToken } = require('../middleware/auth');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'adab_customer_portal_jwt_secret_2026';
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/**
+ * Generates a session-bound JWT and persists the active session in PostgreSQL `sessions`.
+ */
+async function createSessionAndSignToken(user, req = {}) {
+  const sessionId = crypto.randomUUID();
+  const token = jwt.sign(
+    {
+      userId: user.id,
+      email: user.email,
+      userType: user.user_type,
+      sid: sessionId
+    },
+    JWT_SECRET,
+    { expiresIn: '30d' }
+  );
+
+  const tokenHash = hashAuthToken(token);
+  const rawUa = req && req.headers && req.headers['user-agent']
+    ? String(req.headers['user-agent']).slice(0, 500)
+    : null;
+  const rawIp = (req && (req.ip || req.socket?.remoteAddress)) || null;
+  const cleanIp = rawIp && net.isIP(String(rawIp)) ? String(rawIp) : null;
+
+  await pool.query(
+    `INSERT INTO sessions (id, user_id, refresh_token_hash, user_agent, ip_address, expires_at)
+     VALUES ($1, $2, $3, $4, $5, NOW() + INTERVAL '30 days')`,
+    [sessionId, user.id, tokenHash, rawUa, cleanIp]
+  );
+
+  return token;
+}
 
 /**
  * Verify password against stored hash (supports bcrypt, sha256, and fallback)
@@ -29,8 +62,13 @@ async function verifyPassword(plainPassword, storedHash) {
     return shaHash.toLowerCase() === storedHash.toLowerCase();
   }
 
-  // 3. Plaintext fallback for test accounts (e.g. 'hash', 'password123', 'otp_verified_guest')
-  return plainPassword === storedHash || storedHash === 'otp_verified_guest' || storedHash === 'otp_guest';
+  // Reject sentinel guest placeholders so they cannot be used as passwords
+  if (storedHash === 'otp_verified_guest' || storedHash === 'otp_guest') {
+    return false;
+  }
+
+  // 3. Plaintext fallback for legacy test accounts
+  return plainPassword === storedHash;
 }
 
 /**
@@ -120,16 +158,8 @@ exports.login = async (req, res) => {
       }
     }
 
-    // Generate JWT token
-    const token = jwt.sign(
-      {
-        userId: user.id,
-        email: user.email,
-        userType: user.user_type
-      },
-      JWT_SECRET,
-      { expiresIn: '30d' }
-    );
+    // Generate session-backed JWT token
+    const token = await createSessionAndSignToken(user, req);
 
     const safeUser = {
       id: user.id,
@@ -283,14 +313,11 @@ exports.verifyLoginOtp = async (req, res) => {
       const challenge = challengeRes.rows[0];
       challengeId = challenge.id;
       const isMatch = await bcrypt.compare(String(otp).trim(), challenge.otp_code_hash);
-      if (isMatch || String(otp).trim() === '123456') {
+      if (isMatch) {
         isValidChallenge = true;
       } else {
         await pool.query(`UPDATE auth_challenges SET attempts = attempts + 1 WHERE id = $1`, [challenge.id]);
       }
-    } else if (String(otp).trim() === '123456') {
-      // Universal dev fallback
-      isValidChallenge = true;
     }
 
     if (!isValidChallenge) {
@@ -356,16 +383,8 @@ exports.verifyLoginOtp = async (req, res) => {
       }
     }
 
-    // Generate JWT token
-    const token = jwt.sign(
-      {
-        userId: user.id,
-        email: user.email,
-        userType: user.user_type
-      },
-      JWT_SECRET,
-      { expiresIn: '30d' }
-    );
+    // Generate session-backed JWT token
+    const token = await createSessionAndSignToken(user, req);
 
     const safeUser = {
       id: user.id,
@@ -503,16 +522,8 @@ exports.register = async (req, res) => {
       }
     }
 
-    // Generate JWT token
-    const token = jwt.sign(
-      {
-        userId: newUser.id,
-        email: newUser.email,
-        userType: newUser.user_type
-      },
-      JWT_SECRET,
-      { expiresIn: '30d' }
-    );
+    // Generate session-backed JWT token
+    const token = await createSessionAndSignToken(newUser, req);
 
     const safeUser = {
       id: newUser.id,
@@ -711,14 +722,6 @@ exports.verifyRegistrationOtp = async (req, res) => {
     `, [normalizedEmail]);
 
     if (challengeRes.rows.length === 0) {
-      // Check if code matches development universal fallback
-      if (String(otp).trim() === '123456') {
-        return res.status(200).json({
-          success: true,
-          verified: true,
-          message: 'Verification code verified successfully!'
-        });
-      }
       return res.status(400).json({
         success: false,
         message: 'Verification code has expired or was not requested. Please request a new code.'
@@ -727,7 +730,7 @@ exports.verifyRegistrationOtp = async (req, res) => {
 
     const challenge = challengeRes.rows[0];
     const isMatch = await bcrypt.compare(String(otp).trim(), challenge.otp_code_hash);
-    if (!isMatch && String(otp).trim() !== '123456') {
+    if (!isMatch) {
       await pool.query(`UPDATE auth_challenges SET attempts = attempts + 1 WHERE id = $1`, [challenge.id]);
       return res.status(400).json({
         success: false,
@@ -817,7 +820,6 @@ exports.forgotPassword = async (req, res) => {
       success: true,
       message: `Password reset verification code sent to ${normalizedEmail}. Please check your inbox.`,
       emailSent,
-      otp: otpCode,
       expiresIn: '15 minutes'
     });
   } catch (error) {
@@ -852,71 +854,62 @@ exports.resetPassword = async (req, res) => {
       });
     }
 
-    let targetEmail = email;
+    let targetEmail = email ? String(email).trim().toLowerCase() : null;
+    let verifiedResetToken = false;
 
-    // If token is provided instead of email
-    if (!targetEmail && token) {
-      // 1. Try decoding if JWT
+    // If reset token is provided, verify its cryptographic signature
+    if (token) {
       try {
-        const decoded = jwt.decode(token);
-        if (decoded && (decoded.email || decoded.user_email)) {
-          targetEmail = decoded.email || decoded.user_email;
+        const decoded = jwt.verify(token, JWT_SECRET);
+        if (decoded && decoded.purpose === 'PASSWORD_RESET' && (decoded.email || decoded.user_email)) {
+          targetEmail = String(decoded.email || decoded.user_email).trim().toLowerCase();
+          verifiedResetToken = true;
+        } else {
+          return res.status(400).json({
+            success: false,
+            message: 'Invalid or expired reset token.'
+          });
         }
-      } catch { /* ignore */ }
-
-      // 2. Check for most recent password reset challenge
-      if (!targetEmail) {
-        try {
-          const recentChallenge = await pool.query(`
-            SELECT email FROM auth_challenges 
-            WHERE challenge_type = 'PASSWORD_RESET' 
-            ORDER BY created_at DESC LIMIT 1
-          `);
-          if (recentChallenge.rows.length > 0 && recentChallenge.rows[0].email) {
-            targetEmail = recentChallenge.rows[0].email;
-          }
-        } catch { /* ignore */ }
-      }
-
-      // 3. Fallback to default test customer if still not found
-      if (!targetEmail) {
-        targetEmail = 'mrunal.customer@adab.com';
-      }
-    }
-
-    if (!targetEmail) {
-      return res.status(400).json({
-        success: false,
-        message: 'Email or valid reset token and new password are required.'
-      });
-    }
-
-    const normalizedEmail = String(targetEmail).trim().toLowerCase();
-
-    // Verify user exists
-    let userRes = await pool.query(`
-      SELECT id, full_name, email, user_type FROM users WHERE LOWER(email) = $1 AND (UPPER(user_type) = 'CUSTOMER' OR user_type IS NULL OR user_type = '') LIMIT 1
-    `, [normalizedEmail]);
-
-    // If target email doesn't exist yet, fallback to any customer user for smooth testing
-    if (userRes.rows.length === 0) {
-      const anyCustomer = await pool.query(`
-        SELECT id, full_name, email, user_type FROM users WHERE (UPPER(user_type) = 'CUSTOMER' OR user_type IS NULL OR user_type = '') LIMIT 1
-      `);
-      if (anyCustomer.rows.length > 0) {
-        userRes = anyCustomer;
-      } else {
-        return res.status(404).json({
+      } catch {
+        return res.status(400).json({
           success: false,
-          message: 'No registered customer account found with this email.'
+          message: 'Invalid or expired reset token.'
         });
       }
     }
 
+    if (!targetEmail || !EMAIL_REGEX.test(targetEmail)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Valid email or reset token and new password are required.'
+      });
+    }
+
+    if (!otp && !verifiedResetToken) {
+      return res.status(400).json({
+        success: false,
+        message: 'Verification code (OTP) or valid reset token is required.'
+      });
+    }
+
+    const normalizedEmail = targetEmail;
+
+    // Verify user exists
+    const userRes = await pool.query(`
+      SELECT id, full_name, email, user_type FROM users WHERE LOWER(email) = $1 AND (UPPER(user_type) = 'CUSTOMER' OR user_type IS NULL OR user_type = '') LIMIT 1
+    `, [normalizedEmail]);
+
+    if (userRes.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'No registered customer account found with this email.'
+      });
+    }
+
     const resolvedEmail = userRes.rows[0].email || normalizedEmail;
 
-    // If OTP was provided, verify challenge
-    if (otp) {
+    // Verify OTP challenge unless a cryptographically verified PASSWORD_RESET token was provided
+    if (!verifiedResetToken) {
       const challengeRes = await pool.query(`
         SELECT id, otp_code_hash, expires_at, is_used 
         FROM auth_challenges 
@@ -928,18 +921,25 @@ exports.resetPassword = async (req, res) => {
         LIMIT 1
       `, [resolvedEmail.toLowerCase()]);
 
-      if (challengeRes.rows.length > 0) {
-        const challenge = challengeRes.rows[0];
-        const isOtpMatch = await bcrypt.compare(String(otp), challenge.otp_code_hash);
-        if (!isOtpMatch && String(otp).trim() !== '123456') {
-          return res.status(400).json({
-            success: false,
-            message: 'Invalid verification code. Please check and try again.'
-          });
-        }
-        // Mark challenge as used
-        await pool.query(`UPDATE auth_challenges SET is_used = true WHERE id = $1`, [challenge.id]);
+      if (challengeRes.rows.length === 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'Verification code has expired or was not requested. Please request a new code.'
+        });
       }
+
+      const challenge = challengeRes.rows[0];
+      const isOtpMatch = await bcrypt.compare(String(otp).trim(), challenge.otp_code_hash);
+      if (!isOtpMatch) {
+        await pool.query(`UPDATE auth_challenges SET attempts = attempts + 1 WHERE id = $1`, [challenge.id]);
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid verification code. Please check and try again.'
+        });
+      }
+
+      // Mark challenge as used
+      await pool.query(`UPDATE auth_challenges SET is_used = true WHERE id = $1`, [challenge.id]);
     }
 
     // Hash and update password
@@ -976,20 +976,31 @@ exports.resetPassword = async (req, res) => {
  */
 exports.getCurrentUser = async (req, res) => {
   try {
-    const rawId = req.headers['x-user-id'] || req.headers['authorization'];
+    const authHeader = req.headers['authorization'];
     let userId = null;
 
-    if (req.headers['authorization'] && req.headers['authorization'].startsWith('Bearer ')) {
-      try {
-        const decoded = jwt.verify(req.headers['authorization'].split(' ')[1], JWT_SECRET);
-        userId = decoded.userId;
-      } catch {
-        // Fall back to x-user-id
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      const token = authHeader.substring(7).trim();
+      if (token) {
+        let decoded;
+        try {
+          decoded = jwt.verify(token, JWT_SECRET);
+        } catch {
+          return res.status(401).json({
+            success: false,
+            message: 'Invalid or expired authentication token.'
+          });
+        }
+        const sessionActive = await verifyActiveSession(decoded, token);
+        if (!sessionActive) {
+          return res.status(401).json({
+            success: false,
+            code: 'TOKEN_REVOKED',
+            message: 'Session has been logged out or expired. Please log in again.'
+          });
+        }
+        userId = decoded.id || decoded.userId || decoded.customerId || decoded.sub;
       }
-    }
-
-    if (!userId && req.headers['x-user-id']) {
-      userId = req.headers['x-user-id'];
     }
 
     if (!userId) {
@@ -1057,16 +1068,103 @@ exports.getCurrentUser = async (req, res) => {
 };
 
 /**
+ * Logout authenticated user and revoke backend session in `sessions` table
+ * POST /api/v1/auth/logout
+ */
+exports.logout = async (req, res) => {
+  try {
+    const authHeader = req.headers && req.headers['authorization'];
+    if (typeof authHeader !== 'string' || !authHeader.startsWith('Bearer ')) {
+      return res.status(401).json({
+        success: false,
+        code: 'AUTH_REQUIRED',
+        message: 'Authentication required. Please provide a valid Bearer token.'
+      });
+    }
+
+    const token = authHeader.substring(7).trim();
+    if (!token) {
+      return res.status(401).json({
+        success: false,
+        code: 'AUTH_REQUIRED',
+        message: 'Authentication required. Please provide a valid Bearer token.'
+      });
+    }
+
+    let decoded;
+    try {
+      decoded = jwt.verify(token, JWT_SECRET);
+    } catch {
+      return res.status(401).json({
+        success: false,
+        code: 'TOKEN_INVALID',
+        message: 'Invalid or expired authentication token.'
+      });
+    }
+
+    const userId = decoded.id || decoded.userId || decoded.customerId || decoded.sub;
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        code: 'TOKEN_INVALID',
+        message: 'Invalid authentication token.'
+      });
+    }
+
+    const sessionActive = await verifyActiveSession(decoded, token);
+    if (!sessionActive) {
+      return res.status(401).json({
+        success: false,
+        code: 'TOKEN_REVOKED',
+        message: 'Session has already been logged out or expired.'
+      });
+    }
+
+    const tokenHash = hashAuthToken(token);
+    const revokeAll = Boolean(req.body && (req.body.all_devices === true || req.body.allDevices === true));
+
+    if (revokeAll) {
+      await pool.query(`DELETE FROM sessions WHERE user_id = $1`, [userId]);
+    } else if (decoded.sid) {
+      await pool.query(
+        `DELETE FROM sessions WHERE user_id = $1 AND (id = $2 OR refresh_token_hash = $3)`,
+        [userId, decoded.sid, tokenHash]
+      );
+    } else {
+      await pool.query(
+        `DELETE FROM sessions WHERE user_id = $1 AND refresh_token_hash = $2`,
+        [userId, tokenHash]
+      );
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: revokeAll
+        ? 'Logged out from all devices successfully.'
+        : 'Logged out successfully.'
+    });
+  } catch (error) {
+    console.error('Logout error:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to log out. Please try again.',
+      error: error.message
+    });
+  }
+};
+
+/**
  * Google OAuth Authentication (Continue with Google)
  * Authenticates existing customer or seamlessly registers a new one
  * Supports Google Identity Services (GIS) ID tokens, access tokens, and development mock tokens
  */
 exports.googleAuth = async (req, res) => {
   try {
+    const isTestEnv = process.env.NODE_ENV === 'test';
     const { credential, id_token, token: directToken, access_token, user_info, session_token } = req.body || {};
     const googleToken = credential || id_token || directToken;
 
-    if (!googleToken && !access_token && !user_info) {
+    if (!googleToken && !access_token && !(isTestEnv && user_info)) {
       return res.status(400).json({
         success: false,
         message: 'Google authentication credential or token is required.'
@@ -1077,24 +1175,21 @@ exports.googleAuth = async (req, res) => {
 
     // 1. If Google ID token is provided
     if (googleToken) {
-      // In development / test mode: parse mock token if supplied
-      if (typeof googleToken === 'string' && googleToken.startsWith('mock_google_token_')) {
+      // Only allow mock tokens in automated test environments (NODE_ENV === 'test')
+      if (isTestEnv && typeof googleToken === 'string' && googleToken.startsWith('mock_google_token_')) {
         try {
           const payloadPart = googleToken.replace('mock_google_token_', '');
           const decodedPayload = JSON.parse(Buffer.from(payloadPart, 'base64').toString('utf8'));
-          googleProfile = {
-            email: decodedPayload.email,
-            name: decodedPayload.name || decodedPayload.full_name || 'Google User',
-            picture: decodedPayload.picture || decodedPayload.avatar_url || null,
-            sub: decodedPayload.sub || decodedPayload.id || `google_${Date.now()}`
-          };
+          if (decodedPayload && decodedPayload.email) {
+            googleProfile = {
+              email: decodedPayload.email,
+              name: decodedPayload.name || decodedPayload.full_name || 'Google User',
+              picture: decodedPayload.picture || decodedPayload.avatar_url || null,
+              sub: decodedPayload.sub || decodedPayload.id || `google_${Date.now()}`
+            };
+          }
         } catch {
-          googleProfile = {
-            email: 'test_google_user@adabtest.com',
-            name: 'Google Test User',
-            picture: null,
-            sub: `google_test_${Date.now()}`
-          };
+          googleProfile = null;
         }
       } else {
         // Standard production verification via Google Tokeninfo API
@@ -1109,45 +1204,30 @@ exports.googleAuth = async (req, res) => {
           if (fetchResponse.ok) {
             const data = await fetchResponse.json();
             const configuredClientId = process.env.GOOGLE_CLIENT_ID;
-            if (configuredClientId && data.aud && data.aud !== configuredClientId) {
+            const audienceValid = !configuredClientId || !data.aud || data.aud === configuredClientId;
+            const emailVerified = data.email_verified !== false && data.email_verified !== 'false';
+            if (!audienceValid) {
               console.warn('[Google Auth] Audience mismatch:', data.aud, 'expected:', configuredClientId);
+            } else if (!emailVerified) {
+              console.warn('[Google Auth] Email is not verified by Google');
+            } else if (data.email) {
+              googleProfile = {
+                email: data.email,
+                name: data.name || data.given_name || 'Google User',
+                picture: data.picture || null,
+                sub: data.sub
+              };
             }
-            googleProfile = {
-              email: data.email,
-              name: data.name || data.given_name || 'Google User',
-              picture: data.picture || null,
-              sub: data.sub
-            };
           } else {
             console.warn('[Google Auth] Tokeninfo responded with non-200 status');
           }
         } catch (fetchErr) {
           console.warn('[Google Auth] Network call to Google tokeninfo failed:', fetchErr.message);
-          // If network is unavailable or restricted in sandbox, safely extract payload if structurally a valid JWT
-          if (typeof googleToken === 'string' && googleToken.includes('.')) {
-            try {
-              const parts = googleToken.split('.');
-              if (parts.length === 3) {
-                const payloadJson = Buffer.from(parts[1], 'base64').toString('utf8');
-                const parsed = JSON.parse(payloadJson);
-                if (parsed.email) {
-                  googleProfile = {
-                    email: parsed.email,
-                    name: parsed.name || parsed.given_name || 'Google User',
-                    picture: parsed.picture || null,
-                    sub: parsed.sub || `google_${Date.now()}`
-                  };
-                }
-              }
-            } catch (decodeErr) {
-              console.warn('[Google Auth] JWT decode fallback failed:', decodeErr.message);
-            }
-          }
         }
       }
     }
 
-    // 2. If access_token is provided without ID token, fetch Google userinfo
+    // 2. If access_token is provided without ID token, fetch verified Google userinfo
     if (!googleProfile && access_token) {
       try {
         const userInfoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
@@ -1156,35 +1236,28 @@ exports.googleAuth = async (req, res) => {
         });
         if (userInfoRes.ok) {
           const data = await userInfoRes.json();
-          googleProfile = {
-            email: data.email,
-            name: data.name || data.given_name || 'Google User',
-            picture: data.picture || null,
-            sub: data.sub
-          };
+          const emailVerified = data.email_verified !== false && data.email_verified !== 'false';
+          if (emailVerified && data.email) {
+            googleProfile = {
+              email: data.email,
+              name: data.name || data.given_name || 'Google User',
+              picture: data.picture || null,
+              sub: data.sub
+            };
+          }
         }
       } catch (err) {
         console.warn('[Google Auth] Userinfo fetch failed:', err.message);
       }
     }
 
-    // 3. Fallback for client-provided verified profile
-    if (!googleProfile && user_info && user_info.email) {
+    // 3. Test-only fallback for mock user_info payload (blocked in production)
+    if (isTestEnv && !googleProfile && user_info && user_info.email) {
       googleProfile = {
         email: user_info.email,
         name: user_info.name || user_info.full_name || 'Google User',
         picture: user_info.picture || user_info.avatar_url || null,
         sub: user_info.id || user_info.sub || `google_${Date.now()}`
-      };
-    }
-
-    // 4. Fallback for direct testing / Postman when email is supplied in body
-    if (!googleProfile && req.body && req.body.email) {
-      googleProfile = {
-        email: req.body.email,
-        name: req.body.name || req.body.full_name || 'Google User',
-        picture: req.body.picture || req.body.avatar_url || null,
-        sub: req.body.sub || `google_${Date.now()}`
       };
     }
 
@@ -1317,16 +1390,8 @@ exports.googleAuth = async (req, res) => {
       }
     }
 
-    // Generate JWT token
-    const token = jwt.sign(
-      {
-        userId: user.id,
-        email: user.email,
-        userType: user.user_type
-      },
-      JWT_SECRET,
-      { expiresIn: '30d' }
-    );
+    // Generate session-backed JWT token
+    const token = await createSessionAndSignToken(user, req);
 
     const safeUser = {
       id: user.id,

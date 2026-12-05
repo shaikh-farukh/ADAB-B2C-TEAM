@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useCallback, useState, useEffect, useRef } from 'react';
 import { SupportAPI, OrderAPI } from '../services/api';
 
 /**
@@ -25,6 +25,7 @@ export default function HelpSupportView({
   showToast = () => {},
   preselectedOrder = null,
   initialView = 'hub', // 'hub' | 'chat'
+  initialSection = null,
   initialTicketId = null,
   initialTickets = [],
   initialActiveTicket = null,
@@ -95,7 +96,7 @@ export default function HelpSupportView({
   );
 
   // Load tickets and customer orders on mount
-  const refreshTickets = async () => {
+  const refreshTickets = useCallback(async () => {
     try {
       setLoading(true);
       const res = await SupportAPI.getTickets({
@@ -112,18 +113,26 @@ export default function HelpSupportView({
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    refreshTickets();
   }, [statusFilter]);
 
-  // Sync customer orders from parent prop if available
   useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) refreshTickets();
+    });
+    return () => {
+      active = false;
+    };
+  }, [refreshTickets]);
+
+  // Sync customer orders from parent prop if available
+  const [prevOrdersProp, setPrevOrdersProp] = useState(orders);
+  if (orders !== prevOrdersProp) {
+    setPrevOrdersProp(orders);
     if (Array.isArray(orders) && orders.length > 0) {
       setCustomerOrders(orders);
     }
-  }, [orders]);
+  }
 
   // Load customer orders for order-aware ticket dropdown only if not already supplied
   useEffect(() => {
@@ -138,13 +147,6 @@ export default function HelpSupportView({
     }
   }, [orders, customerOrders.length]);
 
-  // If initialTicketId passed, load ticket chat
-  useEffect(() => {
-    if (initialTicketId) {
-      openTicketChat(initialTicketId);
-    }
-  }, [initialTicketId]);
-
   // Scroll to bottom of chat
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -157,7 +159,7 @@ export default function HelpSupportView({
   }, [currentView, activeTicket?.messages]);
 
   // Open ticket conversation view
-  const openTicketChat = async (ticketIdOrObj) => {
+  const openTicketChat = useCallback(async (ticketIdOrObj) => {
     const id = typeof ticketIdOrObj === 'object' ? ticketIdOrObj.id : ticketIdOrObj;
     try {
       setLoadingChat(true);
@@ -179,7 +181,31 @@ export default function HelpSupportView({
     } finally {
       setLoadingChat(false);
     }
-  };
+  }, [showToast]);
+
+  // If initialTicketId passed, load ticket chat
+  useEffect(() => {
+    if (initialTicketId) {
+      let active = true;
+      Promise.resolve().then(() => {
+        if (active) openTicketChat(initialTicketId);
+      });
+      return () => {
+        active = false;
+      };
+    }
+  }, [initialTicketId, openTicketChat]);
+
+  // Scroll to FAQ section when requested from footer FAQs link
+  useEffect(() => {
+    if (initialSection === 'faqs' && currentView === 'hub') {
+      const timer = setTimeout(() => {
+        const el = document.getElementById('sec-faqs');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 100);
+      return () => clearTimeout(timer);
+    }
+  }, [initialSection, currentView]);
 
   // Create ticket submission
   const handleCreateTicketSubmit = async (e) => {
@@ -518,7 +544,7 @@ export default function HelpSupportView({
           </div>
 
           {/* Interactive FAQs matching sec-faq */}
-          <div className="bg-white rounded-2xl p-4 border border-gray-100 shadow-xs space-y-3">
+          <div id="sec-faqs" className="bg-white rounded-2xl p-4 border border-gray-100 shadow-xs space-y-3">
             <div className="flex items-center justify-between pb-1">
               <h3 className="font-extrabold text-sm text-gray-900 flex items-center gap-2">
                 <i className="fa-solid fa-circle-question text-emerald-600"></i>

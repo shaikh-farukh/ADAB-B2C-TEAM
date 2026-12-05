@@ -70,12 +70,10 @@ export default function ReturnsView({
 
   // Status timeline modal
   const [selectedReturnDetail, setSelectedReturnDetail] = useState(null);
-  const [, setLoadingDetail] = useState(false);
 
   // Phase 5 Enterprise States
   const [refundsSummary, setRefundsSummary] = useState(null);
   const [labelModalData, setLabelModalData] = useState(null);
-  const [isLoadingLabel, setIsLoadingLabel] = useState(false);
 
   const [pickupModalReturn, setPickupModalReturn] = useState(null);
   const [pickupDateChoice, setPickupDateChoice] = useState(() => {
@@ -90,7 +88,6 @@ export default function ReturnsView({
   const [isCancellingReturn, setIsCancellingReturn] = useState(false);
 
   const [timelineModalData, setTimelineModalData] = useState(null);
-  const [isLoadingTimeline, setIsLoadingTimeline] = useState(false);
 
   const [disputeModalRefund, setDisputeModalRefund] = useState(null);
   const [disputeReasonChoice, setDisputeReasonChoice] = useState('REFUND_DELAYED');
@@ -170,7 +167,6 @@ export default function ReturnsView({
       // eslint-disable-next-line react-hooks/set-state-in-effect
       fetchOrderEligibility(selectedOrder.id);
     } else {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setEligibilityData(null);
     }
   }, [selectedOrder?.id]);
@@ -271,7 +267,7 @@ export default function ReturnsView({
     }
     showToast('Uploading photo to Cloudinary CDN...', 'info');
     try {
-      const res = await ReturnAPI.uploadImageToCloudinary(file, targetOrder?.id || 'return');
+      const res = await ReturnAPI.uploadImageToCloudinary(file, selectedOrder?.id || 'return');
       const secureUrl = res?.secureUrl || res?.url;
       if (secureUrl) {
         setEvidenceUrl(secureUrl);
@@ -346,14 +342,8 @@ export default function ReturnsView({
     }
   };
 
-  // Cancel return request (legacy shortcut)
-  const handleCancelReturn = async (returnId) => {
-    handleOpenCancelModal({ id: returnId });
-  };
-
   // Phase 5 API 37: Generate and Print Return Shipping Label
   const handleOpenLabelModal = async (returnId) => {
-    setIsLoadingLabel(true);
     try {
       const res = await ReturnAPI.generateLabel(returnId);
       if (res?.data) {
@@ -364,8 +354,6 @@ export default function ReturnsView({
     } catch (err) {
       console.error('Error generating label:', err);
       showToast(`❌ ${err.message || 'Failed to generate return label'}`);
-    } finally {
-      setIsLoadingLabel(false);
     }
   };
 
@@ -426,7 +414,6 @@ export default function ReturnsView({
 
   // Phase 5 API 40: Fetch Chronological Return Status History Timeline
   const handleOpenTimelineModal = async (returnId) => {
-    setIsLoadingTimeline(true);
     try {
       const res = await ReturnAPI.getStatusHistory(returnId);
       if (res?.data) {
@@ -435,8 +422,6 @@ export default function ReturnsView({
     } catch (err) {
       console.error('Error fetching timeline:', err);
       showToast(`❌ ${err.message || 'Failed to load return timeline'}`);
-    } finally {
-      setIsLoadingTimeline(false);
     }
   };
 
@@ -465,22 +450,6 @@ export default function ReturnsView({
       showToast(`❌ ${err.message || 'Failed to raise dispute ticket'}`);
     } finally {
       setIsSubmittingDispute(false);
-    }
-  };
-
-  // View return details
-  const handleViewReturnDetails = async (returnId) => {
-    setLoadingDetail(true);
-    try {
-      const res = await ReturnAPI.getReturnById(returnId);
-      if (res?.data) {
-        setSelectedReturnDetail(res.data);
-      }
-    } catch (err) {
-      console.warn('Could not fetch return details:', err);
-      showToast('⚠️ Could not fetch return details');
-    } finally {
-      setLoadingDetail(false);
     }
   };
 

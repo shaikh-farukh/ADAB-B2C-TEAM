@@ -83,17 +83,7 @@ async function getOrCreateCustomerUser(client, { customerId, customerName, custo
     }
   }
 
-  // 4. Fallback to existing default customer if email is default customer@adab.com or general guest
-  const defaultUserRes = await client.query(
-    `SELECT id, full_name, phone, email FROM users
-     WHERE LOWER(email) = 'customer@adab.com' OR user_type = 'CUSTOMER'
-     ORDER BY created_at ASC LIMIT 1`
-  );
-  if (defaultUserRes.rows.length > 0 && (!emailCandidate || emailCandidate === 'customer@adab.com')) {
-    return defaultUserRes.rows[0];
-  }
-
-  // 5. If truly a new customer without matching record, create a guest user
+  // 4. If truly a new customer without matching record, create a dedicated guest user
   const name = customerName || 'Adab Customer';
   const phoneToInsert = rawPhone && rawPhone.startsWith('+') ? rawPhone : (last10 ? `+91${last10}` : `+91${Math.floor(1000000000 + Math.random() * 9000000000)}`);
   
@@ -134,9 +124,6 @@ async function getOrCreateCustomerUser(client, { customerId, customerName, custo
       );
       if (conflictRes.rows.length > 0) {
         return conflictRes.rows[0];
-      }
-      if (defaultUserRes.rows.length > 0) {
-        return defaultUserRes.rows[0];
       }
     }
     throw err;
@@ -225,11 +212,14 @@ async function createOrderFromCart({
       const reqQty = Number(item.quantity);
       const availableListingStock = Number(listing.stock_qty || 0);
 
-      // Determine effective stock prioritizing inventory available_quantity if tracked > 0, otherwise listing stock_qty
+      // Determine effective stock prioritizing tracked inventory available_quantity (>= 0), otherwise listing stock_qty
       const invRecord = lockedInventoryMap[item.listing_id];
       const invStock =
-        invRecord && invRecord.available_quantity !== null && Number(invRecord.available_quantity) > 0
-          ? Number(invRecord.available_quantity)
+        invRecord &&
+        invRecord.available_quantity !== null &&
+        invRecord.available_quantity !== undefined &&
+        !Number.isNaN(Number(invRecord.available_quantity))
+          ? Math.max(0, Number(invRecord.available_quantity))
           : null;
 
       const effectiveStock = invStock !== null ? invStock : availableListingStock;
