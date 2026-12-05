@@ -1288,7 +1288,7 @@ exports.getBanners = exports.getAdminBanners;
  * Home page merchandising blocks
  */
 exports.getHome = async () => {
-  const [banners, recommended, categories, rawDeals, stores] = await Promise.all([
+  const [adminBanners, recommended, categories, rawDeals, stores] = await Promise.all([
     exports.getAdminBanners(),
     exports.getRecommendedProducts(),
     exports.getCategories(),
@@ -1298,8 +1298,9 @@ exports.getHome = async () => {
 
   const dealsList = Array.isArray(rawDeals) ? rawDeals : (rawDeals?.deals || []);
 
-  // Query active promotional banners dynamically from admin_banners table in PostgreSQL
-  let banners = [];
+  // Query active promotional banners dynamically from admin_banners table in PostgreSQL,
+  // preserving getAdminBanners() fallback banners if no active DB banners exist.
+  let banners = Array.isArray(adminBanners) ? adminBanners : [];
   try {
     const bannersRes = await pool.query(`
       SELECT 
@@ -1308,12 +1309,18 @@ exports.getHome = async () => {
         target_screen, 
         target_url, 
         image_url as image,
+        image_url,
+        image_public_id,
         display_order
       FROM admin_banners
       WHERE is_active = true
+        AND (start_date IS NULL OR start_date <= NOW())
+        AND (end_date IS NULL OR end_date >= NOW())
       ORDER BY display_order ASC, created_at DESC
     `);
-    banners = bannersRes.rows;
+    if (bannersRes.rows && bannersRes.rows.length > 0) {
+      banners = bannersRes.rows;
+    }
   } catch (err) {
     console.warn('Could not query admin_banners:', err.message);
   }

@@ -1,10 +1,78 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api/api';
+import { catalogAPI } from '../services/api';
 import { useNavigate } from 'react-router-dom';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 
 let homeDataCache = {};
 
+const BRAND_PALETTES = [
+  'from-emerald-600 to-green-700',
+  'from-blue-600 to-sky-700',
+  'from-amber-600 to-yellow-700',
+  'from-purple-600 to-indigo-700',
+  'from-rose-600 to-pink-700',
+  'from-teal-600 to-emerald-700',
+  'from-orange-600 to-amber-700',
+  'from-cyan-600 to-blue-700'
+];
+
+function getBrandPalette(name = '') {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return BRAND_PALETTES[Math.abs(hash) % BRAND_PALETTES.length];
+}
+
+function isValidLogoUrl(url) {
+  if (!url || typeof url !== 'string') return false;
+  const lower = url.toLowerCase().trim();
+  if (
+    lower === '' ||
+    lower.includes('placeholder') ||
+    lower.includes('via.placeholder') ||
+    lower === 'null' ||
+    lower === 'undefined'
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function BrandHomeChip({ brand, onClick }) {
+  const [imgFailed, setImgFailed] = useState(!isValidLogoUrl(brand?.logo_url));
+  const name = brand?.name || brand?.slug || 'Brand';
+  const initial = name.trim().charAt(0).toUpperCase();
+  const palette = getBrandPalette(name);
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="group flex flex-col items-center shrink-0 w-20 sm:w-24 focus:outline-none cursor-pointer"
+      title={`Shop ${name} products`}
+    >
+      <div className="w-16 h-16 sm:w-18 sm:h-18 rounded-2xl bg-white border border-gray-200/90 group-hover:border-emerald-500/80 shadow-xs group-hover:shadow-md transition-all duration-200 p-2 flex items-center justify-center overflow-hidden">
+        {!imgFailed && isValidLogoUrl(brand?.logo_url) ? (
+          <img
+            src={brand.logo_url}
+            alt={name}
+            onError={() => setImgFailed(true)}
+            className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-200"
+          />
+        ) : (
+          <div className={`w-full h-full rounded-xl bg-gradient-to-br ${palette} text-white font-black text-xl sm:text-2xl flex items-center justify-center select-none shadow-xs group-hover:scale-105 transition-transform duration-200`}>
+            {initial}
+          </div>
+        )}
+      </div>
+      <span className="text-xs font-bold text-gray-800 group-hover:text-brand-green text-center mt-2 truncate w-full transition">
+        {name}
+      </span>
+    </button>
+  );
+}
 /* =========================================================================
    1. VISUAL CATEGORY CARD (Professional Merchandising - Zero Raw Emojis)
    ========================================================================= */
@@ -446,6 +514,7 @@ export default function HomePage({
   const [activeBannerIdx, setActiveBannerIdx] = useState(0);
   const [recommended, setRecommended] = useState(homeDataCache.recommended || []);
   const [categories, setCategories] = useState(homeDataCache.categories || []);
+  const [brands, setBrands] = useState(homeDataCache.brands || []);
   const [stores, setStores] = useState(homeDataCache.stores || []);
   const [coupons, setCoupons] = useState(homeDataCache.coupons || []);
   const [promotions, setPromotions] = useState(homeDataCache.promotions || []);
@@ -459,6 +528,8 @@ export default function HomePage({
   const [categoriesLoading, setCategoriesLoading] = useState(!homeDataCache.categories);
   const [categoriesError, setCategoriesError] = useState(null);
 
+  const [brandsLoading, setBrandsLoading] = useState(!homeDataCache.brands);
+
   const [dealsLoading, setDealsLoading] = useState(!homeDataCache.promotions);
   const [dealsError, setDealsError] = useState(null);
 
@@ -471,6 +542,7 @@ export default function HomePage({
     banners: Boolean(homeDataCache.banners),
     stores: Boolean(homeDataCache.stores),
     categories: Boolean(homeDataCache.categories),
+    brands: Boolean(homeDataCache.brands),
     deals: Boolean(homeDataCache.promotions),
     recommended: Boolean(homeDataCache.recommended),
     orders: Boolean(homeDataCache.ordersChecked)
@@ -479,6 +551,7 @@ export default function HomePage({
     banners: false,
     stores: false,
     categories: false,
+    brands: false,
     deals: false,
     recommended: false,
     orders: false
@@ -658,6 +731,33 @@ export default function HomePage({
     }
   }, []);
 
+  // Fetch Brands dynamically via GET /api/v1/catalog/brands (API-23)
+  const loadBrands = useCallback(async (force = false) => {
+    if (inFlightRefs.current.brands) return;
+    if (!force && fetchedRefs.current.brands) return;
+    fetchedRefs.current.brands = true;
+    inFlightRefs.current.brands = true;
+    if (force) {
+      delete homeDataCache.brands;
+      setBrandsLoading(true);
+    }
+    try {
+      const res = await catalogAPI.getBrands();
+      if (!isMountedRef.current) return;
+      const list = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : []);
+      homeDataCache.brands = list;
+      setBrands(list);
+    } catch (err) {
+      // Fail silently without breaking the homepage experience
+      fetchedRefs.current.brands = false;
+      if (!isMountedRef.current) return;
+      console.warn('Silent fallback for homepage brands:', err.message);
+    } finally {
+      inFlightRefs.current.brands = false;
+      if (isMountedRef.current) setBrandsLoading(false);
+    }
+  }, []);
+
   const loadActiveOrder = useCallback(async () => {
     // If activeOrder prop or ordersList is provided from App.jsx, reuse directly without fetching
     if (activeOrder !== undefined) {
@@ -727,10 +827,11 @@ export default function HomePage({
     loadBanners(false);
     loadStores(false);
     loadCategories(false);
+    loadBrands(false);
     loadDeals(false);
     loadRecommended(false);
     loadActiveOrder();
-  }, [loadBanners, loadStores, loadCategories, loadDeals, loadRecommended, loadActiveOrder]);
+  }, [loadBanners, loadStores, loadCategories, loadBrands, loadDeals, loadRecommended, loadActiveOrder]);
 
   const lastAddressKeyRef = useRef(null);
   useEffect(() => {
@@ -1240,6 +1341,58 @@ export default function HomePage({
           </div>
         )}
       </div>
+
+      {/* ========================================================
+          5.5. SHOP BY BRAND (Proactive Discovery - API-23)
+      ======================================================== */}
+      {brandsLoading ? (
+        <div>
+          <div className="flex justify-between items-end mb-3">
+            <div>
+              <h2 className="section-title">Shop by Brand</h2>
+              <p className="text-xs text-gray-500 mt-0.5">Popular & verified FMCG brand partners</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3.5 sm:gap-4 overflow-x-auto pb-2 hide-scroll">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="flex flex-col items-center shrink-0 w-20 animate-pulse">
+                <div className="w-16 h-16 sm:w-18 sm:h-18 rounded-2xl bg-gray-200/80 mb-2" />
+                <div className="w-12 h-3 bg-gray-200/80 rounded" />
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : brands.length > 0 ? (
+        <div>
+          <div className="flex justify-between items-end mb-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                <h2 className="section-title">Shop by Brand</h2>
+              </div>
+              <p className="text-xs text-gray-500 mt-0.5">Popular & verified FMCG brand partners</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => go('brands')}
+              className="text-brand-green text-xs font-extrabold hover:underline cursor-pointer flex items-center gap-1"
+            >
+              <span>View All Brands</span>
+              <span>→</span>
+            </button>
+          </div>
+
+          <div className="flex items-center gap-3.5 sm:gap-4 overflow-x-auto pb-2 hide-scroll pt-1">
+            {brands.map((b, idx) => (
+              <BrandHomeChip
+                key={b.id || idx}
+                brand={b}
+                onClick={() => go(`browse?brand=${encodeURIComponent(b.name || b.slug)}`)}
+              />
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       {/* ========================================================
           6. TOP VERIFIED STORES (Popular Local Kiranas)

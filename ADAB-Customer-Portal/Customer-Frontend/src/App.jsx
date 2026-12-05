@@ -24,6 +24,7 @@ import ShopsPage from './pages/ShopsPage';
 import LoginPage from './pages/LoginPage';
 import CategoriesPage from './pages/CategoriesPage';
 import OffersPage from './pages/OffersPage';
+import BrandPage from './pages/BrandPage';
 import GuestAuthGate from './components/GuestAuthGate';
 import ErrorBoundary from './components/ErrorBoundary';
 import { CartAPI, CheckoutAPI, WishlistAPI, OrderAPI, CustomerAPI, RewardAPI, getCurrentUserId, resetSessionToken } from './services/api';
@@ -1455,6 +1456,8 @@ export default function App() {
                 setActiveTab('orders', isFromAccount ? { state: { fromAccount: true } } : undefined);
               } else if (activeTab === 'checkout') {
                 setActiveTab('cart');
+              } else if (activeTab.startsWith('brands/')) {
+                setActiveTab('brands');
               } else if (
                 activeTab === 'orders' ||
                 activeTab === 'wishlist' ||
@@ -1499,6 +1502,10 @@ export default function App() {
               ? 'Local Verified Shops'
               : activeTab === 'browse'
               ? 'Browse Products'
+              : activeTab === 'brands'
+              ? 'All Brands'
+              : activeTab.startsWith('brands/')
+              ? 'Brand Store'
               : activeTab === 'categories'
               ? 'Shop by Category'
               : activeTab === 'notifications'
@@ -1598,6 +1605,15 @@ export default function App() {
             onToggleWishlist={handleToggleWishlist}
             wishlist={wishlist}
             onNavigate={(tab) => setActiveTab(tab)}
+          />
+        )}
+
+        {/* Brand Store & Brands Directory Screen (/brands, /brands/:slug - API-23 & API-24) */}
+        {(activeTab === 'brands' || activeTab.startsWith('brands/')) && (
+          <BrandPage
+            onAddToCart={(listingId, name) => handleAddSampleItem(listingId, name)}
+            onToggleWishlist={handleToggleWishlist}
+            wishlist={wishlist}
           />
         )}
 
@@ -2066,6 +2082,8 @@ export default function App() {
           activeTab !== 'stores' &&
           activeTab !== 'shops' &&
           activeTab !== 'browse' &&
+          activeTab !== 'brands' &&
+          !activeTab.startsWith('brands/') &&
           activeTab !== 'categories' &&
           activeTab !== 'wishlist' &&
           activeTab !== 'account' &&

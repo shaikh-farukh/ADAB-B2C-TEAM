@@ -733,6 +733,8 @@ export const CatalogAPI = {
   getSellerReviews: (id) => apiRequest(`/catalog/sellers/${id}/reviews`)
 };
 
+export const catalogAPI = CatalogAPI;
+
 // Wishlist APIs (Canonical Mahi Spec - Dynamic auth, zero hardcoded IDs)
 export const WishlistAPI = {
   getWishlist: async () => {

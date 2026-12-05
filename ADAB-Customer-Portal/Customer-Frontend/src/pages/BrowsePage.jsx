@@ -4,7 +4,7 @@ import { api } from '../api/api';
 import ProductCard from '../components/ProductCard';
 import { AlertCircle, Filter, RefreshCw, Store, SlidersHorizontal, X } from 'lucide-react';
 
-let browseCategoriesCache = null;
+let browseFiltersCache = null;
 
 export default function BrowsePage({
   onAddToCart,
@@ -23,10 +23,12 @@ export default function BrowsePage({
   const [productsLoaded, setProductsLoaded] = useState(false);
   const [productsError, setProductsError] = useState(null);
   const [totalPages, setTotalPages] = useState(1);
-  const [categoriesList, setCategoriesList] = useState(browseCategoriesCache || []);
-  const [categoriesLoading, setCategoriesLoading] = useState(!browseCategoriesCache);
-  const [categoriesLoaded, setCategoriesLoaded] = useState(Boolean(browseCategoriesCache));
+  const [categoriesList, setCategoriesList] = useState(browseFiltersCache?.categories || []);
+  const [categoriesLoading, setCategoriesLoading] = useState(!browseFiltersCache);
+  const [categoriesLoaded, setCategoriesLoaded] = useState(Boolean(browseFiltersCache));
   const [categoriesError, setCategoriesError] = useState(null);
+  const [brandsList, setBrandsList] = useState(browseFiltersCache?.brands || []);
+  const [priceRangesList, setPriceRangesList] = useState(browseFiltersCache?.priceRanges || []);
   const [storesList, setStoresList] = useState([]);
   const [sellersLoading, setSellersLoading] = useState(true);
   const [sellersLoaded, setSellersLoaded] = useState(false);
@@ -35,8 +37,8 @@ export default function BrowsePage({
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
 
   const isMountedRef = useRef(true);
-  const categoriesFetchedRef = useRef(Boolean(browseCategoriesCache));
-  const categoriesInFlightRef = useRef(false);
+  const filtersFetchedRef = useRef(Boolean(browseFiltersCache));
+  const filtersInFlightRef = useRef(false);
   const sellersFetchedRef = useRef(false);
   const sellersInFlightRef = useRef(false);
   const lastFetchedStoreIdRef = useRef(null);
@@ -87,37 +89,54 @@ export default function BrowsePage({
   const storeId = searchParams.get('store_id') || searchParams.get('storeId') || searchParams.get('store') || selectedStoreId || (selectedStore?.id) || '';
   const storeName = searchParams.get('storeName') || currentStore?.name || '';
   const sortBy = searchParams.get('sortBy') || searchParams.get('sortOrder') || 'relevance';
+  const brand = searchParams.get('brand') || '';
   const minPrice = searchParams.get('minPrice') || '';
   const maxPrice = searchParams.get('maxPrice') || '';
   const page = parseInt(searchParams.get('page')) || 1;
 
-  // Fetch categories dynamically from database with StrictMode-safe guard
-  const fetchCategories = useCallback(async (force = false) => {
-    if (categoriesInFlightRef.current) return;
-    if (!force && categoriesFetchedRef.current) return;
-    categoriesFetchedRef.current = true;
-    categoriesInFlightRef.current = true;
+  // Fetch catalog filter facets dynamically from database (GET /api/v1/catalog/filters)
+  const fetchCatalogFilters = useCallback(async (force = false) => {
+    if (filtersInFlightRef.current) return;
+    if (!force && filtersFetchedRef.current) return;
+    filtersFetchedRef.current = true;
+    filtersInFlightRef.current = true;
     if (force) {
-      browseCategoriesCache = null;
+      browseFiltersCache = null;
       setCategoriesLoading(true);
       setCategoriesError(null);
     }
     try {
-      const res = await api.get('/catalog/categories');
+      const res = await api.get('/catalog/filters');
       if (!isMountedRef.current) return;
-      const cats = res.data?.data ?? res.data;
-      const list = Array.isArray(cats) ? cats : [];
-      browseCategoriesCache = list;
-      setCategoriesList(list);
-      setCategoriesLoaded(true);
-      setCategoriesError(null);
+      const payload = res.data?.data ?? res.data;
+      if (payload) {
+        const cats = Array.isArray(payload.categories) ? payload.categories : [];
+        const brands = Array.isArray(payload.brands) ? payload.brands : [];
+        const ranges = Array.isArray(payload.priceRanges) ? payload.priceRanges : [];
+
+        browseFiltersCache = {
+          categories: cats,
+          brands: brands,
+          priceRanges: ranges
+        };
+        setCategoriesList(cats);
+        setBrandsList(brands);
+        setPriceRangesList(ranges);
+        setCategoriesLoaded(true);
+        setCategoriesError(null);
+      }
     } catch (err) {
-      categoriesFetchedRef.current = false;
+      filtersFetchedRef.current = false;
       if (!isMountedRef.current) return;
-      console.error('Error fetching categories:', err);
-      setCategoriesError(err.response?.data?.message || 'Failed to load categories.');
+      console.error('Error fetching catalog filters:', err);
+      try {
+        const catRes = await api.get('/catalog/categories');
+        const cats = catRes.data?.data ?? catRes.data;
+        if (Array.isArray(cats)) setCategoriesList(cats);
+      } catch {}
+      setCategoriesError(err.response?.data?.message || 'Failed to load filters.');
     } finally {
-      categoriesInFlightRef.current = false;
+      filtersInFlightRef.current = false;
       if (isMountedRef.current) {
         setCategoriesLoading(false);
       }
@@ -126,8 +145,8 @@ export default function BrowsePage({
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchCategories(false);
-  }, [fetchCategories]);
+    fetchCatalogFilters(false);
+  }, [fetchCatalogFilters]);
 
   // Fetch sellers/stores list dynamically from database with StrictMode-safe guard
   const fetchSellers = useCallback(async (force = false) => {
@@ -224,6 +243,7 @@ export default function BrowsePage({
         q,
         selectedCategoriesKey,
         category,
+        brand,
         storeId,
         storeName,
         minPrice,
@@ -231,7 +251,7 @@ export default function BrowsePage({
         sortBy,
         page
       }),
-    [q, selectedCategoriesKey, category, storeId, storeName, minPrice, maxPrice, sortBy, page]
+    [q, selectedCategoriesKey, category, brand, storeId, storeName, minPrice, maxPrice, sortBy, page]
   );
 
   // Fetch products: guarded per query key against StrictMode double-invoke, while refetching whenever filters/query/sort/page change
@@ -255,6 +275,7 @@ export default function BrowsePage({
         } else if (category) {
           params.append('category', category);
         }
+        if (brand) params.append('brand', brand);
 
         if (storeId) {
           params.append('storeId', storeId);
@@ -297,7 +318,7 @@ export default function BrowsePage({
         }
       }
     },
-    [q, selectedCategories, category, storeId, storeName, minPrice, maxPrice, sortBy, page]
+    [q, selectedCategories, category, brand, storeId, storeName, minPrice, maxPrice, sortBy, page]
   );
 
   useEffect(() => {
@@ -476,7 +497,7 @@ export default function BrowsePage({
             <button
               type="button"
               disabled={categoriesLoading}
-              onClick={() => fetchCategories(true)}
+              onClick={() => fetchCatalogFilters(true)}
               className="px-2 py-0.5 bg-white border border-red-200 rounded text-[10px] font-bold text-red-800"
             >
               Retry
@@ -509,8 +530,94 @@ export default function BrowsePage({
         ) : null}
       </div>
 
-      <div>
-        <h3 className="text-[11px] font-bold mb-1.5 uppercase tracking-wider text-gray-500">Price Range (₹)</h3>
+      {/* Brands Filter Section (Loaded dynamically via GET /api/v1/catalog/filters) */}
+      {brandsList.length > 0 && (
+        <div className="pt-2 border-t border-gray-100">
+          <div className="flex items-center justify-between mb-1.5">
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
+              Brands ({brandsList.length})
+            </h3>
+            {brand && (
+              <button
+                type="button"
+                onClick={() => updateFilter('brand', '')}
+                className="text-[10px] font-bold text-brand-green hover:underline cursor-pointer"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+          <div className="space-y-1 max-h-36 overflow-y-auto pr-1 text-xs hide-scroll">
+            {brandsList.map((bName, idx) => {
+              const isChecked = brand.toLowerCase() === bName.toLowerCase();
+              return (
+                <label key={idx} className="flex items-center gap-2 text-xs cursor-pointer select-none py-0.5 hover:text-brand-green transition">
+                  <input
+                    type="checkbox"
+                    className="rounded text-brand-green focus:ring-brand-green w-3.5 h-3.5 accent-[#18753C]"
+                    checked={isChecked}
+                    onChange={() => updateFilter('brand', isChecked ? '' : bName)}
+                  />
+                  <span className={`truncate text-xs ${isChecked ? 'font-bold text-emerald-800' : 'text-gray-600'}`}>{bName}</span>
+                </label>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Dynamic Price Range Presets (Loaded via GET /api/v1/catalog/filters) */}
+      <div className="pt-2 border-t border-gray-100">
+        <div className="flex items-center justify-between mb-1.5">
+          <h3 className="text-[11px] font-bold uppercase tracking-wider text-gray-500">Price Range (₹)</h3>
+          {(minPrice || maxPrice) && (
+            <button
+              type="button"
+              onClick={() => {
+                const newParams = new URLSearchParams(searchParams);
+                newParams.delete('minPrice');
+                newParams.delete('maxPrice');
+                newParams.delete('page');
+                setSearchParams(newParams);
+              }}
+              className="text-[10px] font-bold text-brand-green hover:underline cursor-pointer"
+            >
+              Reset
+            </button>
+          )}
+        </div>
+        {priceRangesList.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 mb-2.5">
+            {priceRangesList.map((pr, idx) => {
+              const isSelected = String(minPrice) === String(pr.min) && String(maxPrice) === String(pr.max);
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => {
+                    const newParams = new URLSearchParams(searchParams);
+                    if (isSelected) {
+                      newParams.delete('minPrice');
+                      newParams.delete('maxPrice');
+                    } else {
+                      newParams.set('minPrice', String(pr.min));
+                      newParams.set('maxPrice', String(pr.max));
+                    }
+                    newParams.delete('page');
+                    setSearchParams(newParams);
+                  }}
+                  className={`text-[10px] px-2.5 py-0.5 rounded-full border transition font-medium cursor-pointer ${
+                    isSelected
+                      ? 'bg-emerald-700 text-white border-emerald-700 font-bold'
+                      : 'bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100'
+                  }`}
+                >
+                  {pr.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
         <div className="flex items-center gap-2">
           <input
             type="number"
