@@ -132,9 +132,17 @@ const CACHE_CONFIG = {
   '/catalog/banners': 60000,
   '/catalog/categories': 60000,
   '/catalog/categories/tree': 60000,
+  '/catalog/brands': 60000,
+  '/catalog/filters': 60000,
+  '/catalog/recommended': 60000,
+  '/catalog/deals': 60000,
+  '/catalog/deals/featured': 60000,
   '/catalog/deals/categories': 60000,
+  '/catalog/search/popular': 60000,
+  '/catalog/search/trending': 60000,
   '/cart/coupons': 30000,
-  '/catalog/search/trending': 60000
+  '/customers/me': 30000,
+  '/customers/me/addresses': 60000
 };
 
 export function clearApiCache(pattern = null) {
@@ -241,6 +249,12 @@ api.request = function customRequest(configOrUrl, maybeConfig) {
     if (url.startsWith('/cart')) {
       clearApiCache('/cart/coupons');
     }
+    if (url.startsWith('/customers/me/addresses')) {
+      clearApiCache('/customers/me/addresses');
+    }
+    if (url.startsWith('/customers/me') || url.startsWith('/checkout') || url.startsWith('/orders') || url.startsWith('/payments')) {
+      clearApiCache('/customers/me');
+    }
     return rawRequest(config);
   }
 
@@ -280,9 +294,19 @@ api.request = function customRequest(configOrUrl, maybeConfig) {
   return requestPromise;
 };
 
-// Ensure api.get explicitly routes through customRequest
+// Ensure all HTTP method shortcuts route through customRequest (cache + deduplication + invalidation)
 api.get = function customGet(url, config) {
   return api.request({ ...(config || {}), method: 'get', url });
 };
+['delete', 'head', 'options'].forEach((methodName) => {
+  api[methodName] = function customNoBody(url, config) {
+    return api.request({ ...(config || {}), method: methodName, url });
+  };
+});
+['post', 'put', 'patch'].forEach((methodName) => {
+  api[methodName] = function customWithBody(url, data, config) {
+    return api.request({ ...(config || {}), method: methodName, url, data });
+  };
+});
 
 export default api;

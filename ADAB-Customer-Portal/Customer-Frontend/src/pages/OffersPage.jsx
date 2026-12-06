@@ -248,12 +248,18 @@ export default function OffersPage({ onAddToCart, onToggleWishlist, wishlist = [
   const handleCopyCode = (code, e) => {
     if (e) e.stopPropagation();
     if (!code) return;
-    navigator.clipboard.writeText(code);
-    setCopiedCode(code);
-    showToast(`Promo code "${code}" copied to clipboard!`);
-    setTimeout(() => {
-      setCopiedCode(prev => prev === code ? null : prev);
-    }, 2500);
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(code).catch(() => {});
+      }
+      setCopiedCode(code);
+      showToast(`Promo code "${code}" copied to clipboard!`);
+      setTimeout(() => {
+        setCopiedCode(prev => prev === code ? null : prev);
+      }, 2500);
+    } catch {
+      // ignore clipboard errors
+    }
   };
 
   // 4. Add to Cart Handler (guarded against double click while in flight)
@@ -272,16 +278,14 @@ export default function OffersPage({ onAddToCart, onToggleWishlist, wishlist = [
     }
   };
 
-  // 5. Wishlist Toggle Handler (guarded against double click while in flight)
+  // 5. Wishlist Toggle Handler (guarded against double click while in flight; App handles toast feedback)
   const handleWishlistClick = async (deal, e) => {
     if (e) e.stopPropagation();
     const targetId = deal.listing_id || deal.id;
     if (!onToggleWishlist || !targetId || pendingWishlistIds[targetId]) return;
     setPendingWishlistIds(prev => ({ ...prev, [targetId]: true }));
     try {
-      const isCurrentlyWishlisted = wishlist.some(w => (w.listing_id || w.id || w) === targetId);
       await onToggleWishlist(targetId);
-      showToast(isCurrentlyWishlisted ? `Removed "${deal.title}" from wishlist` : `Saved "${deal.title}" to wishlist ❤️`);
     } finally {
       if (isMountedRef.current) {
         setPendingWishlistIds(prev => ({ ...prev, [targetId]: false }));
@@ -1070,7 +1074,7 @@ export default function OffersPage({ onAddToCart, onToggleWishlist, wishlist = [
                   </div>
 
                   {/* Modal Action Buttons */}
-                  <div className="pt-2 flex gap-2">
+                  <div className="pt-2 flex flex-wrap gap-2">
                     <button
                       type="button"
                       onClick={async (e) => {
@@ -1078,7 +1082,7 @@ export default function OffersPage({ onAddToCart, onToggleWishlist, wishlist = [
                         handleCloseDealDetails();
                       }}
                       disabled={selectedDealDetail.stock_qty <= 0 || Boolean(pendingCartIds[selectedDealDetail.listing_id || selectedDealDetail.id])}
-                      className={`flex-1 py-3 rounded-2xl text-xs font-black transition flex items-center justify-center gap-1.5 shadow-md cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                      className={`flex-1 min-w-[140px] py-3 rounded-2xl text-xs font-black transition flex items-center justify-center gap-1.5 shadow-md cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                         selectedDealDetail.stock_qty > 0
                           ? 'bg-emerald-600 text-white hover:bg-emerald-700'
                           : 'bg-gray-200 text-gray-400 cursor-not-allowed'
@@ -1090,9 +1094,22 @@ export default function OffersPage({ onAddToCart, onToggleWishlist, wishlist = [
                     <button
                       type="button"
                       onClick={() => {
+                        const targetId = selectedDealDetail.listing_id || selectedDealDetail.id;
                         handleCloseDealDetails();
-                        if (selectedDealDetail.categorySlug) {
-                          navigateTo(`browse?categories=${encodeURIComponent(selectedDealDetail.categoryName || '')}&category=${encodeURIComponent(selectedDealDetail.categorySlug)}`);
+                        if (targetId) {
+                          navigateTo(`product/${targetId}`);
+                        }
+                      }}
+                      className="px-4 py-3 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-2xl text-xs font-extrabold hover:bg-emerald-100 transition cursor-pointer"
+                    >
+                      View Product
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleCloseDealDetails();
+                        if (selectedDealDetail.categorySlug && selectedDealDetail.categorySlug !== 'all-deals') {
+                          navigateTo(`browse?category=${encodeURIComponent(selectedDealDetail.categorySlug)}`);
                         } else {
                           navigateTo('browse');
                         }

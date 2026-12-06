@@ -27,7 +27,7 @@ import OffersPage from './pages/OffersPage';
 import BrandPage from './pages/BrandPage';
 import GuestAuthGate from './components/GuestAuthGate';
 import ErrorBoundary from './components/ErrorBoundary';
-import { CartAPI, CheckoutAPI, WishlistAPI, OrderAPI, CustomerAPI, RewardAPI, getCurrentUserId, getSessionToken, resetSessionToken } from './services/api';
+import { CartAPI, CheckoutAPI, WishlistAPI, OrderAPI, CustomerAPI, getCurrentUserId, getSessionToken, resetSessionToken } from './services/api';
 import { api, clearApiCache } from './api/api';
 
 export default function App() {
@@ -429,17 +429,15 @@ export default function App() {
     if (customerStatsInFlightRef.current) return;
     customerStatsInFlightRef.current = true;
     try {
-      const [profRes, walletRes, rewardsRes] = await Promise.all([
-        CustomerAPI.getProfile().catch(() => null),
-        CustomerAPI.getWallet().catch(() => null),
-        RewardAPI.getRewardsSummary().catch(() => null)
-      ]);
-      if (rewardsRes?.data && typeof rewardsRes.data.points_balance === 'number') {
-        setPoints(rewardsRes.data.points_balance);
-      } else if (profRes?.data && typeof profRes.data.points === 'number') {
-        setPoints(profRes.data.points);
-      }
+      // GET /customers/me already returns points, wallet_balance, and avatar fields in 1 request
+      const profRes = await CustomerAPI.getProfile().catch(() => null);
       if (profRes?.data) {
+        if (typeof profRes.data.points === 'number') {
+          setPoints(profRes.data.points);
+        }
+        if (typeof profRes.data.wallet_balance === 'number') {
+          setWalletBalance(profRes.data.wallet_balance);
+        }
         const rawPic = profRes.data.profile_picture_url || profRes.data.avatarUrl || null;
         const pUrl = typeof rawPic === 'string' && rawPic.trim() && rawPic !== 'null' && rawPic !== 'undefined'
           ? rawPic.trim()
@@ -454,9 +452,6 @@ export default function App() {
           }
           return updated;
         });
-      }
-      if (walletRes?.data && typeof walletRes.data.balance === 'number') {
-        setWalletBalance(walletRes.data.balance);
       }
     } catch (err) {
       console.warn('Could not refresh customer stats:', err.message);
@@ -499,10 +494,18 @@ export default function App() {
   };
 
   useEffect(() => {
+    let ordersTimer = null;
     if (currentUser?.id) {
-      refreshOrders();
       refreshNotifications();
       refreshCustomerStats();
+      // Defer background active-order lookup on non-order views so critical catalog/cart calls finish first
+      if (activeTab === 'orders' || activeTab === 'orderhistory' || activeTab === 'track') {
+        refreshOrders();
+      } else {
+        ordersTimer = setTimeout(() => {
+          if (isMountedRef.current) refreshOrders();
+        }, 900);
+      }
     } else {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setOrdersList([]);
@@ -510,6 +513,9 @@ export default function App() {
       setWalletBalance(0);
       setUnreadNotifications(0);
     }
+    return () => {
+      if (ordersTimer) clearTimeout(ordersTimer);
+    };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser?.id]);
 
@@ -529,12 +535,15 @@ export default function App() {
     refreshCart();
     refreshWishlist();
 
-    // Load initial customer address from database only if user is logged in
+    // Load initial customer address from database only if user is logged in and none is cached locally
     const loadInitialAddress = async () => {
       const storedUser = localStorage.getItem('adab_user');
       if (!currentUser && !storedUser) {
         setSelectedAddress(null);
         try { localStorage.removeItem('adab_selected_address'); } catch { /* ignore */ }
+        return;
+      }
+      if (selectedAddress) {
         return;
       }
       try {
@@ -1368,17 +1377,23 @@ export default function App() {
                 {/* Popular Search Quick Discovery Chips (single horizontal scroll row on mobile) */}
                 <div className="flex items-center gap-1.5 mt-2.5 overflow-x-auto hide-scroll flex-nowrap sm:flex-wrap pb-0.5">
                   <span className="text-[11px] text-green-100 font-bold shrink-0">Popular:</span>
-                  {['Milk & Dairy', 'Fresh Veggies', 'Atta & Staples', 'Balaji Chips', 'Cooking Oil'].map((term) => (
+                  {[
+                    { label: 'Milk & Dairy', path: '/browse?category=dairy-eggs' },
+                    { label: 'Fresh Veggies', path: '/browse?category=fresh-vegetables' },
+                    { label: 'Atta & Staples', path: '/browse?category=pantry-staples' },
+                    { label: 'Balaji Chips', path: '/search?q=Balaji' },
+                    { label: 'Cooking Oil', path: '/browse?category=spices-edible-oils' }
+                  ].map(({ label, path }) => (
                     <button
-                      key={term}
+                      key={label}
                       type="button"
                       onClick={() => {
-                        setSearchQuery(term);
-                        navigate(`/search?q=${encodeURIComponent(term)}`);
+                        setSearchQuery(label);
+                        navigate(path);
                       }}
                       className="px-2.5 py-0.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-[11px] font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
                     >
-                      {term}
+                      {label}
                     </button>
                   ))}
                 </div>
@@ -1411,7 +1426,7 @@ export default function App() {
                   <div className="grid grid-cols-2 gap-2.5">
                     <button
                       type="button"
-                      onClick={() => navigate('/browse?category=Vegetables')}
+                      onClick={() => navigate('/browse?category=fruits-vegetables')}
                       className="bg-white/15 hover:bg-white/25 border border-white/15 rounded-xl p-2.5 text-left transition cursor-pointer flex items-center gap-2"
                     >
                       <span className="text-xl">🥬</span>
@@ -1422,7 +1437,7 @@ export default function App() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => navigate('/browse?category=Dairy')}
+                      onClick={() => navigate('/browse?category=dairy-eggs')}
                       className="bg-white/15 hover:bg-white/25 border border-white/15 rounded-xl p-2.5 text-left transition cursor-pointer flex items-center gap-2"
                     >
                       <span className="text-xl">🥛</span>
@@ -1433,7 +1448,7 @@ export default function App() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => navigate('/browse?category=Atta')}
+                      onClick={() => navigate('/browse?category=pantry-staples')}
                       className="bg-white/15 hover:bg-white/25 border border-white/15 rounded-xl p-2.5 text-left transition cursor-pointer flex items-center gap-2"
                     >
                       <span className="text-xl">🌾</span>
@@ -1570,35 +1585,39 @@ export default function App() {
             ordersList={ordersList}
             storeCount={storeCount}
             onNavigate={(tab, extra) => {
-              if (tab === 'signup' || tab === 'register') {
+              const cleanTab = String(tab || '').replace(/^\/+/, '');
+              if (cleanTab === 'signup' || cleanTab === 'register') {
                 setAuthMode('register');
                 setActiveTab('signup');
-              } else if (tab === 'login') {
+              } else if (cleanTab === 'login') {
                 setAuthMode('login');
                 setActiveTab('login');
-              } else if (tab.startsWith('browse')) {
-                navigate(`/${tab}`);
-              } else if (tab.startsWith('search')) {
-                if (tab.includes('?')) navigate(`/${tab}`);
+              } else if (cleanTab.startsWith('browse')) {
+                navigate(`/${cleanTab}`);
+              } else if (cleanTab.startsWith('search')) {
+                if (cleanTab.includes('?')) navigate(`/${cleanTab}`);
                 else setActiveTab('search');
-              } else if (tab === 'track') {
+              } else if (cleanTab === 'track') {
                 setActiveTab('track');
-              } else if (tab === 'stores' || tab === 'shops') {
+              } else if (cleanTab === 'stores' || cleanTab === 'shops') {
                 if (extra?.storeId) {
-                  navigate(`/stores?store_id=${extra.storeId}`);
-                } else if (tab === 'shops') {
+                  const storeQuery = extra.storeName
+                    ? `?store_id=${encodeURIComponent(extra.storeId)}&storeName=${encodeURIComponent(extra.storeName)}`
+                    : `?store_id=${encodeURIComponent(extra.storeId)}`;
+                  navigate(`/browse${storeQuery}`);
+                } else if (cleanTab === 'shops') {
                   navigate('/shops');
                 } else {
                   navigate('/stores');
                 }
-              } else if (tab === 'offers') {
+              } else if (cleanTab === 'offers') {
                 setActiveTab('offers');
-              } else if (tab === 'cart') {
+              } else if (cleanTab === 'cart') {
                 setActiveTab('cart');
-              } else if (tab === 'orders') {
+              } else if (cleanTab === 'orders') {
                 setActiveTab('orders');
               } else {
-                setActiveTab(tab);
+                setActiveTab(cleanTab);
               }
             }}
           />
@@ -1627,7 +1646,9 @@ export default function App() {
           <ShopsPage
             selectedAddress={selectedAddress}
             onNavigate={(tab) => {
-              setActiveTab(tab);
+              const cleanTab = String(tab || '').replace(/^\/+/, '');
+              if (cleanTab.startsWith('browse')) navigate(`/${cleanTab}`);
+              else setActiveTab(cleanTab);
             }}
           />
         )}

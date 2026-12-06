@@ -504,7 +504,7 @@ export default function PointsView({
               <div className="bg-white/80 rounded-xl p-3 border border-emerald-100 space-y-1">
                 <div className="font-extrabold text-emerald-950 flex items-center gap-1.5">
                   <i className="fa-solid fa-bag-shopping text-emerald-700 text-[11px]"></i>
-                  <span>Earn on Every Purchase</span>
+                  <span>Earn on Every Purchase:</span>
                 </div>
                 <p className="text-[11px] text-emerald-900/90 leading-relaxed">
                   Earn ~1 point for every ₹100 spent on delivered neighborhood orders.
@@ -514,7 +514,7 @@ export default function PointsView({
               <div className="bg-white/80 rounded-xl p-3 border border-emerald-100 space-y-1">
                 <div className="font-extrabold text-emerald-950 flex items-center gap-1.5">
                   <i className="fa-solid fa-indian-rupee-sign text-amber-600 text-[11px]"></i>
-                  <span>Direct Value</span>
+                  <span>Direct Value:</span>
                 </div>
                 <p className="text-[11px] text-emerald-900/90 leading-relaxed">
                   1 reward point = ₹1 direct reduction on your order checkout total.
@@ -524,7 +524,7 @@ export default function PointsView({
               <div className="bg-white/80 rounded-xl p-3 border border-emerald-100 space-y-1">
                 <div className="font-extrabold text-emerald-950 flex items-center gap-1.5">
                   <i className="fa-solid fa-bolt text-emerald-700 text-[11px]"></i>
-                  <span>Instant Redemption</span>
+                  <span>Instant Redemption:</span>
                 </div>
                 <p className="text-[11px] text-emerald-900/90 leading-relaxed">
                   Apply up to 50% of your total order amount using available reward points.
@@ -534,7 +534,7 @@ export default function PointsView({
               <div className="bg-white/80 rounded-xl p-3 border border-emerald-100 space-y-1">
                 <div className="font-extrabold text-emerald-950 flex items-center gap-1.5">
                   <i className="fa-solid fa-crown text-amber-500 text-[11px]"></i>
-                  <span>Tier Progression</span>
+                  <span>Tier Progression:</span>
                 </div>
                 <p className="text-[11px] text-emerald-900/90 leading-relaxed">
                   Reach 500 lifetime points for Silver (1.25x) and 2,000 for Gold (1.5x &amp; Free Delivery).

@@ -142,4 +142,46 @@ describe('Customer Portal API Optimization & In-Flight Deduplication', () => {
     expect(directCoupons.data.status).toBe('success');
     expect(networkCallCount).toBe(1);
   });
+
+  it('6. Caches /catalog/deals and /catalog/brands across Home, Offers, and Brands navigation', async () => {
+    let dealsCalls = 0;
+    let brandsCalls = 0;
+
+    api.defaults.adapter = async (config) => {
+      if (String(config.url).includes('/catalog/deals')) {
+        dealsCalls++;
+        return { status: 200, statusText: 'OK', headers: {}, config, data: { success: true, data: [{ id: 'deal-1' }] } };
+      }
+      brandsCalls++;
+      return { status: 200, statusText: 'OK', headers: {}, config, data: { success: true, data: [{ id: 'brand-1', slug: 'amul' }] } };
+    };
+
+    await api.get('/catalog/deals');
+    await api.get('/catalog/deals');
+    await api.get('/catalog/brands');
+    await api.get('/catalog/brands');
+
+    expect(dealsCalls).toBe(1);
+    expect(brandsCalls).toBe(1);
+  });
+
+  it('7. Invalidates /customers/me/addresses cache automatically after address mutation', async () => {
+    let getCalls = 0;
+
+    api.defaults.adapter = async (config) => {
+      if ((config.method || 'GET').toUpperCase() === 'GET') {
+        getCalls++;
+        return { status: 200, statusText: 'OK', headers: {}, config, data: { status: 'success', data: [{ id: 'addr-1' }] } };
+      }
+      return { status: 201, statusText: 'Created', headers: {}, config, data: { status: 'success', data: { id: 'addr-2' } } };
+    };
+
+    await api.get('/customers/me/addresses');
+    await api.get('/customers/me/addresses');
+    expect(getCalls).toBe(1);
+
+    await api.post('/customers/me/addresses', { city: 'Ahmedabad' });
+    await api.get('/customers/me/addresses');
+    expect(getCalls).toBe(2);
+  });
 });

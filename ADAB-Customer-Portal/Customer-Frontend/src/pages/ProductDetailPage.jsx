@@ -346,7 +346,7 @@ export default function ProductDetailPage({ onAddToCart, onToggleWishlist, wishl
           {/* Seller Header & Rating Badge */}
           <div className="flex items-center justify-between gap-2 mb-2">
             <span
-              onClick={() => product.store_id && navigate(`/stores?store_id=${product.store_id}`)}
+              onClick={() => product.store_id && navigate(`/browse?store_id=${encodeURIComponent(product.store_id)}&storeName=${encodeURIComponent(product.sellerName || '')}`)}
               className={`inline-flex items-center gap-1.5 px-3 py-1 bg-green-50 text-brand-green text-xs font-bold rounded-full uppercase tracking-wider border border-green-200 ${product.store_id ? 'hover:underline cursor-pointer' : ''}`}
             >
               <Store className="w-3 h-3" />
@@ -370,8 +370,8 @@ export default function ProductDetailPage({ onAddToCart, onToggleWishlist, wishl
                   <span className="bg-amber-200/80 text-amber-900 text-[9px] font-black px-1.5 py-0.5 rounded uppercase tracking-wider">Verified Origin</span>
                 </div>
                 <p className="text-amber-900/90 mt-1 leading-relaxed">
-                  Manufactured / Sourced by: <strong 
-                    onClick={() => product.originalStoreId && navigate(`/stores?store_id=${product.originalStoreId}`)}
+                  Manufactured / Sourced by: <strong
+                    onClick={() => product.originalStoreId && navigate(`/browse?store_id=${encodeURIComponent(product.originalStoreId)}&storeName=${encodeURIComponent(product.originalSellerName || '')}`)}
                     className={`font-black underline ${product.originalStoreId ? 'hover:text-amber-700 cursor-pointer' : ''}`}
                   >{product.originalSellerName}</strong>
                   {product.originalSellerCity ? ` (${product.originalSellerCity})` : ''} • Retailing & Delivered by: <strong className="font-black">{product.sellerName}</strong>
@@ -559,7 +559,7 @@ export default function ProductDetailPage({ onAddToCart, onToggleWishlist, wishl
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <h4
-                      onClick={() => seller.store_id && navigate(`/stores?store_id=${seller.store_id}`)}
+                      onClick={() => seller.store_id && navigate(`/browse?store_id=${encodeURIComponent(seller.store_id)}&storeName=${encodeURIComponent(seller.store_name || '')}`)}
                       className={`font-extrabold text-sm text-gray-900 ${seller.store_id ? 'hover:text-brand-green hover:underline cursor-pointer' : ''}`}
                     >
                       {seller.store_name}
@@ -630,7 +630,10 @@ export default function ProductDetailPage({ onAddToCart, onToggleWishlist, wishl
                   {frequentlyBought.bundleItems.map((item) => (
                     <React.Fragment key={item.id}>
                       <span className="text-emerald-700 font-black text-lg">+</span>
-                      <div className="flex items-center gap-2.5 bg-white border border-gray-200/90 rounded-2xl p-2.5 pr-3.5 shadow-2xs">
+                      <div
+                        onClick={() => navigate(`/product/${item.id}`)}
+                        className="flex items-center gap-2.5 bg-white border border-gray-200/90 hover:border-emerald-400 rounded-2xl p-2.5 pr-3.5 shadow-2xs cursor-pointer transition"
+                      >
                         <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-700 font-black text-sm shrink-0">
                           <ShoppingCart className="w-5 h-5" />
                         </div>

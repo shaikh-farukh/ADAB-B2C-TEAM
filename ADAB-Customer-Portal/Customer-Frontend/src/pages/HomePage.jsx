@@ -824,18 +824,26 @@ export default function HomePage({
   }, [selectedAddress, loadStores]);
 
   const go = (path, extra) => {
+    const cleanPath = String(path || '').replace(/^\/+/, '');
     if (onNavigate) {
-      onNavigate(path, extra);
+      onNavigate(cleanPath, extra);
+    } else if (extra?.storeId) {
+      navigate(`/browse?store_id=${encodeURIComponent(extra.storeId)}${extra.storeName ? `&storeName=${encodeURIComponent(extra.storeName)}` : ''}`);
     } else {
-      navigate('/' + path + (extra?.storeId ? `?store_id=${extra.storeId}` : ''));
+      navigate('/' + cleanPath);
     }
   };
 
   const copyCouponCode = (code) => {
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText(code);
+    if (!code) return;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(code).catch(() => {});
+      }
       setCopiedCoupon(code);
       setTimeout(() => setCopiedCoupon(null), 2500);
+    } catch {
+      // ignore clipboard restrictions
     }
   };
 
@@ -877,7 +885,13 @@ export default function HomePage({
                     if (banner.target_url) {
                       window.open(banner.target_url, '_blank', 'noopener,noreferrer');
                     } else if (banner.target_screen) {
-                      go(banner.target_screen);
+                      if (/^https?:\/\//i.test(banner.target_screen)) {
+                        window.open(banner.target_screen, '_blank', 'noopener,noreferrer');
+                      } else {
+                        go(banner.target_screen);
+                      }
+                    } else {
+                      go('offers');
                     }
                   }}
                 >
@@ -1395,7 +1409,7 @@ export default function HomePage({
               <BrandHomeChip
                 key={b.id || idx}
                 brand={b}
-                onClick={() => go(`browse?brand=${encodeURIComponent(b.name || b.slug)}`)}
+                onClick={() => go(`brands/${encodeURIComponent(b.slug || b.name)}`)}
               />
             ))}
           </div>

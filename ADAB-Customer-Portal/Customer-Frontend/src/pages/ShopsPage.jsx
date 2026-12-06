@@ -212,7 +212,7 @@ export default function ShopsPage({ onNavigate, selectedAddress }) {
                 {paginatedStores.map((shop) => (
                   <div
                     key={shop.id}
-                    onClick={() => onNavigate(`browse?storeId=${shop.id}&storeName=${encodeURIComponent(shop.name)}`)}
+                    onClick={() => onNavigate(`browse?store_id=${encodeURIComponent(shop.id)}&storeName=${encodeURIComponent(shop.name)}`)}
                     className="group bg-white rounded-2xl border border-gray-200/80 hover:border-emerald-500/50 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 overflow-hidden cursor-pointer flex flex-col justify-between shadow-2xs"
                   >
                     <div>
