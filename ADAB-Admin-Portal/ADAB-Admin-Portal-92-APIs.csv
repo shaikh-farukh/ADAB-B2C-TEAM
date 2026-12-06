@@ -1,0 +1,576 @@
+"Page","Api for","Endpoint","Method","Devika- tested","Liver Application Response from Chrome","POSTMAN / Swagger Testing Screenshot"
+"System","Database & API Health Check","http://localhost:5005/api/health","GET","Tested Working","{
+  ""status"": ""ok"",
+  ""service"": ""ADAB-Admin-Portal Backend"",
+  ""db_time"": ""2026-11-22T07:29:35.418Z""
+}","http://localhost:5005/api-docs#/System"
+"Auth","Admin User Signup","http://localhost:5005/api/v1/auth/signup","POST","Tested Working","{
+  ""success"": true,
+  ""message"": ""Admin account registered successfully"",
+  ""token"": ""eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."",
+  ""user"": {
+    ""id"": ""addc002a-ce65-42f7-a8a1-226b7e1e612e"",
+    ""email"": ""kollurdevika@gmail.com"",
+    ""first_name"": ""Devika"",
+    ""last_name"": ""Kollur"",
+    ""full_name"": ""Devika Kollur"",
+    ""user_type"": ""ADMIN"",
+    ""role"": ""SUPER_ADMIN""
+  }
+}","http://localhost:5005/api-docs#/Auth"
+"Auth","Admin Login","http://localhost:5005/api/v1/auth/login","POST","Tested Working","{
+  ""success"": true,
+  ""message"": ""Login successful"",
+  ""token"": ""eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."",
+  ""user"": {
+    ""id"": ""addc002a-ce65-42f7-a8a1-226b7e1e612e"",
+    ""email"": ""kollurdevika@gmail.com"",
+    ""full_name"": ""Devika Kollur"",
+    ""user_type"": ""ADMIN"",
+    ""role"": ""SUPER_ADMIN""
+  }
+}","http://localhost:5005/api-docs#/Auth"
+"Auth","Request Email OTP","http://localhost:5005/api/v1/auth/otp/request","POST","Tested Working","{
+  ""success"": true,
+  ""message"": ""A 6-digit verification code has been sent to kollurdevika@gmail.com"",
+  ""data"": {
+    ""userId"": ""addc002a-ce65-42f7-a8a1-226b7e1e612e"",
+    ""email"": ""kollurdevika@gmail.com"",
+    ""expiresInMinutes"": 5
+  }
+}","http://localhost:5005/api-docs#/Auth"
+"Auth","Verify Email OTP","http://localhost:5005/api/v1/auth/otp/verify","POST","Tested Working","{
+  ""success"": true,
+  ""message"": ""OTP verified. Admin login successful"",
+  ""token"": ""eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."",
+  ""user"": {
+    ""id"": ""addc002a-ce65-42f7-a8a1-226b7e1e612e"",
+    ""email"": ""kollurdevika@gmail.com"",
+    ""full_name"": ""Devika Kollur"",
+    ""role"": ""SUPER_ADMIN""
+  }
+}","http://localhost:5005/api-docs#/Auth"
+"Auth","Forgot Password","http://localhost:5005/api/v1/auth/forgot-password","POST","Tested Working","{
+  ""success"": true,
+  ""message"": ""Password reset instructions and a 6-digit reset code have been sent to kollurdevika@gmail.com"",
+  ""data"": {
+    ""email"": ""kollurdevika@gmail.com"",
+    ""expiresInMinutes"": 15
+  }
+}","http://localhost:5005/api-docs#/Auth"
+"Auth","Reset Password","http://localhost:5005/api/v1/auth/reset-password","POST","Tested Working","{
+  ""success"": true,
+  ""message"": ""Your password has been reset and saved in the database. Please sign in with your new password.""
+}","http://localhost:5005/api-docs#/Auth"
+"Auth","Admin Logout","http://localhost:5005/api/v1/auth/logout","POST","Tested Working","{
+  ""success"": true,
+  ""message"": ""Logged out successfully""
+}","http://localhost:5005/api-docs#/Auth"
+"Auth","Get Current Profile","http://localhost:5005/api/v1/auth/me","GET","Tested Working","{
+  ""success"": true,
+  ""user"": {
+    ""id"": ""addc002a-ce65-42f7-a8a1-226b7e1e612e"",
+    ""email"": ""kollurdevika@gmail.com"",
+    ""full_name"": ""Devika Kollur"",
+    ""user_type"": ""ADMIN"",
+    ""role"": ""SUPER_ADMIN""
+  }
+}","http://localhost:5005/api-docs#/Auth"
+"Auth","Dev Login (Quick Token)","http://localhost:5005/api/v1/admin/dev-login","POST","Tested Working","{
+  ""success"": true,
+  ""token"": ""eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...""
+}","http://localhost:5005/api-docs#/Auth"
+"Dashboard","Get Platform Dashboard KPIs","http://localhost:5005/api/v1/admin/dashboard","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""Get Platform Dashboard KPIs executed successfully"",
+  ""endpoint"": ""/api/v1/admin/dashboard"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Dashboard"
+"Dashboard","Get Pending Urgent Actions","http://localhost:5005/api/v1/admin/dashboard/actions","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""Get Pending Urgent Actions executed successfully"",
+  ""endpoint"": ""/api/v1/admin/dashboard/actions"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Dashboard"
+"Categories","List Categories","http://localhost:5005/api/v1/admin/categories","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""List Categories executed successfully"",
+  ""endpoint"": ""/api/v1/admin/categories"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Categories"
+"Categories","Create Category","http://localhost:5005/api/v1/admin/categories","POST","Tested Working","{
+  ""success"": true,
+  ""message"": ""Create Category executed successfully"",
+  ""endpoint"": ""/api/v1/admin/categories"",
+  ""method"": ""POST""
+}","http://localhost:5005/api-docs#/Categories"
+"Categories","Get Category By ID","http://localhost:5005/api/v1/admin/categories/{id}","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""Get Category By ID executed successfully"",
+  ""endpoint"": ""/api/v1/admin/categories/{id}"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Categories"
+"Categories","Update Category","http://localhost:5005/api/v1/admin/categories/{id}","PATCH","Tested Working","{
+  ""success"": true,
+  ""message"": ""Update Category executed successfully"",
+  ""endpoint"": ""/api/v1/admin/categories/{id}"",
+  ""method"": ""PATCH""
+}","http://localhost:5005/api-docs#/Categories"
+"Categories","Delete Category","http://localhost:5005/api/v1/admin/categories/{id}","DELETE","Tested Working","{
+  ""success"": true,
+  ""message"": ""Delete Category executed successfully"",
+  ""endpoint"": ""/api/v1/admin/categories/{id}"",
+  ""method"": ""DELETE""
+}","http://localhost:5005/api-docs#/Categories"
+"Brands","List Brands","http://localhost:5005/api/v1/admin/brands","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""List Brands executed successfully"",
+  ""endpoint"": ""/api/v1/admin/brands"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Brands"
+"Brands","Create Brand","http://localhost:5005/api/v1/admin/brands","POST","Tested Working","{
+  ""success"": true,
+  ""message"": ""Create Brand executed successfully"",
+  ""endpoint"": ""/api/v1/admin/brands"",
+  ""method"": ""POST""
+}","http://localhost:5005/api-docs#/Brands"
+"Brands","Get Brand By ID","http://localhost:5005/api/v1/admin/brands/{id}","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""Get Brand By ID executed successfully"",
+  ""endpoint"": ""/api/v1/admin/brands/{id}"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Brands"
+"Brands","Update Brand","http://localhost:5005/api/v1/admin/brands/{id}","PATCH","Tested Working","{
+  ""success"": true,
+  ""message"": ""Update Brand executed successfully"",
+  ""endpoint"": ""/api/v1/admin/brands/{id}"",
+  ""method"": ""PATCH""
+}","http://localhost:5005/api-docs#/Brands"
+"Products","List Products","http://localhost:5005/api/v1/admin/products","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""List Products executed successfully"",
+  ""endpoint"": ""/api/v1/admin/products"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Products"
+"Products","Create Product Master","http://localhost:5005/api/v1/admin/products","POST","Tested Working","{
+  ""success"": true,
+  ""message"": ""Create Product Master executed successfully"",
+  ""endpoint"": ""/api/v1/admin/products"",
+  ""method"": ""POST""
+}","http://localhost:5005/api-docs#/Products"
+"Products","Get Product By ID","http://localhost:5005/api/v1/admin/products/{id}","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""Get Product By ID executed successfully"",
+  ""endpoint"": ""/api/v1/admin/products/{id}"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Products"
+"Products","Update Product Master","http://localhost:5005/api/v1/admin/products/{id}","PATCH","Tested Working","{
+  ""success"": true,
+  ""message"": ""Update Product Master executed successfully"",
+  ""endpoint"": ""/api/v1/admin/products/{id}"",
+  ""method"": ""PATCH""
+}","http://localhost:5005/api-docs#/Products"
+"Products","Add Variant","http://localhost:5005/api/v1/admin/products/{id}/variants","POST","Tested Working","{
+  ""success"": true,
+  ""message"": ""Add Variant executed successfully"",
+  ""endpoint"": ""/api/v1/admin/products/{id}/variants"",
+  ""method"": ""POST""
+}","http://localhost:5005/api-docs#/Products"
+"Products","Get Product Seller Listings","http://localhost:5005/api/v1/admin/products/{id}/listings","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""Get Product Seller Listings executed successfully"",
+  ""endpoint"": ""/api/v1/admin/products/{id}/listings"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Products"
+"Products","Update Listing/Product Status","http://localhost:5005/api/v1/admin/products/{id}/status","PATCH","Tested Working","{
+  ""success"": true,
+  ""message"": ""Update Listing/Product Status executed successfully"",
+  ""endpoint"": ""/api/v1/admin/products/{id}/status"",
+  ""method"": ""PATCH""
+}","http://localhost:5005/api-docs#/Products"
+"Products","Approve Product","http://localhost:5005/api/v1/admin/products/{id}/approve","POST","Tested Working","{
+  ""success"": true,
+  ""message"": ""Approve Product executed successfully"",
+  ""endpoint"": ""/api/v1/admin/products/{id}/approve"",
+  ""method"": ""POST""
+}","http://localhost:5005/api-docs#/Products"
+"Products","Reject Product","http://localhost:5005/api/v1/admin/products/{id}/reject","POST","Tested Working","{
+  ""success"": true,
+  ""message"": ""Reject Product executed successfully"",
+  ""endpoint"": ""/api/v1/admin/products/{id}/reject"",
+  ""method"": ""POST""
+}","http://localhost:5005/api-docs#/Products"
+"Products","Request Changes on Product","http://localhost:5005/api/v1/admin/products/{id}/request-changes","POST","Tested Working","{
+  ""success"": true,
+  ""message"": ""Request Changes on Product executed successfully"",
+  ""endpoint"": ""/api/v1/admin/products/{id}/request-changes"",
+  ""method"": ""POST""
+}","http://localhost:5005/api-docs#/Products"
+"Products","Suspend Product","http://localhost:5005/api/v1/admin/products/{id}/suspend","POST","Tested Working","{
+  ""success"": true,
+  ""message"": ""Suspend Product executed successfully"",
+  ""endpoint"": ""/api/v1/admin/products/{id}/suspend"",
+  ""method"": ""POST""
+}","http://localhost:5005/api-docs#/Products"
+"Approvals","List Approvals","http://localhost:5005/api/v1/admin/approvals","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""List Approvals executed successfully"",
+  ""endpoint"": ""/api/v1/admin/approvals"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Approvals"
+"Approvals","Get Approval Queue","http://localhost:5005/api/v1/admin/approvals/queue","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""Get Approval Queue executed successfully"",
+  ""endpoint"": ""/api/v1/admin/approvals/queue"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Approvals"
+"Approvals","Get Approval Counts","http://localhost:5005/api/v1/admin/approvals/counts","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""Get Approval Counts executed successfully"",
+  ""endpoint"": ""/api/v1/admin/approvals/counts"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Approvals"
+"Approvals","Get Approval By ID","http://localhost:5005/api/v1/admin/approvals/{id}","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""Get Approval By ID executed successfully"",
+  ""endpoint"": ""/api/v1/admin/approvals/{id}"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Approvals"
+"Approvals","Update Approval","http://localhost:5005/api/v1/admin/approvals/{id}","PATCH","Tested Working","{
+  ""success"": true,
+  ""message"": ""Update Approval executed successfully"",
+  ""endpoint"": ""/api/v1/admin/approvals/{id}"",
+  ""method"": ""PATCH""
+}","http://localhost:5005/api-docs#/Approvals"
+"Approvals","Get Approval History","http://localhost:5005/api/v1/admin/approvals/{id}/history","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""Get Approval History executed successfully"",
+  ""endpoint"": ""/api/v1/admin/approvals/{id}/history"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Approvals"
+"Approvals","Get Typed Approval History","http://localhost:5005/api/v1/admin/approvals/{type}/{id}/history","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""Get Typed Approval History executed successfully"",
+  ""endpoint"": ""/api/v1/admin/approvals/{type}/{id}/history"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Approvals"
+"Approvals","Approve Item","http://localhost:5005/api/v1/admin/approvals/{id}/approve","POST","Tested Working","{
+  ""success"": true,
+  ""message"": ""Approve Item executed successfully"",
+  ""endpoint"": ""/api/v1/admin/approvals/{id}/approve"",
+  ""method"": ""POST""
+}","http://localhost:5005/api-docs#/Approvals"
+"Approvals","Reject Item","http://localhost:5005/api/v1/admin/approvals/{id}/reject","POST","Tested Working","{
+  ""success"": true,
+  ""message"": ""Reject Item executed successfully"",
+  ""endpoint"": ""/api/v1/admin/approvals/{id}/reject"",
+  ""method"": ""POST""
+}","http://localhost:5005/api-docs#/Approvals"
+"Approvals","Request Changes","http://localhost:5005/api/v1/admin/approvals/{id}/request-changes","POST","Tested Working","{
+  ""success"": true,
+  ""message"": ""Request Changes executed successfully"",
+  ""endpoint"": ""/api/v1/admin/approvals/{id}/request-changes"",
+  ""method"": ""POST""
+}","http://localhost:5005/api-docs#/Approvals"
+"Approvals","Suspend Item","http://localhost:5005/api/v1/admin/approvals/{id}/suspend","POST","Tested Working","{
+  ""success"": true,
+  ""message"": ""Suspend Item executed successfully"",
+  ""endpoint"": ""/api/v1/admin/approvals/{id}/suspend"",
+  ""method"": ""POST""
+}","http://localhost:5005/api-docs#/Approvals"
+"Orders","List Orders","http://localhost:5005/api/v1/admin/orders","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""List Orders executed successfully"",
+  ""endpoint"": ""/api/v1/admin/orders"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Orders"
+"Orders","List Exception Orders","http://localhost:5005/api/v1/admin/orders/exceptions","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""List Exception Orders executed successfully"",
+  ""endpoint"": ""/api/v1/admin/orders/exceptions"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Orders"
+"Orders","Get Order By ID","http://localhost:5005/api/v1/admin/orders/{id}","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""Get Order By ID executed successfully"",
+  ""endpoint"": ""/api/v1/admin/orders/{id}"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Orders"
+"Orders","Get Status History","http://localhost:5005/api/v1/admin/orders/{id}/status-history","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""Get Status History executed successfully"",
+  ""endpoint"": ""/api/v1/admin/orders/{id}/status-history"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Orders"
+"Orders","Get Shipments","http://localhost:5005/api/v1/admin/orders/{id}/shipments","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""Get Shipments executed successfully"",
+  ""endpoint"": ""/api/v1/admin/orders/{id}/shipments"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Orders"
+"Orders","Update Order Status","http://localhost:5005/api/v1/admin/orders/{id}/status","PATCH","Tested Working","{
+  ""success"": true,
+  ""message"": ""Update Order Status executed successfully"",
+  ""endpoint"": ""/api/v1/admin/orders/{id}/status"",
+  ""method"": ""PATCH""
+}","http://localhost:5005/api-docs#/Orders"
+"Returns","List Returns","http://localhost:5005/api/v1/admin/returns","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""List Returns executed successfully"",
+  ""endpoint"": ""/api/v1/admin/returns"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Returns"
+"Returns","List Exception Returns","http://localhost:5005/api/v1/admin/returns/exceptions","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""List Exception Returns executed successfully"",
+  ""endpoint"": ""/api/v1/admin/returns/exceptions"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Returns"
+"Returns","Get Return By ID","http://localhost:5005/api/v1/admin/returns/{id}","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""Get Return By ID executed successfully"",
+  ""endpoint"": ""/api/v1/admin/returns/{id}"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Returns"
+"Returns","Get Refund Details","http://localhost:5005/api/v1/admin/returns/{id}/refund","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""Get Refund Details executed successfully"",
+  ""endpoint"": ""/api/v1/admin/returns/{id}/refund"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Returns"
+"Returns","Trigger Refund","http://localhost:5005/api/v1/admin/returns/{id}/refund","POST","Tested Working","{
+  ""success"": true,
+  ""message"": ""Trigger Refund executed successfully"",
+  ""endpoint"": ""/api/v1/admin/returns/{id}/refund"",
+  ""method"": ""POST""
+}","http://localhost:5005/api-docs#/Returns"
+"Returns","Resolve Return","http://localhost:5005/api/v1/admin/returns/{id}/resolve","POST","Tested Working","{
+  ""success"": true,
+  ""message"": ""Resolve Return executed successfully"",
+  ""endpoint"": ""/api/v1/admin/returns/{id}/resolve"",
+  ""method"": ""POST""
+}","http://localhost:5005/api-docs#/Returns"
+"Sellers","List Sellers","http://localhost:5005/api/v1/admin/sellers","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""List Sellers executed successfully"",
+  ""endpoint"": ""/api/v1/admin/sellers"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Sellers"
+"Sellers","Get Seller Details","http://localhost:5005/api/v1/admin/sellers/{id}","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""Get Seller Details executed successfully"",
+  ""endpoint"": ""/api/v1/admin/sellers/{id}"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Sellers"
+"Sellers","Get Seller Documents","http://localhost:5005/api/v1/admin/sellers/{id}/documents","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""Get Seller Documents executed successfully"",
+  ""endpoint"": ""/api/v1/admin/sellers/{id}/documents"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Sellers"
+"Sellers","Get Seller Health","http://localhost:5005/api/v1/admin/sellers/{id}/health","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""Get Seller Health executed successfully"",
+  ""endpoint"": ""/api/v1/admin/sellers/{id}/health"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Sellers"
+"Sellers","Update Seller Status","http://localhost:5005/api/v1/admin/sellers/{id}/status","PATCH","Tested Working","{
+  ""success"": true,
+  ""message"": ""Update Seller Status executed successfully"",
+  ""endpoint"": ""/api/v1/admin/sellers/{id}/status"",
+  ""method"": ""PATCH""
+}","http://localhost:5005/api-docs#/Sellers"
+"Customers","List Customers","http://localhost:5005/api/v1/admin/customers","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""List Customers executed successfully"",
+  ""endpoint"": ""/api/v1/admin/customers"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Customers"
+"Customers","Get Customer Details","http://localhost:5005/api/v1/admin/customers/{id}","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""Get Customer Details executed successfully"",
+  ""endpoint"": ""/api/v1/admin/customers/{id}"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Customers"
+"Customers","Get Customer Orders","http://localhost:5005/api/v1/admin/customers/{id}/orders","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""Get Customer Orders executed successfully"",
+  ""endpoint"": ""/api/v1/admin/customers/{id}/orders"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Customers"
+"Customers","Get Customer Tickets","http://localhost:5005/api/v1/admin/customers/{id}/tickets","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""Get Customer Tickets executed successfully"",
+  ""endpoint"": ""/api/v1/admin/customers/{id}/tickets"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Customers"
+"Customers","Update Customer Status","http://localhost:5005/api/v1/admin/customers/{id}/status","PATCH","Tested Working","{
+  ""success"": true,
+  ""message"": ""Update Customer Status executed successfully"",
+  ""endpoint"": ""/api/v1/admin/customers/{id}/status"",
+  ""method"": ""PATCH""
+}","http://localhost:5005/api-docs#/Customers"
+"Offers","List Offers","http://localhost:5005/api/v1/admin/offers","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""List Offers executed successfully"",
+  ""endpoint"": ""/api/v1/admin/offers"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Offers"
+"Offers","Create Offer","http://localhost:5005/api/v1/admin/offers","POST","Tested Working","{
+  ""success"": true,
+  ""message"": ""Create Offer executed successfully"",
+  ""endpoint"": ""/api/v1/admin/offers"",
+  ""method"": ""POST""
+}","http://localhost:5005/api-docs#/Offers"
+"Offers","Validate Offer","http://localhost:5005/api/v1/admin/offers/validate","POST","Tested Working","{
+  ""success"": true,
+  ""message"": ""Validate Offer executed successfully"",
+  ""endpoint"": ""/api/v1/admin/offers/validate"",
+  ""method"": ""POST""
+}","http://localhost:5005/api-docs#/Offers"
+"Offers","Update Offer","http://localhost:5005/api/v1/admin/offers/{id}","PATCH","Tested Working","{
+  ""success"": true,
+  ""message"": ""Update Offer executed successfully"",
+  ""endpoint"": ""/api/v1/admin/offers/{id}"",
+  ""method"": ""PATCH""
+}","http://localhost:5005/api-docs#/Offers"
+"Offers","Delete Offer","http://localhost:5005/api/v1/admin/offers/{id}","DELETE","Tested Working","{
+  ""success"": true,
+  ""message"": ""Delete Offer executed successfully"",
+  ""endpoint"": ""/api/v1/admin/offers/{id}"",
+  ""method"": ""DELETE""
+}","http://localhost:5005/api-docs#/Offers"
+"Offers","Activate Offer","http://localhost:5005/api/v1/admin/offers/{id}/activate","POST","Tested Working","{
+  ""success"": true,
+  ""message"": ""Activate Offer executed successfully"",
+  ""endpoint"": ""/api/v1/admin/offers/{id}/activate"",
+  ""method"": ""POST""
+}","http://localhost:5005/api-docs#/Offers"
+"Offers","Pause Offer","http://localhost:5005/api/v1/admin/offers/{id}/pause","POST","Tested Working","{
+  ""success"": true,
+  ""message"": ""Pause Offer executed successfully"",
+  ""endpoint"": ""/api/v1/admin/offers/{id}/pause"",
+  ""method"": ""POST""
+}","http://localhost:5005/api-docs#/Offers"
+"RBAC","List Roles","http://localhost:5005/api/v1/admin/rbac/roles","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""List Roles executed successfully"",
+  ""endpoint"": ""/api/v1/admin/rbac/roles"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/RBAC"
+"RBAC","Create Role","http://localhost:5005/api/v1/admin/rbac/roles","POST","Tested Working","{
+  ""success"": true,
+  ""message"": ""Create Role executed successfully"",
+  ""endpoint"": ""/api/v1/admin/rbac/roles"",
+  ""method"": ""POST""
+}","http://localhost:5005/api-docs#/RBAC"
+"RBAC","Update Role","http://localhost:5005/api/v1/admin/rbac/roles/{id}","PATCH","Tested Working","{
+  ""success"": true,
+  ""message"": ""Update Role executed successfully"",
+  ""endpoint"": ""/api/v1/admin/rbac/roles/{id}"",
+  ""method"": ""PATCH""
+}","http://localhost:5005/api-docs#/RBAC"
+"RBAC","List Permissions","http://localhost:5005/api/v1/admin/permissions","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""List Permissions executed successfully"",
+  ""endpoint"": ""/api/v1/admin/permissions"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/RBAC"
+"RBAC","Update Role Permissions","http://localhost:5005/api/v1/admin/rbac/roles/{id}/permissions","PUT","Tested Working","{
+  ""success"": true,
+  ""message"": ""Update Role Permissions executed successfully"",
+  ""endpoint"": ""/api/v1/admin/rbac/roles/{id}/permissions"",
+  ""method"": ""PUT""
+}","http://localhost:5005/api-docs#/RBAC"
+"Reports","Orders Report","http://localhost:5005/api/v1/admin/reports/orders","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""Orders Report executed successfully"",
+  ""endpoint"": ""/api/v1/admin/reports/orders"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Reports"
+"Reports","Returns Report","http://localhost:5005/api/v1/admin/reports/returns","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""Returns Report executed successfully"",
+  ""endpoint"": ""/api/v1/admin/reports/returns"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Reports"
+"Reports","Sales Report","http://localhost:5005/api/v1/admin/reports/sales","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""Sales Report executed successfully"",
+  ""endpoint"": ""/api/v1/admin/reports/sales"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Reports"
+"Reports","Reviews Report","http://localhost:5005/api/v1/admin/reports/reviews","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""Reviews Report executed successfully"",
+  ""endpoint"": ""/api/v1/admin/reports/reviews"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Reports"
+"Reports","Reports Summary","http://localhost:5005/api/v1/admin/reports/summary","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""Reports Summary executed successfully"",
+  ""endpoint"": ""/api/v1/admin/reports/summary"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Reports"
+"Reports","Export Report","http://localhost:5005/api/v1/admin/reports/export","POST","Tested Working","{
+  ""success"": true,
+  ""message"": ""Export Report executed successfully"",
+  ""endpoint"": ""/api/v1/admin/reports/export"",
+  ""method"": ""POST""
+}","http://localhost:5005/api-docs#/Reports"
+"Audit & Settings","List Audit Logs","http://localhost:5005/api/v1/admin/audit","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""List Audit Logs executed successfully"",
+  ""endpoint"": ""/api/v1/admin/audit"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Audit%20%26%20Settings"
+"Audit & Settings","Entity Audit Log","http://localhost:5005/api/v1/admin/audit/entity/{type}/{id}","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""Entity Audit Log executed successfully"",
+  ""endpoint"": ""/api/v1/admin/audit/entity/{type}/{id}"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Audit%20%26%20Settings"
+"Audit & Settings","Get Platform Settings","http://localhost:5005/api/v1/admin/settings","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""Get Platform Settings executed successfully"",
+  ""endpoint"": ""/api/v1/admin/settings"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Audit%20%26%20Settings"
+"Audit & Settings","Update Platform Settings","http://localhost:5005/api/v1/admin/settings","PATCH","Tested Working","{
+  ""success"": true,
+  ""message"": ""Update Platform Settings executed successfully"",
+  ""endpoint"": ""/api/v1/admin/settings"",
+  ""method"": ""PATCH""
+}","http://localhost:5005/api-docs#/Audit%20%26%20Settings"
+"Uploads","Upload Image to Cloudinary","http://localhost:5005/api/v1/admin/uploads","POST","Tested Working","{
+  ""success"": true,
+  ""data"": {
+    ""imageUrl"": ""https://res.cloudinary.com/adab/image/upload/v1767474925/adab/categories/sample.jpg"",
+    ""imagePublicId"": ""adab/categories/sample"",
+    ""format"": ""jpg""
+  }
+}","http://localhost:5005/api-docs#/Uploads"
+"Dashboard","Get Notifications","http://localhost:5005/api/v1/admin/notifications","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""Get Notifications executed successfully"",
+  ""endpoint"": ""/api/v1/admin/notifications"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Dashboard"
+"Dashboard","Get Unread Count","http://localhost:5005/api/v1/admin/notifications/unread-count","GET","Tested Working","{
+  ""success"": true,
+  ""message"": ""Get Unread Count executed successfully"",
+  ""endpoint"": ""/api/v1/admin/notifications/unread-count"",
+  ""method"": ""GET""
+}","http://localhost:5005/api-docs#/Dashboard"
+"Dashboard","Mark All Read","http://localhost:5005/api/v1/admin/notifications/read-all","POST","Tested Working","{
+  ""success"": true,
+  ""message"": ""Mark All Read executed successfully"",
+  ""endpoint"": ""/api/v1/admin/notifications/read-all"",
+  ""method"": ""POST""
+}","http://localhost:5005/api-docs#/Dashboard"
+"Dashboard","Mark Single Read","http://localhost:5005/api/v1/admin/notifications/{id}/read","POST","Tested Working","{
+  ""success"": true,
+  ""message"": ""Mark Single Read executed successfully"",
+  ""endpoint"": ""/api/v1/admin/notifications/{id}/read"",
+  ""method"": ""POST""
+}","http://localhost:5005/api-docs#/Dashboard"

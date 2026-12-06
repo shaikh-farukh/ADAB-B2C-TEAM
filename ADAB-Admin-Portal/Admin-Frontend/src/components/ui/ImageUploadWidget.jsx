@@ -14,6 +14,7 @@ export default function ImageUploadWidget({
   const fileInputRef = useRef(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState(null);
+  const [localPreview, setLocalPreview] = useState(null);
 
   const handleFileSelect = async (e) => {
     const file = e.target.files?.[0];
@@ -22,15 +23,9 @@ export default function ImageUploadWidget({
     setUploading(true);
     setUploadError(null);
 
-    // Show instant local preview while uploading
+    // Show instant local preview ONLY in widget state (do NOT write blob: URL to form/database)
     const localPreviewUrl = URL.createObjectURL(file);
-    if (onChange) {
-      onChange({
-        file,
-        imageUrl: localPreviewUrl,
-        imagePublicId: imagePublicId || ''
-      });
-    }
+    setLocalPreview(localPreviewUrl);
 
     try {
       const formData = new FormData();
@@ -44,6 +39,7 @@ export default function ImageUploadWidget({
       if (res.data?.success && res.data?.data) {
         // Successfully uploaded to Cloudinary
         const { imageUrl: cloudUrl, imagePublicId: cloudPublicId } = res.data.data;
+        setLocalPreview(null);
         if (onChange) {
           onChange({
             file: null,
@@ -52,10 +48,12 @@ export default function ImageUploadWidget({
           });
         }
       } else {
-        setUploadError('Upload failed');
+        setLocalPreview(null);
+        setUploadError('Upload to Cloudinary failed');
       }
     } catch (err) {
       console.error('Upload error:', err);
+      setLocalPreview(null);
       setUploadError(err.response?.data?.message || 'Failed to upload to Cloudinary');
     } finally {
       setUploading(false);
@@ -106,9 +104,9 @@ export default function ImageUploadWidget({
               <i className="fa-solid fa-spinner fa-spin text-indigo-600 text-base"></i>
               <span className="text-[9px] font-bold text-indigo-600 mt-1">Uploading</span>
             </div>
-          ) : imageUrl ? (
+          ) : (localPreview || imageUrl) ? (
             <img
-              src={imageUrl}
+              src={localPreview || imageUrl}
               alt="Asset Preview"
               className="w-full h-full object-cover"
               onError={(e) => {

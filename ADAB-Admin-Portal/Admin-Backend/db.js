@@ -1,8 +1,9 @@
+const path = require('path');
 const { Pool } = require('pg');
 const dotenv = require('dotenv');
-dotenv.config();
+dotenv.config({ path: path.join(__dirname, '.env') });
 
-const connectionString = process.env.DATABASE_URL || 
+const connectionString = process.env.DATABASE_URL ||
   (process.env.DB_HOST ? `postgresql://${process.env.DB_USER}:${process.env.DB_PASSWORD}@${process.env.DB_HOST}:${process.env.DB_PORT || 5432}/${process.env.DB_NAME}` : null);
 
 if (!connectionString) {
@@ -37,7 +38,7 @@ pool.on('error', (err) => {
 async function closePool() {
   try {
     await pool.end();
-  } catch (_) {}
+  } catch (_) { }
 }
 
 module.exports = pool;

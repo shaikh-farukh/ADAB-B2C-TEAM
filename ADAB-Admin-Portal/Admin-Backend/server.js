@@ -1,16 +1,22 @@
+const path = require('path');
 const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
 const rateLimit = require('express-rate-limit');
-dotenv.config();
+dotenv.config({ path: path.join(__dirname, '.env') });
 
 const pool = require('./db');
 const adminRoutes = require('./routes/adminRoutes');
 const legacyAdminRoutes = require('./src/routes/adminRoutes');
 const authRoutes = require('./routes/authRoutes');
-const uploadRoutes = require('./src/routes/uploadRoutes');
-const swaggerUi = require('swagger-ui-express');
-const swaggerDocument = require('./swagger.json');
+const { registerSwaggerRoutes } = require('./swagger');
+
+let uploadRoutes = null;
+try {
+  uploadRoutes = require('./src/routes/uploadRoutes');
+} catch (err) {
+  console.warn('⚠️ Upload routes disabled (missing dependency):', err.message);
+}
 
 const app = express();
 const PORT = process.env.PORT || 5005;
@@ -53,6 +59,9 @@ const limiter = rateLimit({
 // Apply rate limiter to all API routes
 app.use('/api/', limiter);
 
+// Swagger UI & OpenAPI 3.0 Spec (/api-docs, /swagger, /docs, /api-docs.json)
+registerSwaggerRoutes(app);
+
 // Routes
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/admin/auth', authRoutes);
@@ -60,10 +69,9 @@ app.use('/api/auth', authRoutes);
 app.use('/api/v1/admin', adminRoutes);
 app.use('/api/v1/admin', legacyAdminRoutes);
 app.use('/api/admin', adminRoutes);
-app.use('/api/v1/admin/uploads', uploadRoutes);
-
-// Swagger Documentation
-app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
+if (uploadRoutes) {
+  app.use('/api/v1/admin/uploads', uploadRoutes);
+}
 
 // Health Route
 app.get('/api/health', async (req, res) => {
