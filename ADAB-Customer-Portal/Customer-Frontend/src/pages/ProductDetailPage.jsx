@@ -854,25 +854,29 @@ export default function ProductDetailPage({ onAddToCart, onToggleWishlist, wishl
       {related.length > 0 && (
         <div className="pt-8 border-t border-gray-100">
           <h2 className="text-lg font-black text-gray-900 mb-4">You might also like</h2>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {related.slice(0, 4).map((rel) => (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4">
+            {related.slice(0, 5).map((rel) => (
               <div
                 key={rel.id}
-                className="group bg-white rounded-2xl border border-gray-100 p-3 hover:shadow-xl transition-all cursor-pointer"
+                className="group bg-white rounded-2xl border border-gray-200/80 p-3 hover:shadow-md hover:border-[#18753C]/40 transition-all cursor-pointer flex flex-col justify-between"
                 onClick={() => {
                   navigate(`/product/${rel.id}`);
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
               >
-                <div className="aspect-square bg-gray-50 rounded-xl mb-3 overflow-hidden flex items-center justify-center">
-                  <img src={rel.image} alt={rel.name} className="w-full h-full object-contain p-2 group-hover:scale-110 transition-transform" />
+                <div className="aspect-[4/3] bg-gray-50 rounded-xl mb-2.5 overflow-hidden flex items-center justify-center">
+                  <img src={rel.image} alt={rel.name} loading="lazy" decoding="async" className="w-full h-full object-contain p-2 group-hover:scale-105 transition-transform" />
                 </div>
-                <h4 className="font-bold text-sm text-gray-900 truncate mb-1">{rel.name}</h4>
-                <div className="flex items-center gap-1 text-xs text-gray-500 mb-2">
-                  <Star className="w-3 h-3 text-amber-400 fill-current" />
-                  <span>{rel.rating}</span>
+                <div>
+                  <h4 className="font-bold text-xs sm:text-sm text-gray-900 line-clamp-2 mb-1">{rel.name}</h4>
+                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-gray-100">
+                    <span className="font-black text-sm text-gray-900">₹{rel.price}</span>
+                    <span className="flex items-center gap-1 text-[11px] font-bold text-gray-600 bg-amber-50 px-1.5 py-0.5 rounded">
+                      <Star className="w-3 h-3 text-amber-400 fill-current" />
+                      <span>{rel.rating}</span>
+                    </span>
+                  </div>
                 </div>
-                <div className="font-black text-gray-900">₹{rel.price}</div>
               </div>
             ))}
           </div>
@@ -894,20 +898,22 @@ export default function ProductDetailPage({ onAddToCart, onToggleWishlist, wishl
               Browse Catalog →
             </button>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            {recentlyViewed.slice(0, 4).map((item) => (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4">
+            {recentlyViewed.slice(0, 5).map((item) => (
               <div
                 key={item.id}
                 onClick={() => {
                   navigate(`/product/${item.id}`);
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="bg-white border border-gray-100 rounded-2xl p-3.5 shadow-2xs hover:shadow-md hover:border-emerald-300 transition-all cursor-pointer group flex flex-col justify-between"
+                className="bg-white border border-gray-200/80 rounded-2xl p-3 shadow-2xs hover:shadow-md hover:border-emerald-300 transition-all cursor-pointer group flex flex-col justify-between"
               >
-                <div className="aspect-square bg-gray-50 rounded-xl mb-2 flex items-center justify-center p-2 overflow-hidden">
+                <div className="aspect-[4/3] bg-gray-50 rounded-xl mb-2 flex items-center justify-center p-2 overflow-hidden">
                   <img
                     src={item.image || 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=500&q=80'}
                     alt={item.name}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-contain group-hover:scale-105 transition-transform"
                   />
                 </div>

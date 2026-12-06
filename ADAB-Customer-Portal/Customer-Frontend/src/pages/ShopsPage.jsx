@@ -1,6 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api/api';
+import PaginationBar from '../components/PaginationBar';
 import { Store, Star, MapPin, Truck, ChevronRight, Search, ShieldCheck, RefreshCw, AlertCircle } from 'lucide-react';
+
+const STORES_PAGE_SIZE = 12;
 
 export default function ShopsPage({ onNavigate, selectedAddress }) {
   const [stores, setStores] = useState([]);
@@ -9,6 +12,7 @@ export default function ShopsPage({ onNavigate, selectedAddress }) {
   const [error, setError] = useState(null);
   const [searchFilter, setSearchFilter] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('ALL');
+  const [page, setPage] = useState(1);
 
   const hasFetchedRef = useRef(false);
   const inFlightRef = useRef(false);
@@ -72,14 +76,27 @@ export default function ShopsPage({ onNavigate, selectedAddress }) {
     lastAddressRef.current = key;
   }, [selectedAddress, fetchStores]);
 
-  const filteredStores = stores.filter(shop => {
-    const matchesSearch = !searchFilter ||
-      (shop.name || '').toLowerCase().includes(searchFilter.toLowerCase()) ||
-      (shop.area || '').toLowerCase().includes(searchFilter.toLowerCase());
-    const matchesCategory = selectedCategory === 'ALL' ||
-      (Array.isArray(shop.tags) && shop.tags.some(t => t.toLowerCase().includes(selectedCategory.toLowerCase())));
-    return matchesSearch && matchesCategory;
-  });
+  const filteredStores = useMemo(
+    () =>
+      stores.filter(shop => {
+        const matchesSearch =
+          !searchFilter ||
+          (shop.name || '').toLowerCase().includes(searchFilter.toLowerCase()) ||
+          (shop.area || '').toLowerCase().includes(searchFilter.toLowerCase());
+        const matchesCategory =
+          selectedCategory === 'ALL' ||
+          (Array.isArray(shop.tags) && shop.tags.some(t => t.toLowerCase().includes(selectedCategory.toLowerCase())));
+        return matchesSearch && matchesCategory;
+      }),
+    [stores, searchFilter, selectedCategory]
+  );
+
+  const totalPages = Math.max(1, Math.ceil(filteredStores.length / STORES_PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paginatedStores = useMemo(
+    () => filteredStores.slice((safePage - 1) * STORES_PAGE_SIZE, safePage * STORES_PAGE_SIZE),
+    [filteredStores, safePage]
+  );
 
   return (
     <div className="animate-fade-in pb-4 md:pb-2">
@@ -113,7 +130,10 @@ export default function ShopsPage({ onNavigate, selectedAddress }) {
               type="text"
               placeholder="Search shops by name, specialty or locality..."
               value={searchFilter}
-              onChange={(e) => setSearchFilter(e.target.value)}
+              onChange={(e) => {
+                setSearchFilter(e.target.value);
+                setPage(1);
+              }}
               className="w-full bg-white text-gray-900 border-0 rounded-2xl pl-10 pr-9 py-2.5 text-xs font-semibold placeholder-gray-400 shadow-md outline-none focus:ring-2 focus:ring-emerald-300 transition-all"
             />
             {searchFilter && (
@@ -170,7 +190,10 @@ export default function ShopsPage({ onNavigate, selectedAddress }) {
               {['ALL', 'Grocery', 'Supermarket', 'Fresh'].map(cat => (
                 <button
                   key={cat}
-                  onClick={() => setSelectedCategory(cat)}
+                  onClick={() => {
+                    setSelectedCategory(cat);
+                    setPage(1);
+                  }}
                   className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer shrink-0 ${
                     selectedCategory === cat
                       ? 'bg-[#18753C] text-white shadow-xs'
@@ -184,22 +207,25 @@ export default function ShopsPage({ onNavigate, selectedAddress }) {
           </div>
 
           {filteredStores.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
-              {filteredStores.map((shop) => (
-                <div
-                  key={shop.id}
-                  onClick={() => onNavigate(`browse?storeId=${shop.id}&storeName=${encodeURIComponent(shop.name)}`)}
-                  className="group bg-white rounded-2xl border border-gray-200/80 hover:border-emerald-500/50 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 overflow-hidden cursor-pointer flex flex-col justify-between shadow-2xs"
-                >
-                  <div>
-                    {/* Store Cover Image & Badges */}
-                    <div className="relative h-40 bg-gradient-to-br from-emerald-800 via-[#18753C] to-teal-900 overflow-hidden">
-                      {shop.image ? (
-                        <img
-                          src={shop.image}
-                          alt={shop.name}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                        />
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
+                {paginatedStores.map((shop) => (
+                  <div
+                    key={shop.id}
+                    onClick={() => onNavigate(`browse?storeId=${shop.id}&storeName=${encodeURIComponent(shop.name)}`)}
+                    className="group bg-white rounded-2xl border border-gray-200/80 hover:border-emerald-500/50 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 overflow-hidden cursor-pointer flex flex-col justify-between shadow-2xs"
+                  >
+                    <div>
+                      {/* Store Cover Image & Badges */}
+                      <div className="relative h-40 bg-gradient-to-br from-emerald-800 via-[#18753C] to-teal-900 overflow-hidden">
+                        {shop.image ? (
+                          <img
+                            src={shop.image}
+                            alt={shop.name}
+                            loading="lazy"
+                            decoding="async"
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          />
                       ) : (
                         <div className="w-full h-full flex flex-col items-center justify-center p-4 text-white">
                           <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-md border border-white/30 flex items-center justify-center font-black text-lg text-white shadow-md">
@@ -271,8 +297,17 @@ export default function ShopsPage({ onNavigate, selectedAddress }) {
                     </div>
                   </div>
                 </div>
-              ))}
-            </div>
+                ))}
+              </div>
+              <PaginationBar
+                page={safePage}
+                totalPages={totalPages}
+                totalItems={filteredStores.length}
+                pageSize={STORES_PAGE_SIZE}
+                onPageChange={setPage}
+                itemLabel="stores"
+              />
+            </>
           ) : (
             <div className="bg-white rounded-3xl border border-gray-100 p-12 text-center shadow-sm">
               <Store className="w-12 h-12 text-gray-300 mx-auto mb-3" />

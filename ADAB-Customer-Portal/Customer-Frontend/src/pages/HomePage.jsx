@@ -234,12 +234,14 @@ function HomeProductCard({ product, onAddToCart, onToggleWishlist, wishlist, bad
       {/* Product Image Stage */}
       <div
         onClick={() => onNavigate(`product/${product.id}`)}
-        className="relative aspect-square bg-[#F8FAFC] flex items-center justify-center p-3 cursor-pointer overflow-hidden"
+        className="relative aspect-[4/3] bg-[#F8FAFC] flex items-center justify-center p-2.5 sm:p-3 cursor-pointer overflow-hidden"
       >
         {!imgFailed && product.image ? (
           <img
             src={product.image}
             alt={product.name}
+            loading="lazy"
+            decoding="async"
             onError={() => setImgFailed(true)}
             className={`w-full h-full object-contain mix-blend-multiply group-hover:scale-105 transition-transform duration-300 ${
               isOutOfStock ? 'opacity-40 grayscale' : ''
@@ -1057,7 +1059,7 @@ export default function HomePage({
           </div>
         ) : stores.length > 0 ? (
           <div className="flex gap-3 overflow-x-auto hide-scroll pb-1">
-            {stores.map((shop, i) => {
+            {stores.slice(0, 20).map((shop, i) => {
               const colors = ['bg-emerald-600', 'bg-blue-600', 'bg-orange-500', 'bg-cyan-600', 'bg-purple-600'];
               const initial = (shop.name || 'Store').substring(0, 2).toUpperCase();
               return (
@@ -1389,7 +1391,7 @@ export default function HomePage({
           </div>
 
           <div className="flex items-center gap-3.5 sm:gap-4 overflow-x-auto pb-2 hide-scroll pt-1">
-            {brands.map((b, idx) => (
+            {brands.slice(0, 20).map((b, idx) => (
               <BrandHomeChip
                 key={b.id || idx}
                 brand={b}
@@ -1501,8 +1503,8 @@ export default function HomePage({
             </button>
           </div>
         ) : recommended.length > 0 ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3.5 sm:gap-4">
-            {recommended.slice(0, 6).map((product) => (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-6 gap-3 sm:gap-4">
+            {recommended.slice(0, 10).map((product) => (
               <HomeProductCard
                 key={product.id}
                 product={product}
@@ -1525,7 +1527,7 @@ export default function HomePage({
       {/* ========================================================
           8. BESTSELLERS & DAILY ESSENTIALS (Amazon / Flipkart Pattern)
       ======================================================== */}
-      {recommended.length > 6 && (
+      {recommended.length > 10 && (
         <div>
           <div className="flex justify-between items-center mb-3">
             <div>
@@ -1536,8 +1538,8 @@ export default function HomePage({
               <p className="text-xs text-gray-500 mt-0.5">Customer favorites from verified neighbourhood merchants</p>
             </div>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3.5 sm:gap-4">
-            {recommended.slice(6, 12).map((product) => (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-6 gap-3 sm:gap-4">
+            {recommended.slice(10, 20).map((product) => (
               <HomeProductCard
                 key={product.id}
                 product={product}
@@ -1581,7 +1583,7 @@ export default function HomePage({
       {/* ========================================================
           10. MORE FROM LOCAL KIRANAS (Personalized Recommendations)
       ======================================================== */}
-      {recommended.length > 12 && (
+      {recommended.length > 20 && (
         <div>
           <div className="flex justify-between items-center mb-3">
             <div>
@@ -1599,8 +1601,8 @@ export default function HomePage({
               See all staples →
             </button>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3.5 sm:gap-4">
-            {recommended.slice(12, 24).map((product) => (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-6 gap-3 sm:gap-4">
+            {recommended.slice(20, 30).map((product) => (
               <HomeProductCard
                 key={product.id}
                 product={product}

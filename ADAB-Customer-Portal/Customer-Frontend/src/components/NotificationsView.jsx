@@ -1,5 +1,8 @@
 import { useCallback, useState, useEffect, useMemo, useRef } from 'react';
 import { CustomerAPI } from '../services/api';
+import PaginationBar from './PaginationBar';
+
+const NOTIFS_PAGE_SIZE = 15;
 
 /**
  * Customer Notification Inbox Component (sec-notifications)
@@ -22,6 +25,7 @@ export default function NotificationsView({
   const [notifications, setNotifications] = useState(() => initialNotifications || []);
   const [loading, setLoading] = useState(!initialNotifications);
   const [activeFilter, setActiveFilter] = useState('ALL'); // 'ALL' | 'ORDERS' | 'DELIVERY' | 'ACCOUNT' | 'OFFERS'
+  const [page, setPage] = useState(1);
   const [markingAll, setMarkingAll] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -227,6 +231,13 @@ export default function NotificationsView({
     });
   }, [notifications, activeFilter]);
 
+  const totalPages = Math.max(1, Math.ceil(filteredNotifications.length / NOTIFS_PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paginatedNotifications = useMemo(
+    () => filteredNotifications.slice((safePage - 1) * NOTIFS_PAGE_SIZE, safePage * NOTIFS_PAGE_SIZE),
+    [filteredNotifications, safePage]
+  );
+
   // Handle action click with deep linking to Live Tracking or Order Detail
   const handleNotificationClick = (notif) => {
     if (!notif.is_read) {
@@ -344,7 +355,10 @@ export default function NotificationsView({
             <button
               key={filter.key}
               type="button"
-              onClick={() => setActiveFilter(filter.key)}
+              onClick={() => {
+                setActiveFilter(filter.key);
+                setPage(1);
+              }}
               className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap flex items-center gap-1.5 transition cursor-pointer shrink-0 ${
                 isActive
                   ? 'bg-[#18753C] text-white shadow-xs'
@@ -390,8 +404,9 @@ export default function NotificationsView({
           </button>
         </div>
       ) : (
-        <div className="space-y-2.5">
-          {filteredNotifications.map((notif) => {
+        <>
+          <div className="space-y-2.5">
+            {paginatedNotifications.map((notif) => {
             const visuals = getNotificationVisuals(notif);
             const isUnread = !notif.is_read;
 
@@ -480,7 +495,16 @@ export default function NotificationsView({
               </div>
             );
           })}
-        </div>
+          </div>
+          <PaginationBar
+            page={safePage}
+            totalPages={totalPages}
+            totalItems={filteredNotifications.length}
+            pageSize={NOTIFS_PAGE_SIZE}
+            onPageChange={setPage}
+            itemLabel="notifications"
+          />
+        </>
       )}
     </section>
   );

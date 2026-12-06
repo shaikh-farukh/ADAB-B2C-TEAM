@@ -1,5 +1,8 @@
 import { useState, useMemo } from 'react';
 import { OrderAPI } from '../services/api';
+import PaginationBar from './PaginationBar';
+
+const ORDERS_PAGE_SIZE = 10;
 
 /**
  * OrdersView Component (Day 4 Frontend Task 1)
@@ -28,6 +31,7 @@ export default function OrdersView({
     setCurrentView(initialView);
   }
   const [searchQuery, setSearchQuery] = useState('');
+  const [historyPage, setHistoryPage] = useState(1);
   const [cancellingOrderId, setCancellingOrderId] = useState(null);
   const [reorderingOrderId, setReorderingOrderId] = useState(null);
   const [cancelModalOrder, setCancelModalOrder] = useState(null);
@@ -37,6 +41,7 @@ export default function OrdersView({
 
   const handleSwitchView = (view) => {
     setCurrentView(view);
+    setHistoryPage(1);
     if (onViewChange) {
       onViewChange(view);
     }
@@ -72,6 +77,13 @@ export default function OrdersView({
       return orderNum.includes(q) || status.includes(q) || storeName.includes(q) || itemsMatch;
     });
   }, [orders, pastOrders, searchQuery]);
+
+  const totalHistoryPages = Math.max(1, Math.ceil(filteredPastOrders.length / ORDERS_PAGE_SIZE));
+  const safeHistoryPage = Math.min(historyPage, totalHistoryPages);
+  const paginatedPastOrders = useMemo(
+    () => filteredPastOrders.slice((safeHistoryPage - 1) * ORDERS_PAGE_SIZE, safeHistoryPage * ORDERS_PAGE_SIZE),
+    [filteredPastOrders, safeHistoryPage]
+  );
 
   // Calculate track progress percentage
   const getProgressWidth = (status) => {
@@ -443,7 +455,10 @@ export default function OrdersView({
               type="search"
               id="ohSearch"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setHistoryPage(1);
+              }}
               placeholder="Search orders..."
               className="w-full px-4 py-3 pl-10 rounded-xl border border-gray-200 text-sm outline-none focus:border-brand-green bg-white shadow-xs transition"
             />
@@ -482,8 +497,9 @@ export default function OrdersView({
               )}
             </div>
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-            {filteredPastOrders.map((order, idx) => {
+            <>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+              {paginatedPastOrders.map((order, idx) => {
               const orderNum =
                 order.order_number ||
                 (order.id ? order.id.slice(0, 8).toUpperCase() : `ORD-${idx + 9000}`);
@@ -592,7 +608,16 @@ export default function OrdersView({
                 </div>
               );
             })}
-            </div>
+              </div>
+              <PaginationBar
+                page={safeHistoryPage}
+                totalPages={totalHistoryPages}
+                totalItems={filteredPastOrders.length}
+                pageSize={ORDERS_PAGE_SIZE}
+                onPageChange={setHistoryPage}
+                itemLabel="orders"
+              />
+            </>
           )}
         </section>
       )}

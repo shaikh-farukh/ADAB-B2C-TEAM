@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/api';
+import PaginationBar from '../components/PaginationBar';
 import {
   Tag,
   Sparkles,
@@ -100,6 +101,8 @@ export default function OffersPage({ onAddToCart, onToggleWishlist, wishlist = [
   const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [minDiscountFilter, setMinDiscountFilter] = useState(0);
   const [sortBy, setSortBy] = useState('discount_desc'); // discount_desc | price_asc | price_desc | rating_desc
+  const [dealsPage, setDealsPage] = useState(1);
+  const DEALS_PAGE_SIZE = 12;
 
   // Deal Details Modal State (API #2: GET /api/v1/catalog/deals/:id)
   const [activeDealId, setActiveDealId] = useState(null);
@@ -335,6 +338,13 @@ export default function OffersPage({ onAddToCart, onToggleWishlist, wishlist = [
     return result;
   }, [deals, searchQuery, selectedCategory, minDiscountFilter, sortBy]);
 
+  const totalDealPages = Math.max(1, Math.ceil(filteredDeals.length / DEALS_PAGE_SIZE));
+  const safeDealsPage = Math.min(dealsPage, totalDealPages);
+  const paginatedDeals = useMemo(
+    () => filteredDeals.slice((safeDealsPage - 1) * DEALS_PAGE_SIZE, safeDealsPage * DEALS_PAGE_SIZE),
+    [filteredDeals, safeDealsPage]
+  );
+
   // Featured Flash Deals (Deals marked featured or >= 10% discount)
   const featuredDeals = useMemo(() => {
     return deals.filter(d => d.featured).slice(0, 4);
@@ -383,7 +393,10 @@ export default function OffersPage({ onAddToCart, onToggleWishlist, wishlist = [
               type="text"
               placeholder="Search deals by product, code, brand or store..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setDealsPage(1);
+              }}
               className="w-full bg-white text-gray-900 border-0 rounded-2xl pl-10 pr-9 py-2.5 text-xs font-semibold placeholder-gray-400 shadow-md outline-none focus:ring-2 focus:ring-emerald-300 transition-all"
             />
             {searchQuery && (
@@ -442,7 +455,10 @@ export default function OffersPage({ onAddToCart, onToggleWishlist, wishlist = [
             {/* Category Filter Pills */}
             <div className="flex items-center gap-2 overflow-x-auto hide-scroll pb-1">
               <button
-                onClick={() => setSelectedCategory('ALL')}
+                onClick={() => {
+                  setSelectedCategory('ALL');
+                  setDealsPage(1);
+                }}
                 className={`px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition-all shadow-xs flex items-center gap-1.5 cursor-pointer ${
                   selectedCategory === 'ALL'
                     ? 'bg-emerald-700 text-white shadow-sm ring-2 ring-emerald-500/20'
@@ -454,7 +470,10 @@ export default function OffersPage({ onAddToCart, onToggleWishlist, wishlist = [
               {dealCategories.map((cat) => (
                 <button
                   key={cat.slug || cat.id}
-                  onClick={() => setSelectedCategory(cat.slug)}
+                  onClick={() => {
+                    setSelectedCategory(cat.slug);
+                    setDealsPage(1);
+                  }}
                   className={`px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition-all shadow-xs flex items-center gap-1.5 cursor-pointer ${
                     selectedCategory === cat.slug
                       ? 'bg-emerald-700 text-white shadow-sm ring-2 ring-emerald-500/20'
@@ -475,19 +494,28 @@ export default function OffersPage({ onAddToCart, onToggleWishlist, wishlist = [
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <div className="flex items-center bg-white border border-gray-200/80 rounded-xl p-1 shadow-2xs text-xs font-extrabold text-gray-600">
                 <button
-                  onClick={() => setMinDiscountFilter(0)}
+                  onClick={() => {
+                    setMinDiscountFilter(0);
+                    setDealsPage(1);
+                  }}
                   className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${minDiscountFilter === 0 ? 'bg-emerald-700 text-white font-black' : 'hover:text-emerald-700'}`}
                 >
                   All
                 </button>
                 <button
-                  onClick={() => setMinDiscountFilter(10)}
+                  onClick={() => {
+                    setMinDiscountFilter(10);
+                    setDealsPage(1);
+                  }}
                   className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${minDiscountFilter === 10 ? 'bg-emerald-700 text-white font-black' : 'hover:text-emerald-700'}`}
                 >
                   10%+
                 </button>
                 <button
-                  onClick={() => setMinDiscountFilter(15)}
+                  onClick={() => {
+                    setMinDiscountFilter(15);
+                    setDealsPage(1);
+                  }}
                   className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${minDiscountFilter === 15 ? 'bg-emerald-700 text-white font-black' : 'hover:text-emerald-700'}`}
                 >
                   15%+
@@ -498,7 +526,10 @@ export default function OffersPage({ onAddToCart, onToggleWishlist, wishlist = [
               <div className="relative">
                 <select
                   value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value)}
+                  onChange={(e) => {
+                    setSortBy(e.target.value);
+                    setDealsPage(1);
+                  }}
                   className="bg-white border border-gray-200/80 text-gray-700 text-xs font-extrabold rounded-xl px-3 py-2 pr-8 shadow-2xs outline-none focus:border-emerald-500 cursor-pointer appearance-none"
                 >
                   <option value="discount_desc">Highest Discount</option>
@@ -652,22 +683,24 @@ export default function OffersPage({ onAddToCart, onToggleWishlist, wishlist = [
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4 sm:gap-5">
-                {filteredDeals.map((deal) => {
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4 sm:gap-5">
+                {paginatedDeals.map((deal) => {
                   const wishlisted = isItemWishlisted(deal.listing_id || deal.id);
 
                   return (
                     <div
                       key={deal.id}
-                      className="group bg-white rounded-3xl border border-gray-200/80 hover:border-emerald-500/50 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden cursor-pointer flex flex-col justify-between shadow-2xs"
+                      className="group bg-white rounded-2xl border border-gray-200/80 hover:border-emerald-500/50 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 overflow-hidden cursor-pointer flex flex-col justify-between shadow-2xs"
                       onClick={() => handleOpenDealDetails(deal.id)}
                     >
                       <div>
                         {/* Image & Discount Badge */}
-                        <div className="relative h-44 bg-gray-50 overflow-hidden flex items-center justify-center">
+                        <div className="relative aspect-[4/3] bg-gray-50 overflow-hidden flex items-center justify-center">
                           <img
                             src={deal.image}
                             alt={deal.title}
+                            loading="lazy"
+                            decoding="async"
                             onError={(e) => {
                               e.currentTarget.onerror = null;
                               e.currentTarget.src = 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=500&q=80';
@@ -809,6 +842,14 @@ export default function OffersPage({ onAddToCart, onToggleWishlist, wishlist = [
                 })}
               </div>
             )}
+            <PaginationBar
+              page={safeDealsPage}
+              totalPages={totalDealPages}
+              totalItems={filteredDeals.length}
+              pageSize={DEALS_PAGE_SIZE}
+              onPageChange={setDealsPage}
+              itemLabel="deals"
+            />
           </div>
 
           {/* Active Store Coupons & Vouchers Section (API: /cart/coupons) */}

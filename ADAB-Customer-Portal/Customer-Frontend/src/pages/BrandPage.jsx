@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { catalogAPI } from '../services/api';
 import ProductCard from '../components/ProductCard';
+import PaginationBar from '../components/PaginationBar';
 import {
   PackageSearch,
   CheckCircle2,
@@ -96,12 +97,14 @@ export default function BrandPage({ onAddToCart, onToggleWishlist, wishlist = []
   const [brandsLoading, setBrandsLoading] = useState(!isSlugView);
   const [, setBrandsError] = useState(null);
   const [brandSearchQuery, setBrandSearchQuery] = useState('');
+  const [brandsPage, setBrandsPage] = useState(1);
 
   // Brand Products View States (/brands/:slug)
   const [brandProducts, setBrandProducts] = useState([]);
   const [productsLoading, setProductsLoading] = useState(isSlugView);
   const [, setProductsError] = useState(null);
   const [currentBrandInfo, setCurrentBrandInfo] = useState(null);
+  const [productsPage, setProductsPage] = useState(1);
 
   const isMountedRef = useRef(true);
   const loadedSlugRef = useRef(null);
@@ -167,7 +170,10 @@ export default function BrandPage({ onAddToCart, onToggleWishlist, wishlist = []
     if (isSlugView && rawSlug) {
       let active = true;
       Promise.resolve().then(() => {
-        if (active) fetchBrandProducts(rawSlug);
+        if (active) {
+          setProductsPage(1);
+          fetchBrandProducts(rawSlug);
+        }
       });
       return () => {
         active = false;
@@ -214,6 +220,22 @@ export default function BrandPage({ onAddToCart, onToggleWishlist, wishlist = []
       (b.slug && b.slug.toLowerCase().includes(q))
     );
   }, [allBrands, brandSearchQuery]);
+
+  const PRODUCTS_PAGE_SIZE = 12;
+  const BRANDS_PAGE_SIZE = 24;
+  const totalProductPages = Math.max(1, Math.ceil(brandProducts.length / PRODUCTS_PAGE_SIZE));
+  const safeProductsPage = Math.min(productsPage, totalProductPages);
+  const paginatedBrandProducts = useMemo(
+    () => brandProducts.slice((safeProductsPage - 1) * PRODUCTS_PAGE_SIZE, safeProductsPage * PRODUCTS_PAGE_SIZE),
+    [brandProducts, safeProductsPage]
+  );
+
+  const totalBrandsPages = Math.max(1, Math.ceil(filteredBrands.length / BRANDS_PAGE_SIZE));
+  const safeBrandsPage = Math.min(brandsPage, totalBrandsPages);
+  const paginatedBrands = useMemo(
+    () => filteredBrands.slice((safeBrandsPage - 1) * BRANDS_PAGE_SIZE, safeBrandsPage * BRANDS_PAGE_SIZE),
+    [filteredBrands, safeBrandsPage]
+  );
 
   // =========================================================================
   // VIEW 1: BRAND PRODUCTS STORE (/brands/:slug)
@@ -287,17 +309,27 @@ export default function BrandPage({ onAddToCart, onToggleWishlist, wishlist = []
             ))}
           </div>
         ) : brandProducts.length > 0 ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
-            {brandProducts.map(product => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                onAddToCart={onAddToCart}
-                onToggleWishlist={onToggleWishlist}
-                wishlist={wishlist}
-              />
-            ))}
-          </div>
+          <>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3 sm:gap-4">
+              {paginatedBrandProducts.map(product => (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  onAddToCart={onAddToCart}
+                  onToggleWishlist={onToggleWishlist}
+                  wishlist={wishlist}
+                />
+              ))}
+            </div>
+            <PaginationBar
+              page={safeProductsPage}
+              totalPages={totalProductPages}
+              totalItems={brandProducts.length}
+              pageSize={PRODUCTS_PAGE_SIZE}
+              onPageChange={setProductsPage}
+              itemLabel="products"
+            />
+          </>
         ) : (
           /* Empty / Unknown Brand State (Safe fallback per requirements) */
           <div className="bg-white rounded-3xl border border-gray-200/90 p-8 sm:p-12 text-center shadow-xs">
@@ -360,7 +392,10 @@ export default function BrandPage({ onAddToCart, onToggleWishlist, wishlist = []
               type="text"
               placeholder="Search brands (e.g. Amul, SG FOOD)..."
               value={brandSearchQuery}
-              onChange={(e) => setBrandSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setBrandSearchQuery(e.target.value);
+                setBrandsPage(1);
+              }}
               className="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold focus:bg-white focus:border-brand-green focus:outline-none transition"
             />
           </div>
@@ -382,35 +417,45 @@ export default function BrandPage({ onAddToCart, onToggleWishlist, wishlist = []
           ))}
         </div>
       ) : filteredBrands.length > 0 ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-8 gap-3.5 sm:gap-4">
-          {filteredBrands.map(brand => {
-            const displayName = brand.name || brand.slug || 'Brand';
-            const brandSlug = brand.slug || displayName.toLowerCase();
+        <>
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-8 gap-3.5 sm:gap-4">
+            {paginatedBrands.map(brand => {
+              const displayName = brand.name || brand.slug || 'Brand';
+              const brandSlug = brand.slug || displayName.toLowerCase();
 
-            return (
-              <div
-                key={brand.id || brandSlug}
-                onClick={() => navigate(`/brands/${encodeURIComponent(brandSlug)}`)}
-                className="group bg-white rounded-2xl border border-gray-200/80 hover:border-emerald-500/60 p-4 sm:p-5 flex flex-col items-center text-center shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer relative"
-              >
-                <div className="mb-3 group-hover:scale-105 transition-transform duration-300">
-                  <BrandAvatar brand={brand} size="md" />
-                </div>
-                <h3 className="text-sm font-black text-gray-900 group-hover:text-brand-green transition truncate w-full">
-                  {displayName}
-                </h3>
-                <span className="text-[11px] font-bold text-gray-400 mt-0.5">
-                  Verified Brand
-                </span>
+              return (
+                <div
+                  key={brand.id || brandSlug}
+                  onClick={() => navigate(`/brands/${encodeURIComponent(brandSlug)}`)}
+                  className="group bg-white rounded-2xl border border-gray-200/80 hover:border-emerald-500/60 p-4 sm:p-5 flex flex-col items-center text-center shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer relative"
+                >
+                  <div className="mb-3 group-hover:scale-105 transition-transform duration-300">
+                    <BrandAvatar brand={brand} size="md" />
+                  </div>
+                  <h3 className="text-sm font-black text-gray-900 group-hover:text-brand-green transition truncate w-full">
+                    {displayName}
+                  </h3>
+                  <span className="text-[11px] font-bold text-gray-400 mt-0.5">
+                    Verified Brand
+                  </span>
 
-                <div className="mt-4 pt-3 border-t border-gray-100 w-full flex items-center justify-between text-[11px] font-extrabold text-brand-green">
-                  <span>View Store</span>
-                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                  <div className="mt-4 pt-3 border-t border-gray-100 w-full flex items-center justify-between text-[11px] font-extrabold text-brand-green">
+                    <span>View Store</span>
+                    <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+          <PaginationBar
+            page={safeBrandsPage}
+            totalPages={totalBrandsPages}
+            totalItems={filteredBrands.length}
+            pageSize={BRANDS_PAGE_SIZE}
+            onPageChange={setBrandsPage}
+            itemLabel="brands"
+          />
+        </>
       ) : (
         /* Empty Search or Empty Brands */
         <div className="bg-white rounded-3xl border border-gray-200/90 p-8 text-center shadow-xs">

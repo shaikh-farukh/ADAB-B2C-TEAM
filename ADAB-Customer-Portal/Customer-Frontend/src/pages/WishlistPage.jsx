@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ProductCard from '../components/ProductCard';
+import PaginationBar from '../components/PaginationBar';
 import { api } from '../api/api';
 import { Heart, RefreshCw, ShoppingBag, ArrowRight } from 'lucide-react';
 
 let cachedWishlistProducts = {};
+const WISHLIST_PAGE_SIZE = 12;
 
 export default function WishlistPage({ onAddToCart, onToggleWishlist, onMoveToCart, wishlist }) {
   const navigate = useNavigate();
@@ -12,6 +14,7 @@ export default function WishlistPage({ onAddToCart, onToggleWishlist, onMoveToCa
   const [loading, setLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState(null);
+  const [page, setPage] = useState(1);
 
   const [recommended, setRecommended] = useState([]);
   const [recLoading, setRecLoading] = useState(false);
@@ -32,15 +35,23 @@ export default function WishlistPage({ onAddToCart, onToggleWishlist, onMoveToCa
     };
   }, []);
 
+  const allWishlistIds = useMemo(() => (Array.isArray(wishlist) ? wishlist : []), [wishlist]);
+  const totalWishlistPages = Math.max(1, Math.ceil(allWishlistIds.length / WISHLIST_PAGE_SIZE));
+  const safePage = Math.min(page, totalWishlistPages);
+  const pagedWishlistIds = useMemo(
+    () => allWishlistIds.slice((safePage - 1) * WISHLIST_PAGE_SIZE, safePage * WISHLIST_PAGE_SIZE),
+    [allWishlistIds, safePage]
+  );
+
   const wishlistKey = useMemo(
-    () => (Array.isArray(wishlist) ? wishlist.join(',') : ''),
-    [wishlist]
+    () => `${safePage}:${pagedWishlistIds.join(',')}`,
+    [safePage, pagedWishlistIds]
   );
 
   const loadWishlistItems = useCallback(
     async (force = false) => {
-      const ids = Array.isArray(wishlist) ? wishlist : [];
-      if (ids.length === 0) {
+      const ids = pagedWishlistIds;
+      if (allWishlistIds.length === 0) {
         lastWishlistKeyRef.current = '';
         setProducts([]);
         setHasLoaded(true);
@@ -123,7 +134,7 @@ export default function WishlistPage({ onAddToCart, onToggleWishlist, onMoveToCa
         }
       }
     },
-    [wishlist, wishlistKey]
+    [allWishlistIds.length, pagedWishlistIds, wishlistKey]
   );
 
   useEffect(() => {
@@ -174,7 +185,7 @@ export default function WishlistPage({ onAddToCart, onToggleWishlist, onMoveToCa
         </div>
         {hasLoaded && !error && (
           <div className="text-xs font-extrabold bg-rose-50 text-brand-coral px-3 py-1.5 rounded-full border border-rose-100">
-            {products.length} Saved {products.length === 1 ? 'Item' : 'Items'}
+            {allWishlistIds.length} Saved {allWishlistIds.length === 1 ? 'Item' : 'Items'}
           </div>
         )}
       </div>
@@ -201,29 +212,41 @@ export default function WishlistPage({ onAddToCart, onToggleWishlist, onMoveToCa
           </button>
         </div>
       ) : hasLoaded && products.length > 0 ? (
-        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-5">
-          {products.map(product => {
-            const handleAddToCart = (productId, productName) => {
-              if (onAddToCart) {
-                return onAddToCart(productId, productName);
-              } else if (onMoveToCart) {
-                return onMoveToCart(productId, productName);
-              }
-            };
-            return (
-              <ProductCard
-                key={product.id}
-                product={product}
-                onAddToCart={handleAddToCart}
-                onToggleWishlist={onToggleWishlist}
-                onRemove={() => onToggleWishlist(product.id)}
-                wishlist={wishlist}
-                actionButtonText="ADD TO CART"
-                customClassName="border-gray-200/80 hover:shadow-lg transition-all duration-300"
-              />
-            );
-          })}
-        </div>
+        <>
+          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3 sm:gap-4">
+            {products.map(product => {
+              const handleAddToCart = (productId, productName) => {
+                if (onAddToCart) {
+                  return onAddToCart(productId, productName);
+                } else if (onMoveToCart) {
+                  return onMoveToCart(productId, productName);
+                }
+              };
+              return (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  onAddToCart={handleAddToCart}
+                  onToggleWishlist={onToggleWishlist}
+                  onRemove={() => onToggleWishlist(product.id)}
+                  wishlist={wishlist}
+                  actionButtonText="ADD TO CART"
+                  customClassName="border-gray-200/80 hover:shadow-lg transition-all duration-300"
+                />
+              );
+            })}
+          </div>
+
+          <PaginationBar
+            page={safePage}
+            totalPages={totalWishlistPages}
+            totalItems={allWishlistIds.length}
+            pageSize={WISHLIST_PAGE_SIZE}
+            loading={loading}
+            onPageChange={setPage}
+            itemLabel="saved items"
+          />
+        </>
       ) : hasLoaded ? (
         /* Polished Empty State with Call to Action */
         <div className="space-y-10">

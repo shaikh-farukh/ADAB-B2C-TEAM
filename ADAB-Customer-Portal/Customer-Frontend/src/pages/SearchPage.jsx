@@ -1,6 +1,7 @@
 import { useCallback, useState, useEffect, useMemo, useRef } from 'react';
 import { api } from '../api/api';
 import ProductCard from '../components/ProductCard';
+import PaginationBar from '../components/PaginationBar';
 import { AlertCircle, Search, ArrowLeft, Flame, RefreshCw, ThumbsUp, ThumbsDown, CheckCircle2 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
@@ -26,6 +27,9 @@ export default function SearchPage({ onAddToCart, onToggleWishlist, wishlist }) 
   const [loading, setLoading] = useState(true);
   const [searchLoaded, setSearchLoaded] = useState(false);
   const [searchError, setSearchError] = useState(null);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalItems, setTotalItems] = useState(null);
   const navigate = useNavigate();
 
   const isMountedRef = useRef(true);
@@ -236,10 +240,33 @@ export default function SearchPage({ onAddToCart, onToggleWishlist, wishlist }) 
         minPrice: filters.minPrice,
         maxPrice: filters.maxPrice,
         minRating: filters.minRating,
+        inStockOnly: filters.inStockOnly,
+        page
+      }),
+    [query, filters, page]
+  );
+
+  const filterResetKey = useMemo(
+    () =>
+      JSON.stringify({
+        q: query.trim(),
+        category: filters.category,
+        brand: filters.brand,
+        minPrice: filters.minPrice,
+        maxPrice: filters.maxPrice,
+        minRating: filters.minRating,
         inStockOnly: filters.inStockOnly
       }),
     [query, filters]
   );
+
+  const prevFilterResetKeyRef = useRef(filterResetKey);
+  useEffect(() => {
+    if (prevFilterResetKeyRef.current !== filterResetKey) {
+      prevFilterResetKeyRef.current = filterResetKey;
+      setPage(1);
+    }
+  }, [filterResetKey]);
 
   const fetchProducts = useCallback(
     async (keyToLoad, force = false) => {
@@ -261,10 +288,17 @@ export default function SearchPage({ onAddToCart, onToggleWishlist, wishlist }) 
         if (filters.maxPrice) queryParams.append('maxPrice', filters.maxPrice);
         if (filters.minRating) queryParams.append('minRating', filters.minRating);
         if (filters.inStockOnly) queryParams.append('inStockOnly', 'true');
+        queryParams.append('page', String(page));
+        queryParams.append('limit', '12');
 
         const res = await api.get(`/catalog/search?${queryParams.toString()}`);
         if (!isMountedRef.current || reqId !== searchReqIdRef.current) return;
-        setProducts(Array.isArray(res.data?.data) ? res.data.data : []);
+        const items = Array.isArray(res.data?.data) ? res.data.data : [];
+        const total = res.data?.pagination?.total ?? items.length;
+        const pages = res.data?.pagination?.totalPages ?? Math.max(1, Math.ceil(total / 12));
+        setProducts(items);
+        setTotalItems(total);
+        setTotalPages(pages);
         setSearchLoaded(true);
         setSearchError(null);
       } catch (err) {
@@ -274,6 +308,8 @@ export default function SearchPage({ onAddToCart, onToggleWishlist, wishlist }) 
         if (!isMountedRef.current || reqId !== searchReqIdRef.current) return;
         console.error('Error in SearchPage fetchProducts:', err);
         setProducts([]);
+        setTotalItems(0);
+        setTotalPages(1);
         setSearchError(err.response?.data?.message || 'Unable to search products right now. Please try again.');
       } finally {
         if (inFlightSearchKeyRef.current === keyToLoad) {
@@ -284,7 +320,7 @@ export default function SearchPage({ onAddToCart, onToggleWishlist, wishlist }) 
         }
       }
     },
-    [query, filters]
+    [query, filters, page]
   );
 
   useEffect(() => {
@@ -575,7 +611,7 @@ export default function SearchPage({ onAddToCart, onToggleWishlist, wishlist }) 
         </div>
       ) : searchLoaded && products.length > 0 ? (
         <>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4 mt-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3 sm:gap-4 mt-2">
             {products.map(product => (
               <ProductCard
                 key={product.id}
@@ -586,6 +622,16 @@ export default function SearchPage({ onAddToCart, onToggleWishlist, wishlist }) 
               />
             ))}
           </div>
+
+          <PaginationBar
+            page={page}
+            totalPages={totalPages}
+            totalItems={totalItems}
+            pageSize={12}
+            loading={loading}
+            onPageChange={setPage}
+            itemLabel="results"
+          />
 
           {/* Search Feedback Widget */}
           <div className="mt-8 py-3.5 px-5 bg-white border border-gray-100 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3 shadow-2xs">

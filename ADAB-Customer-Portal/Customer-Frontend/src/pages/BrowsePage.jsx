@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../api/api';
 import ProductCard from '../components/ProductCard';
+import PaginationBar from '../components/PaginationBar';
 import { AlertCircle, Filter, RefreshCw, Store, SlidersHorizontal, X } from 'lucide-react';
 
 let browseFiltersCache = null;
@@ -22,6 +23,8 @@ export default function BrowsePage({
   const [productsLoaded, setProductsLoaded] = useState(false);
   const [productsError, setProductsError] = useState(null);
   const [totalPages, setTotalPages] = useState(1);
+  const [totalItems, setTotalItems] = useState(null);
+  const productsContainerRef = useRef(null);
   const [categoriesList, setCategoriesList] = useState(browseFiltersCache?.categories || []);
   const [categoriesLoading, setCategoriesLoading] = useState(!browseFiltersCache);
   const [categoriesLoaded, setCategoriesLoaded] = useState(Boolean(browseFiltersCache));
@@ -302,6 +305,7 @@ export default function BrowsePage({
         setProducts(items);
         const total = res.data?.pagination?.total ?? items.length;
         const pages = res.data?.pagination?.totalPages ?? Math.max(1, Math.ceil(total / 12));
+        setTotalItems(total);
         setTotalPages(pages);
         setProductsLoaded(true);
         setProductsError(null);
@@ -889,9 +893,9 @@ export default function BrowsePage({
         </div>
 
         {/* Scrollable Products Window Body */}
-        <div className="flex-1 overflow-y-auto p-3 sm:p-5 space-y-6">
+        <div ref={productsContainerRef} className="flex-1 overflow-y-auto p-3 sm:p-5 space-y-6">
           {loading ? (
-            <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2.5 sm:gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3 sm:gap-4">
               {[...Array(8)].map((_, i) => (
                 <div key={i} className="animate-pulse bg-gray-100 rounded-2xl aspect-[3/4] border border-gray-100"></div>
               ))}
@@ -915,7 +919,7 @@ export default function BrowsePage({
           ) : productsLoaded && products.length > 0 ? (
             <>
               {/* Product Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2.5 sm:gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3 sm:gap-4">
                 {products.map(product => (
                   <ProductCard
                     key={product.id}
@@ -929,25 +933,16 @@ export default function BrowsePage({
               </div>
 
               {/* Pagination Controls */}
-              <div className="flex justify-center items-center gap-3 pt-6 pb-2">
-                <button
-                  disabled={loading || page <= 1}
-                  onClick={() => updateFilter('page', page - 1)}
-                  className="px-4 py-2 bg-white border border-gray-200 rounded-xl text-xs disabled:opacity-40 font-bold hover:bg-gray-50 cursor-pointer disabled:cursor-not-allowed shadow-2xs transition"
-                >
-                  Previous
-                </button>
-                <span className="text-xs font-extrabold text-gray-700 bg-white border border-gray-100 px-3.5 py-1.5 rounded-xl shadow-2xs">
-                  Page {page} of {totalPages}
-                </span>
-                <button
-                  disabled={loading || page >= totalPages}
-                  onClick={() => updateFilter('page', page + 1)}
-                  className="px-4 py-2 bg-white border border-gray-200 rounded-xl text-xs font-bold disabled:opacity-40 hover:bg-gray-50 cursor-pointer disabled:cursor-not-allowed shadow-2xs transition"
-                >
-                  Next
-                </button>
-              </div>
+              <PaginationBar
+                page={page}
+                totalPages={totalPages}
+                totalItems={totalItems}
+                pageSize={12}
+                loading={loading}
+                onPageChange={(nextPage) => updateFilter('page', nextPage)}
+                itemLabel="products"
+                scrollContainerRef={productsContainerRef}
+              />
             </>
           ) : productsLoaded ? (
             <div className="py-16 text-center bg-gray-50/60 rounded-3xl border border-gray-100 p-8">
