@@ -450,7 +450,7 @@ export default function CartView({
 
   // 2. ACTIVE CART STATE
   return (
-    <section id="sec-cart" className="w-full max-w-7xl 2xl:max-w-[1520px] mx-auto pt-2 pb-8 px-1 sm:px-2 md:px-4">
+    <section id="sec-cart" className="w-full pt-2 pb-8">
       <div id="cartFull" className="w-full flex flex-col lg:flex-row gap-5 xl:gap-6 items-start">
         {/* ======================================================== */}
         {/* LEFT COLUMN: Items, Top Delivery Estimator & Badges      */}
@@ -711,7 +711,7 @@ export default function CartView({
                             )}
                             
                             {(item.delivery_estimate || item.return_policy) && (
-                              <div className="text-[10px] text-gray-500 font-medium flex items-center gap-2 mt-1">
+                              <div className="text-[10px] text-gray-500 font-medium flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1">
                                 {item.delivery_estimate && (
                                     <span className="flex items-center gap-1"><i className="fa-solid fa-truck text-blue-500"></i> {item.delivery_estimate}</span>
                                 )}
@@ -822,7 +822,7 @@ export default function CartView({
 
             {/* Active Delivery Address Preview (id="cartAddressPreview") */}
             {selectedAddress && (
-              <div id="cartAddressPreview" className="bg-gray-50/90 rounded-2xl p-3.5 border border-gray-200/80 flex gap-3 items-center shadow-2xs relative">
+              <div id="cartAddressPreview" className="bg-gray-50/90 rounded-2xl p-3.5 border border-gray-200/80 flex gap-2.5 sm:gap-3 items-center shadow-2xs relative">
                 <div className="w-10 h-10 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center shrink-0 text-base shadow-2xs">
                   <i className="fa-solid fa-location-dot"></i>
                 </div>
@@ -924,7 +924,7 @@ export default function CartView({
                 <span>Select Delivery Speed:</span>
                 <span className="text-[10px] text-gray-400">Calculates directly for your delivery address</span>
               </div>
-              <div className="grid grid-cols-3 gap-2 bg-gray-50 p-1.5 rounded-2xl border border-gray-100">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-gray-50 p-1.5 rounded-2xl border border-gray-100">
                 {[
                   { id: 'EXPRESS_30M', label: '⚡ 30-Min Express', sub: '₹49 / Free > ₹799' },
                   { id: 'SAME_DAY', label: '🚚 Same-Day', sub: '₹39 / Free > ₹599' },
@@ -1116,7 +1116,7 @@ export default function CartView({
         {/* ======================================================== */}
         {/* RIGHT COLUMN: Sticky Order Summary & Coupons & Checkout */}
         {/* ======================================================== */}
-        <div className="w-full lg:w-[380px] xl:w-[420px] shrink-0 lg:sticky lg:top-20 space-y-4">
+        <div className="w-full lg:w-[380px] xl:w-[420px] shrink-0 lg:sticky lg:top-32 space-y-4">
           {/* 2.4 Live Order Summary / Bill Card */}
           <div className="bg-white rounded-3xl p-5 border border-gray-100 shadow-sm space-y-3.5">
             {/* Header */}

@@ -345,7 +345,7 @@ export default function OffersPage({ onAddToCart, onToggleWishlist, wishlist = [
   };
 
   return (
-    <div className="animate-fade-in pb-4 md:pb-2 max-w-7xl mx-auto px-3 sm:px-6">
+    <div className="animate-fade-in pb-4 md:pb-2 w-full">
       {/* Toast Notification Popup */}
       {toastMessage && (
         <div className="fixed bottom-6 right-6 z-50 bg-gray-900/95 text-white backdrop-blur-md px-4 py-3 rounded-2xl shadow-xl border border-gray-700/50 flex items-center gap-2.5 animate-bounce-short">
@@ -472,7 +472,7 @@ export default function OffersPage({ onAddToCart, onToggleWishlist, wishlist = [
             </div>
 
             {/* Filter by Min Discount & Sort Selector */}
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <div className="flex items-center bg-white border border-gray-200/80 rounded-xl p-1 shadow-2xs text-xs font-extrabold text-gray-600">
                 <button
                   onClick={() => setMinDiscountFilter(0)}
@@ -524,7 +524,7 @@ export default function OffersPage({ onAddToCart, onToggleWishlist, wishlist = [
                 <span className="text-xs font-bold text-gray-500">Highest Verified Savings</span>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 {featuredDeals.map((deal) => (
                   <div
                     key={deal.id}
@@ -571,7 +571,7 @@ export default function OffersPage({ onAddToCart, onToggleWishlist, wishlist = [
                       )}
                     </div>
 
-                    <div className="relative z-10 mt-4 pt-3 border-t border-white/15 flex items-center justify-between text-xs">
+                    <div className="relative z-10 mt-4 pt-3 border-t border-white/15 flex flex-wrap items-center justify-between gap-2 text-xs">
                       <div className="flex items-center gap-2">
                         <span className="text-[11px] text-emerald-100">Code:</span>
                         <span className="bg-white/20 backdrop-blur font-mono font-black px-2 py-0.5 rounded text-white tracking-wider">
@@ -652,7 +652,7 @@ export default function OffersPage({ onAddToCart, onToggleWishlist, wishlist = [
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4 sm:gap-5">
                 {filteredDeals.map((deal) => {
                   const wishlisted = isItemWishlisted(deal.listing_id || deal.id);
 
@@ -693,11 +693,11 @@ export default function OffersPage({ onAddToCart, onToggleWishlist, wishlist = [
                           </button>
 
                           {/* Category Tag */}
-                          <div className="absolute bottom-3 left-3 text-white text-[11px] font-bold flex items-center gap-1.5">
-                            <span className="bg-white/20 backdrop-blur px-2 py-0.5 rounded-lg text-white">
+                          <div className="absolute bottom-3 left-3 right-3 text-white text-[11px] font-bold flex flex-wrap items-center gap-1.5">
+                            <span className="bg-black/55 backdrop-blur-xs px-2 py-0.5 rounded-lg text-white">
                               {deal.categoryName}
                             </span>
-                            <span className="text-[10px] text-amber-300 font-semibold flex items-center gap-1">
+                            <span className="bg-black/55 backdrop-blur-xs px-2 py-0.5 rounded-lg text-[10px] text-amber-300 font-semibold flex items-center gap-1">
                               <Clock className="w-3 h-3" /> Valid till {deal.validTill}
                             </span>
                           </div>

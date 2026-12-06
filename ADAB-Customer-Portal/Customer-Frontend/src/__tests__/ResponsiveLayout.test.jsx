@@ -80,10 +80,53 @@ describe('Responsive Layout & Dynamic Viewport Containment', () => {
     expect(html).toContain('class="hidden lg:inline">Sign Up</span>');
   });
 
-  it('5. Ensures .page container scales dynamically across breakpoints', () => {
-    // Mobile/tablet scale to 100% width
+  it('5. Ensures .page container scales fluidly at 100% width across breakpoints without side whitespace', () => {
+    // All viewports scale fluidly to 100% width without narrow centered bottlenecks
     expect(indexCss).toMatch(/\.page\s*\{[^}]*width:\s*100%/);
-    expect(indexCss).toMatch(/@media\s*\(min-width:\s*900px\)\s*\{[\s\S]*?\.page\s*\{[^}]*max-width:\s*1440px/);
-    expect(indexCss).toMatch(/@media\s*\(min-width:\s*1440px\)\s*\{[\s\S]*?\.page\s*\{[^}]*max-width:\s*1600px/);
+    expect(indexCss).toMatch(/@media\s*\(min-width:\s*900px\)\s*\{[\s\S]*?\.page\s*\{[^}]*max-width:\s*100%/);
+    expect(indexCss).toMatch(/@media\s*\(min-width:\s*1440px\)\s*\{[\s\S]*?\.page\s*\{[^}]*max-width:\s*100%/);
+    expect(indexCss).toMatch(/@media\s*\(min-width:\s*1440px\)\s*\{[\s\S]*?\.site-nav-inner\s*\{[^}]*max-width:\s*100%/);
+  });
+
+  it('6. Supports vertical dynamic viewport (100dvh) and compact mobile landscape orientation', () => {
+    expect(appCss).toContain('min-height: 100dvh');
+    expect(indexCss).toContain('min-height: 100dvh');
+    expect(indexCss).toMatch(/@media\s*\(max-height:\s*540px\)/);
+    expect(indexCss).toMatch(/@media\s*\(min-width:\s*900px\)\s*and\s*\(max-height:\s*540px\)/);
+  });
+
+  it('7. Prevents bottom-nav/floating-cart overlap and aligns subpage-header sticky offsets', () => {
+    expect(indexCss).toMatch(/\.bottom-nav\s*\{[^}]*width:\s*100%/);
+    expect(indexCss).toContain('.float-cart.float-cart--above-pdp');
+    expect(indexCss).toMatch(/@media\s*\(min-width:\s*1440px\)\s*\{[\s\S]*?\.subpage-header\s*\{[^}]*top:\s*68px/);
+
+    const html = renderToString(
+      <MemoryRouter>
+        <App />
+      </MemoryRouter>
+    );
+    expect(html).toContain('min-[900px]:pb-8');
+    expect(html).not.toContain('id="appHeader" className="app-header sticky');
+  });
+
+  it('8. Ensures BrowsePage sidebar scrolls vertically and ProductDetailPage clears bottom-nav', () => {
+    const browseSrc = fs.readFileSync(path.resolve(import.meta.dirname, '../pages/BrowsePage.jsx'), 'utf-8');
+    const pdpSrc = fs.readFileSync(path.resolve(import.meta.dirname, '../pages/ProductDetailPage.jsx'), 'utf-8');
+
+    expect(browseSrc).toContain('overflow-y-auto');
+    expect(browseSrc).toContain('grid-cols-2');
+    expect(browseSrc).toContain('flex-col sm:flex-row sm:items-center justify-between');
+    expect(pdpSrc).toContain('bottom-[62px]');
+    expect(pdpSrc).toContain('md:col-span-2');
+  });
+
+  it('9. Keeps mobile hero compact with horizontal popular chips and unobstructed banner arrows', () => {
+    const appSrc = fs.readFileSync(path.resolve(import.meta.dirname, '../App.jsx'), 'utf-8');
+    const homeSrc = fs.readFileSync(path.resolve(import.meta.dirname, '../pages/HomePage.jsx'), 'utf-8');
+
+    expect(appSrc).toContain('overflow-x-auto hide-scroll flex-nowrap sm:flex-wrap');
+    expect(appSrc).toContain('rounded-b-[24px] min-[900px]:rounded-none');
+    expect(homeSrc).toContain('hidden sm:flex absolute left-3');
+    expect(homeSrc).toContain('hidden sm:flex absolute right-3');
   });
 });

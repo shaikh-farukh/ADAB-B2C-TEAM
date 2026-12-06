@@ -195,7 +195,7 @@ export default function CategoriesPage({ onNavigate }) {
         {/* Left Sidebar: Parent Categories */}
         <aside
           aria-label="Parent categories"
-          className="md:col-span-4 lg:col-span-3 bg-white border border-gray-200/80 rounded-2xl sm:rounded-3xl p-1.5 sm:p-3 shadow-xs sticky top-20 max-h-[calc(100vh-120px)] overflow-y-auto"
+          className="md:col-span-4 lg:col-span-3 bg-white border border-gray-200/80 rounded-2xl sm:rounded-3xl p-1.5 sm:p-3 shadow-xs sticky top-14 min-[900px]:top-28 max-h-[calc(100dvh-136px)] overflow-y-auto"
         >
           <div className="hidden sm:flex px-3 py-2 items-center justify-between border-b border-gray-100 mb-2">
             <span className="text-xs font-black uppercase tracking-wider text-gray-500 flex items-center gap-1.5">
@@ -344,18 +344,18 @@ export default function CategoriesPage({ onNavigate }) {
 
                         {/* Level-3 Subcategory Image Cards */}
                         {level3Categories.length > 0 ? (
-                          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+                          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-3.5">
                             {level3Categories.map(l3 => (
                               <button
                                 key={l3.id}
                                 type="button"
                                 onClick={() => openCategoryBrowse(l3)}
-                                className="group flex flex-col items-center p-3 rounded-2xl bg-gray-50/70 hover:bg-emerald-50/70 border border-gray-100 hover:border-emerald-300 transition-all text-center cursor-pointer shadow-2xs hover:shadow-sm"
+                                className="group flex flex-col items-center p-2 sm:p-3 rounded-2xl bg-gray-50/70 hover:bg-emerald-50/70 border border-gray-100 hover:border-emerald-300 transition-all text-center cursor-pointer shadow-2xs hover:shadow-sm"
                               >
                                 <CategoryThumb
                                   cat={l3}
-                                  className="w-16 h-16 sm:w-20 sm:h-20 group-hover:scale-105 transition-transform duration-200"
-                                  textClassName="text-3xl"
+                                  className="w-12 h-12 sm:w-16 sm:h-16 lg:w-20 lg:h-20 group-hover:scale-105 transition-transform duration-200"
+                                  textClassName="text-2xl sm:text-3xl"
                                   rounded="rounded-2xl"
                                 />
                                 <span className="mt-2.5 text-[11px] sm:text-xs font-bold text-gray-800 group-hover:text-emerald-800 line-clamp-2 leading-snug">

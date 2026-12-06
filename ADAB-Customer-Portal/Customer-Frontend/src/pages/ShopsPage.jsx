@@ -130,7 +130,7 @@ export default function ShopsPage({ onNavigate, selectedAddress }) {
 
       {/* Stores Section: Hidden until API returns; loading & error states shown instead */}
       {loading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
           {[...Array(6)].map((_, i) => (
             <div key={i} className="animate-pulse bg-white rounded-2xl border border-gray-100 p-4 shadow-sm h-64">
               <div className="bg-gray-200 rounded-xl h-36 mb-3"></div>
@@ -184,7 +184,7 @@ export default function ShopsPage({ onNavigate, selectedAddress }) {
           </div>
 
           {filteredStores.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
               {filteredStores.map((shop) => (
                 <div
                   key={shop.id}

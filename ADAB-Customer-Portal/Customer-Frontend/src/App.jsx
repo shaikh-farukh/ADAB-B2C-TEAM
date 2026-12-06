@@ -906,14 +906,16 @@ export default function App() {
     ? `${storeNames.length} shops`
     : (storeNames[0] || 'View cart');
 
+  const hasFloatingCartBar = totalItemCount > 0 && activeTab !== 'cart' && activeTab !== 'checkout' && activeTab !== 'order-success' && activeTab !== 'ordersuccess' && !isAuthPage;
+
   // Solution 1: Wrap shared views with Account Sidebar when accessed from Account section
   const renderAccountSharedView = (viewComponent) => {
     if (!isFromAccount) {
       return viewComponent;
     }
     return (
-      <div className="w-full max-w-7xl 2xl:max-w-[1520px] mx-auto flex flex-col lg:flex-row gap-6 xl:gap-8 items-start">
-        <aside className="hidden lg:flex flex-col w-72 xl:w-80 shrink-0 sticky top-24 space-y-4 animate-in fade-in duration-200">
+      <div className="w-full max-w-full mx-auto flex flex-col lg:flex-row gap-6 xl:gap-8 items-start">
+        <aside className="hidden lg:flex flex-col w-72 xl:w-80 shrink-0 sticky top-28 space-y-4 animate-in fade-in duration-200">
           <AccountSidebar
             currentUser={currentUser}
             ordersCount={currentUser ? ordersList.length : 0}
@@ -931,7 +933,7 @@ export default function App() {
             showToast={showToast}
           />
         </aside>
-        <div className="flex-1 min-w-0 w-full">
+        <div className="flex-1 min-w-0 w-full account-shared-workspace">
           {viewComponent}
         </div>
       </div>
@@ -939,7 +941,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F9F6] text-[#0F172A] flex flex-col font-sans w-full max-w-full overflow-x-clip">
+    <div className="min-h-screen min-h-dvh bg-[#F6F9F6] text-[#0F172A] flex flex-col font-sans w-full max-w-full overflow-x-clip">
       {/* Toast Notification */}
       {toastMessage && (
         <div className="toast" id="toast">
@@ -1127,27 +1129,27 @@ export default function App() {
 
       {/* Main App Header (Shown on Home & Background Explore) */}
       {(activeTab === 'home' || isAuthPage) && (
-        <header id="appHeader" className="app-header sticky top-0 z-40 text-white w-full max-w-full">
-          <div className="page px-4 pt-4 pb-5 w-full">
+        <header id="appHeader" className="app-header relative z-30 text-white w-full max-w-full rounded-b-[24px] min-[900px]:rounded-none">
+          <div className="page px-3.5 sm:px-4 pt-3 sm:pt-4 pb-4 sm:pb-5 w-full">
             {/* Top Bar: Brand + Action Buttons (hidden on >=900px by CSS) */}
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <div className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center font-extrabold text-lg shadow-sm">
+            <div className="flex items-center justify-between gap-2 mb-2.5 sm:mb-3">
+              <div className="flex items-center gap-2 min-w-0 flex-1">
+                <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/20 flex items-center justify-center font-extrabold text-base sm:text-lg shadow-sm shrink-0">
                   A
                 </div>
-                <div>
-                  <div className="font-extrabold text-sm tracking-tight">ADAB</div>
-                  <div className="text-[10px] text-green-100 font-semibold">{storeCount} local stores{selectedAddress?.city ? ` · ${selectedAddress.city}` : ''}</div>
+                <div className="min-w-0 flex-1">
+                  <div className="font-extrabold text-sm tracking-tight leading-tight">ADAB</div>
+                  <div className="text-[10px] text-green-100 font-semibold truncate">{storeCount} local stores{selectedAddress?.city ? ` · ${selectedAddress.city}` : ''}</div>
                 </div>
               </div>
 
-              <div className="flex gap-2">
+              <div className="flex items-center gap-1.5 shrink-0">
                 {currentUser ? (
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
                       onClick={() => setActiveTab('account')}
-                      className="glass px-2.5 h-9 rounded-full flex items-center gap-1.5 text-xs font-bold transition hover:bg-white/30 cursor-pointer"
+                      className="glass px-2 sm:px-2.5 h-8 sm:h-9 rounded-full flex items-center gap-1.5 text-xs font-bold transition hover:bg-white/30 cursor-pointer"
                     >
                       <div className="w-5 h-5 rounded-full bg-white text-[#18753C] flex items-center justify-center text-[10px] font-black overflow-hidden shrink-0">
                         {(() => {
@@ -1167,12 +1169,12 @@ export default function App() {
                           );
                         })()}
                       </div>
-                      <span className="truncate max-w-[70px]">{(currentUser.name || currentUser.full_name || 'You').split(' ')[0]}</span>
+                      <span className="truncate max-w-[54px] sm:max-w-[70px]">{(currentUser.name || currentUser.full_name || 'You').split(' ')[0]}</span>
                     </button>
                     <button
                       type="button"
                       onClick={handleLogout}
-                      className="glass w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold transition hover:bg-red-500/30 cursor-pointer"
+                      className="hidden sm:flex glass w-9 h-9 rounded-full items-center justify-center text-xs font-bold transition hover:bg-red-500/30 cursor-pointer"
                       title="Sign Out"
                       aria-label="Sign Out"
                     >
@@ -1201,7 +1203,8 @@ export default function App() {
                       className="bg-white text-[#18753C] shadow-xs px-2.5 h-8 rounded-full flex items-center gap-1 text-[11px] font-extrabold transition hover:bg-emerald-50 cursor-pointer"
                     >
                       <i className="fa-solid fa-user-plus text-[10px]"></i>
-                      <span>Sign Up</span>
+                      <span className="hidden min-[380px]:inline">Sign Up</span>
+                      <span className="min-[380px]:hidden">Join</span>
                     </button>
                   </div>
                 )}
@@ -1209,13 +1212,13 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setActiveTab('notifications')}
-                  className="glass w-9 h-9 rounded-full flex items-center justify-center relative transition hover:bg-white/30 cursor-pointer"
+                  className="glass w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center relative transition hover:bg-white/30 cursor-pointer"
                   aria-label="Notifications"
                   id="mobileNotificationBtn"
                   data-testid="mobile-notification-btn"
                   title={`${unreadNotifications} unread notifications`}
                 >
-                  <i className="fa-solid fa-bell text-sm"></i>
+                  <i className="fa-solid fa-bell text-xs sm:text-sm"></i>
                   {unreadNotifications > 0 && (
                     <span
                       className="absolute -top-0.5 -right-0.5 min-w-[15px] h-3.5 px-0.5 bg-brand-coral rounded-full text-[8px] font-bold flex items-center justify-center text-white shadow-2xs"
@@ -1230,9 +1233,9 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setActiveTab('wishlist')}
-                  className="glass w-9 h-9 rounded-full flex items-center justify-center relative transition hover:bg-white/30 cursor-pointer text-brand-coral"
+                  className="glass w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center relative transition hover:bg-white/30 cursor-pointer text-brand-coral"
                 >
-                  <i className="fa-solid fa-heart text-sm"></i>
+                  <i className="fa-solid fa-heart text-xs sm:text-sm"></i>
                   {wishlist.length > 0 && (
                     <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 bg-brand-coral text-white rounded-full text-[8px] font-bold flex items-center justify-center">
                       {wishlist.length}
@@ -1243,7 +1246,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setActiveTab('points')}
-                  className="glass px-2.5 h-9 rounded-full flex items-center gap-1 text-xs font-bold transition hover:bg-white/30 cursor-pointer"
+                  className="glass px-2 sm:px-2.5 h-8 sm:h-9 rounded-full flex items-center gap-1 text-[11px] sm:text-xs font-bold transition hover:bg-white/30 cursor-pointer"
                   title={`ADAB Reward Points: ${points.toLocaleString('en-IN')} (Click to view)`}
                 >
                   <i className="fa-solid fa-star text-amber-300"></i>
@@ -1266,7 +1269,7 @@ export default function App() {
                     }
                     setIsAddressModalOpen(true);
                   }}
-                  className="flex items-center gap-2 mb-3 text-left w-full group cursor-pointer max-w-2xl"
+                  className="flex items-center gap-2 mb-3 text-left w-full group cursor-pointer max-w-3xl"
                 >
                   <i className="fa-solid fa-location-dot text-brand-coral text-base"></i>
                   <div className="flex-1 min-w-0">
@@ -1287,19 +1290,19 @@ export default function App() {
                   </span>
                 </button>
 
-                {/* Hero Copy (shown on desktop >= 900px matching demo) */}
+                {/* Hero Copy (subtitle condensed on mobile <640px so banner fits comfortably above the fold) */}
                 <div className="hero-copy">
                   <h1>
                     Your neighbourhood shops,<br className="hidden md:block" /> delivered in minutes.
                   </h1>
-                  <p>
+                  <p className="hidden sm:block">
                     Groceries, dairy, fashion and more from {storeCount} trusted local stores{selectedAddress?.city ? ` in ${selectedAddress.city}` : ''} — one cart, one delivery.
                   </p>
                 </div>
 
                 {/* Search Input with autocomplete suggestions */}
-                <form onSubmit={handleSearchSubmit} className="relative w-full max-w-2xl">
-                  <div className="search-pill w-full flex items-center gap-3 bg-white rounded-2xl px-4 py-3 text-left text-gray-800 shadow-sm">
+                <form onSubmit={handleSearchSubmit} className="relative w-full max-w-3xl">
+                  <div className="search-pill w-full flex items-center gap-2.5 sm:gap-3 bg-white rounded-2xl px-3.5 sm:px-4 py-2.5 sm:py-3 text-left text-gray-800 shadow-sm">
                     <i className="fa-solid fa-magnifying-glass text-brand-green text-lg"></i>
                     <input
                       type="text"
@@ -1362,9 +1365,9 @@ export default function App() {
                   )}
                 </form>
 
-                {/* Popular Search Quick Discovery Chips (Blinkit / Amazon pattern) */}
-                <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
-                  <span className="text-[11px] text-green-100 font-bold">Popular:</span>
+                {/* Popular Search Quick Discovery Chips (single horizontal scroll row on mobile) */}
+                <div className="flex items-center gap-1.5 mt-2.5 overflow-x-auto hide-scroll flex-nowrap sm:flex-wrap pb-0.5">
+                  <span className="text-[11px] text-green-100 font-bold shrink-0">Popular:</span>
                   {['Milk & Dairy', 'Fresh Veggies', 'Atta & Staples', 'Balaji Chips', 'Cooking Oil'].map((term) => (
                     <button
                       key={term}
@@ -1373,7 +1376,7 @@ export default function App() {
                         setSearchQuery(term);
                         navigate(`/search?q=${encodeURIComponent(term)}`);
                       }}
-                      className="px-2.5 py-0.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-[11px] font-semibold transition cursor-pointer"
+                      className="px-2.5 py-0.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-[11px] font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
                     >
                       {term}
                     </button>
@@ -1505,7 +1508,7 @@ export default function App() {
           >
             <i className={`fa-solid fa-arrow-left ${activeTab === 'browse' ? 'text-sm' : 'text-lg'}`}></i>
           </button>
-          <h1 id="subHeaderTitle" className={`font-extrabold flex-1 capitalize ${activeTab === 'browse' ? 'text-xs sm:text-sm text-slate-800' : 'text-base'}`}>
+          <h1 id="subHeaderTitle" className={`font-extrabold flex-1 min-w-0 truncate capitalize ${activeTab === 'browse' ? 'text-xs sm:text-sm text-slate-800' : 'text-base'}`}>
             {activeTab === 'login' || activeTab === 'signup' || activeTab === 'register'
               ? (activeTab === 'signup' || activeTab === 'register' || authMode === 'register' ? 'Create Account' : 'Login / Register')
               : activeTab === 'cart'
@@ -1544,7 +1547,17 @@ export default function App() {
       )}
 
       {/* Main Dynamic Content Area */}
-      <main className={`page flex-1 ${activeTab === 'browse' ? '!p-2 sm:!p-3 md:!p-3.5 md:!max-w-[1600px] pb-6' : activeTab === 'cart' || activeTab === 'checkout' || activeTab === 'order-success' || activeTab === 'ordersuccess' || activeTab === 'track' ? 'px-2 sm:px-4 md:px-6 pt-3 pb-16 md:pb-6 !max-w-[1600px]' : 'px-4 pt-4 pb-20 md:pb-4'}`}>
+      <main
+        className={`page flex-1 w-full max-w-full ${
+          activeTab === 'browse'
+            ? `px-3 sm:px-4 min-[900px]:px-5 xl:px-8 pt-2 sm:pt-3 ${hasFloatingCartBar ? 'pb-36 min-[900px]:pb-6' : 'pb-24 min-[900px]:pb-6'}`
+            : activeTab === 'cart' || activeTab === 'checkout' || activeTab === 'order-success' || activeTab === 'ordersuccess' || activeTab === 'track'
+            ? 'px-3 sm:px-5 min-[900px]:px-6 xl:px-8 pt-3 pb-24 min-[900px]:pb-8'
+            : activeTab.startsWith('product/')
+            ? `px-3 sm:px-5 min-[900px]:px-6 xl:px-8 pt-4 ${hasFloatingCartBar ? 'pb-44 min-[900px]:pb-8' : 'pb-36 min-[900px]:pb-8'}`
+            : `px-3 sm:px-5 min-[900px]:px-6 xl:px-8 pt-4 ${hasFloatingCartBar ? 'pb-36 min-[900px]:pb-8' : 'pb-24 min-[900px]:pb-8'}`
+        }`}
+      >
         {/* Home Screen (Catalog, Deals, Stores, Trending by Mahi) */}
         {(activeTab === 'home' || isAuthPage) && (
           <HomePage
@@ -2184,6 +2197,7 @@ export default function App() {
           totalPrice={grandTotal}
           storeName={displayStoreName}
           onOpenCart={() => setActiveTab('cart')}
+          extraClass={activeTab.startsWith('product/') ? 'float-cart--above-pdp' : ''}
         />
       )}
 

@@ -115,8 +115,8 @@ export default function OrderSuccessView({
   };
 
   return (
-    <section className="w-full max-w-7xl 2xl:max-w-[1440px] mx-auto pb-12" id="sec-order-success">
-      <div className="w-full space-y-5 px-1 sm:px-2 md:px-4">
+    <section className="w-full pb-12" id="sec-order-success">
+      <div className="w-full space-y-5">
         
         {/* Hero Celebration Card - Full container width with rich emerald gradient */}
         <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-600 p-6 sm:p-8 text-white shadow-xl shadow-emerald-600/20">

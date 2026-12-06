@@ -132,20 +132,20 @@ export default function PointsView({
   };
 
   return (
-    <section id="sec-points" className="pt-2 pb-3 md:pb-2 max-w-4xl mx-auto space-y-4">
+    <section id="sec-points" className="pt-2 pb-3 md:pb-2 w-full space-y-4">
       {/* 1. Header & Navigation */}
-      <div className="bg-white rounded-2xl p-4 border border-gray-100 shadow-xs flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+      <div className="bg-white rounded-2xl p-4 border border-gray-100 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={onBack || (() => onNavigate && onNavigate('account'))}
-            className="w-9 h-9 rounded-xl bg-gray-50 hover:bg-gray-100 text-gray-700 flex items-center justify-center transition cursor-pointer border border-gray-200"
+            className="w-9 h-9 rounded-xl bg-gray-50 hover:bg-gray-100 text-gray-700 flex items-center justify-center transition cursor-pointer border border-gray-200 shrink-0"
             title="Back to Account"
           >
             <i className="fa-solid fa-arrow-left text-xs"></i>
           </button>
-          <div>
-            <h2 className="text-base font-extrabold text-gray-900 tracking-tight">
+          <div className="min-w-0">
+            <h2 className="text-base font-extrabold text-gray-900 tracking-tight truncate">
               Reward Points &amp; Loyalty Ledger
             </h2>
             <p className="text-xs text-gray-500 mt-0.5">
@@ -157,7 +157,7 @@ export default function PointsView({
         <button
           type="button"
           onClick={() => onNavigate && onNavigate('stores')}
-          className="green-btn !py-2 !px-3.5 text-xs font-bold"
+          className="green-btn !w-full sm:!w-auto !py-2 !px-3.5 text-xs font-bold shrink-0"
         >
           <i className="fa-solid fa-bag-shopping mr-1.5"></i>
           <span>Shop &amp; Earn</span>
@@ -227,24 +227,24 @@ export default function PointsView({
       </div>
 
       {/* 3. Quick Stats Grid */}
-      <div className="grid grid-cols-3 gap-3">
-        <div className="bg-white border border-gray-100 rounded-2xl p-4 text-center shadow-xs">
-          <div className="text-xs text-gray-500 font-medium">Lifetime Earned</div>
-          <div className="text-lg font-extrabold text-gray-900 mt-1">
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+        <div className="bg-white border border-gray-100 rounded-2xl p-2.5 sm:p-4 text-center shadow-xs">
+          <div className="text-[11px] sm:text-xs text-gray-500 font-medium">Lifetime Earned</div>
+          <div className="text-base sm:text-lg font-extrabold text-gray-900 mt-1">
             {Number(lifetimeEarned).toLocaleString('en-IN')} <span className="text-xs text-gray-400">pts</span>
           </div>
         </div>
 
-        <div className="bg-white border border-gray-100 rounded-2xl p-4 text-center shadow-xs">
-          <div className="text-xs text-gray-500 font-medium">Points Multiplier</div>
-          <div className="text-lg font-extrabold text-brand-green mt-1">
+        <div className="bg-white border border-gray-100 rounded-2xl p-2.5 sm:p-4 text-center shadow-xs">
+          <div className="text-[11px] sm:text-xs text-gray-500 font-medium">Points Multiplier</div>
+          <div className="text-base sm:text-lg font-extrabold text-brand-green mt-1">
             {multiplier}
           </div>
         </div>
 
-        <div className="bg-white border border-gray-100 rounded-2xl p-4 text-center shadow-xs">
-          <div className="text-xs text-gray-500 font-medium">Direct Discount</div>
-          <div className="text-lg font-extrabold text-amber-600 mt-1">
+        <div className="bg-white border border-gray-100 rounded-2xl p-2.5 sm:p-4 text-center shadow-xs">
+          <div className="text-[11px] sm:text-xs text-gray-500 font-medium">Direct Discount</div>
+          <div className="text-base sm:text-lg font-extrabold text-amber-600 mt-1">
             ₹1 <span className="text-xs text-gray-400">per pt</span>
           </div>
         </div>

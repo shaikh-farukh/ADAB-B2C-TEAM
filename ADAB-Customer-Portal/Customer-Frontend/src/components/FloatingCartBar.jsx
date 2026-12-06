@@ -7,7 +7,8 @@ export default function FloatingCartBar({
   itemCount = 0,
   totalPrice = 0,
   storeName = 'View cart',
-  onOpenCart
+  onOpenCart,
+  extraClass = ''
 }) {
   const isHidden = itemCount <= 0;
 
@@ -17,7 +18,7 @@ export default function FloatingCartBar({
       id="floatCart"
       onClick={onOpenCart}
       aria-label="View shopping cart"
-      className={`float-cart cursor-pointer ${isHidden ? 'hidden-bar' : ''}`}
+      className={`float-cart cursor-pointer ${isHidden ? 'hidden-bar' : ''} ${extraClass}`}
     >
       <div className="flex items-center gap-3 min-w-0">
         <div className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center font-bold text-sm shrink-0">

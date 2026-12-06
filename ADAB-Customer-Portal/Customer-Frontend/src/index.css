@@ -45,6 +45,7 @@ body {
   padding: 0;
   padding-bottom: 0;
   min-height: 100vh;
+  min-height: 100dvh;
   width: 100%;
   max-width: 100%;
   overflow-x: clip;
@@ -295,11 +296,26 @@ body {
   .page {
     max-width: 100%;
   }
-  .bottom-nav,
+  .bottom-nav {
+    width: 100%;
+    max-width: 100%;
+    left: 0;
+    right: 0;
+    transform: none;
+  }
+  .bottom-nav .page {
+    max-width: 560px;
+    margin: 0 auto;
+  }
   .float-cart {
-    max-width: 540px;
+    width: calc(100% - 24px);
+    max-width: 520px;
     left: 50%;
+    right: auto;
     transform: translateX(-50%);
+  }
+  .float-cart.float-cart--above-pdp {
+    bottom: 132px;
   }
   .float-cart.hidden-bar {
     transform: translate(-50%, 150%);
@@ -560,8 +576,8 @@ img, video, svg {
   max-width: 100%;
 }
 .hero-copy h1 {
-  font-size: clamp(24px, 4.2vw, 46px);
-  line-height: 1.1;
+  font-size: clamp(20px, 4.2vw, 44px);
+  line-height: 1.15;
   font-weight: 800;
   letter-spacing: -0.03em;
   margin: 2px 0 6px;
@@ -628,14 +644,14 @@ img, video, svg {
   }
   .site-nav-inner {
     width: 100%;
-    max-width: 1440px;
+    max-width: 100%;
     margin: 0 auto;
-    padding: 0 16px;
+    padding: 0 20px;
     height: 60px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    gap: 8px;
     min-width: 0;
   }
   .site-logo {
@@ -670,11 +686,17 @@ img, video, svg {
     gap: 2px;
     flex: 1;
     min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .site-links::-webkit-scrollbar {
+    display: none;
   }
   .site-link {
-    padding: 6px 10px;
+    padding: 6px 8px;
     border-radius: 10px;
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 700;
     color: #475569;
     background: none;
@@ -682,7 +704,7 @@ img, video, svg {
     cursor: pointer;
     transition: all 0.15s;
     white-space: nowrap;
-    flex-shrink: 1;
+    flex-shrink: 0;
   }
   .site-link:hover {
     background: #F0FDF4;
@@ -699,8 +721,8 @@ img, video, svg {
     flex-shrink: 0;
   }
   .site-btn {
-    height: 36px;
-    padding: 0 10px;
+    height: 35px;
+    padding: 0 9px;
     border-radius: 999px;
     border: 1.5px solid #E2E8F0;
     background: #fff;
@@ -709,7 +731,7 @@ img, video, svg {
     color: #0F172A;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
     cursor: pointer;
     transition: all 0.15s;
     position: relative;
@@ -766,7 +788,7 @@ img, video, svg {
     display: flex;
   }
   .page {
-    max-width: 1440px !important;
+    max-width: 100% !important;
     width: 100%;
   }
   main.page {
@@ -782,25 +804,16 @@ img, video, svg {
     max-width: 100%;
     box-sizing: border-box;
     top: 60px;
-    padding-left: max(16px, calc((100% - 1384px) / 2));
-    padding-right: max(16px, calc((100% - 1384px) / 2));
+    padding-left: 20px;
+    padding-right: 20px;
   }
   #sec-orders, #sec-orderhistory,
   #sec-returns, #sec-credit, #sec-points, #sec-wallet,
   #sec-favorites, #sec-reviews, #sec-messages, #sec-notifications,
-  #sec-addresses, #sec-settings, #sec-help, #sec-faq {
-    max-width: 880px;
-    margin-left: auto;
-    margin-right: auto;
-  }
-  #sec-cart, #sec-checkout, #sec-track {
-    max-width: 1520px;
+  #sec-addresses, #sec-settings, #sec-help, #sec-faq,
+  #sec-cart, #sec-checkout, #sec-track, #sec-offers {
+    max-width: 100%;
     width: 100%;
-    margin-left: auto;
-    margin-right: auto;
-  }
-  #sec-offers {
-    max-width: 1000px;
     margin-left: auto;
     margin-right: auto;
   }
@@ -849,7 +862,7 @@ img, video, svg {
   }
   .site-footer-inner {
     width: 100%;
-    max-width: 1440px;
+    max-width: 100%;
     margin: 0 auto;
     padding: 36px 20px 24px;
     display: grid;
@@ -925,8 +938,8 @@ img, video, svg {
   }
   .subpage-header {
     top: 66px;
-    padding-left: max(24px, calc((100% - 1384px) / 2));
-    padding-right: max(24px, calc((100% - 1384px) / 2));
+    padding-left: 28px;
+    padding-right: 28px;
   }
   .float-cart, .float-cart.hidden-bar {
     right: 28px;
@@ -988,27 +1001,78 @@ img, video, svg {
 
 @media (min-width: 1440px) {
   .page {
-    max-width: 1600px !important;
+    max-width: 100% !important;
   }
   .site-nav-inner {
-    max-width: 1600px;
-    padding: 0 36px;
+    max-width: 100%;
+    padding: 0 32px;
   }
   main.page {
-    padding-left: 36px;
-    padding-right: 36px;
+    padding-left: 32px;
+    padding-right: 32px;
   }
   #appHeader .page {
-    padding-left: 36px;
-    padding-right: 36px;
+    padding-left: 32px;
+    padding-right: 32px;
   }
   .site-footer-inner {
-    max-width: 1600px;
-    padding: 52px 36px 32px;
+    max-width: 100%;
+    padding: 52px 32px 32px;
   }
   .subpage-header {
-    padding-left: max(36px, calc((100% - 1528px) / 2));
-    padding-right: max(36px, calc((100% - 1528px) / 2));
+    top: 68px;
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+}
+
+#sec-track .call-rider-wrap .green-btn {
+  padding: 10px 16px;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+/* Mobile landscape & compact vertical viewports (e.g. phones rotated horizontally or short laptop screens) */
+@media (max-height: 540px) {
+  .bottom-nav .nav-tab {
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+  .bottom-nav .nav-tab i {
+    font-size: 18px;
+  }
+  .float-cart {
+    bottom: 56px;
+    padding: 10px 16px;
+    border-radius: 16px;
+  }
+  .float-cart.float-cart--above-pdp {
+    bottom: 112px;
+  }
+  .toast {
+    bottom: 112px;
+  }
+  #appHeader .page {
+    padding-top: 14px;
+    padding-bottom: 18px;
+  }
+  .hero-copy h1 {
+    font-size: clamp(20px, 3.2vw, 32px);
+  }
+}
+
+@media (min-width: 900px) and (max-height: 540px) {
+  .site-nav-inner {
+    height: 50px;
+  }
+  .subpage-header {
+    top: 50px;
+    padding-top: 8px;
+    padding-bottom: 8px;
   }
 }
 
@@ -1096,7 +1160,8 @@ img, video, svg {
 
 /* Browse Page 2-Window Non-Page-Scrolling Architecture */
 #sec-browse {
-  max-width: 1600px;
+  max-width: 100%;
+  width: 100%;
   margin-left: auto;
   margin-right: auto;
 }

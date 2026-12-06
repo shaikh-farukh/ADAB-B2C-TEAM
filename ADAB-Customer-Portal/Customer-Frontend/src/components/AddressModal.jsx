@@ -297,15 +297,15 @@ export default function AddressModal({
   const modalContent = (
     <div
       id="addressSelectorModal"
-      className="fixed inset-0 top-0 left-0 right-0 bottom-0 w-screen h-screen z-[99999] flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
+      className="fixed inset-0 top-0 left-0 right-0 bottom-0 w-full h-full min-h-dvh z-[99999] flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
       style={{
         position: 'fixed',
         top: 0,
         left: 0,
         right: 0,
         bottom: 0,
-        width: '100vw',
-        height: '100vh',
+        width: '100%',
+        height: '100%',
         zIndex: 99999,
         backgroundColor: 'rgba(0, 0, 0, 0.72)',
         backdropFilter: 'blur(14px)',
@@ -315,7 +315,7 @@ export default function AddressModal({
     >
       {/* Modal Card */}
       <div
-        className="relative bg-white w-full max-w-lg rounded-t-[32px] sm:rounded-3xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col z-10 animate-slide-up"
+        className="relative bg-white w-full max-w-lg rounded-t-[32px] sm:rounded-3xl shadow-2xl overflow-hidden max-h-[90dvh] flex flex-col z-10 animate-slide-up"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Mobile Drag Indicator */}

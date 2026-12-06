@@ -197,9 +197,9 @@ export default function OrdersView({
   };
 
   return (
-    <div className="w-full max-w-4xl mx-auto space-y-4">
+    <div className="w-full space-y-4">
       {/* Tab Switcher */}
-      <div className="flex items-center gap-2 border-b border-gray-200 pb-2">
+      <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 pb-2">
         <button
           type="button"
           onClick={() => handleSwitchView('orders')}
@@ -298,6 +298,7 @@ export default function OrdersView({
             </div>
           ) : (
             <>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
               {activeOrders.map((order, idx) => {
                 const storeName =
                   order.seller_orders?.[0]?.store_name ||
@@ -416,6 +417,7 @@ export default function OrdersView({
                   </div>
                 );
               })}
+            </div>
 
               {/* View Past Orders Link matching demo */}
               <button
@@ -480,7 +482,8 @@ export default function OrdersView({
               )}
             </div>
           ) : (
-            filteredPastOrders.map((order, idx) => {
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            {filteredPastOrders.map((order, idx) => {
               const orderNum =
                 order.order_number ||
                 (order.id ? order.id.slice(0, 8).toUpperCase() : `ORD-${idx + 9000}`);
@@ -505,11 +508,11 @@ export default function OrdersView({
               return (
                 <div
                   key={order.id || idx}
-                  className="oh-row border border-gray-100 bg-white rounded-xl p-4 flex justify-between items-center shadow-xs hover:border-gray-200 transition cursor-pointer"
+                  className="oh-row border border-gray-100 bg-white rounded-xl p-4 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 shadow-xs hover:border-gray-200 transition cursor-pointer"
                   data-status={status.toLowerCase()}
                   onClick={() => onSelectOrder && onSelectOrder(order)}
                 >
-                  <div className="flex-1 pr-3">
+                  <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="font-bold text-sm text-gray-900">{`#${orderNum}`}</span>
                       {getStatusBadge(status)}
@@ -521,7 +524,7 @@ export default function OrdersView({
 
                   {/* Reorder Button */}
                   {isDelivered && (
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                       <button
                         type="button"
                         disabled={reorderingOrderId === order.id}
@@ -588,7 +591,8 @@ export default function OrdersView({
                   )}
                 </div>
               );
-            })
+            })}
+            </div>
           )}
         </section>
       )}

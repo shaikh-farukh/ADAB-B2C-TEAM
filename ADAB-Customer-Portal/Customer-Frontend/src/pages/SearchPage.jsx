@@ -296,8 +296,8 @@ export default function SearchPage({ onAddToCart, onToggleWishlist, wishlist }) 
   }, [currentSearchKey, fetchProducts]);
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="sticky top-0 z-10 bg-[#F6F9F6] pt-2 pb-4">
+    <div className="flex flex-col gap-4 w-full">
+      <div className="sticky top-0 min-[900px]:top-[66px] z-20 bg-[#F6F9F6] pt-2 pb-3">
         <div className="relative">
           <div className="flex items-center gap-3 bg-white border border-gray-200 rounded-2xl px-4 py-3 shadow-sm">
             <button onClick={() => navigate('/home')} className="text-gray-500 hover:text-black cursor-pointer">
@@ -552,7 +552,7 @@ export default function SearchPage({ onAddToCart, onToggleWishlist, wishlist }) 
       </div>
 
       {loading ? (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-2">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4 mt-2">
           {[...Array(4)].map((_, i) => (
             <div key={i} className="animate-pulse bg-gray-200 rounded-2xl aspect-[3/4]"></div>
           ))}
@@ -575,7 +575,7 @@ export default function SearchPage({ onAddToCart, onToggleWishlist, wishlist }) 
         </div>
       ) : searchLoaded && products.length > 0 ? (
         <>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4 mt-2">
             {products.map(product => (
               <ProductCard
                 key={product.id}
@@ -650,7 +650,7 @@ export default function SearchPage({ onAddToCart, onToggleWishlist, wishlist }) 
             <p className="text-xs text-gray-500 mt-0.5">Top picks based on your recent activity</p>
           </div>
           {recLoading ? (
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
               {[...Array(4)].map((_, i) => (
                 <div key={i} className="animate-pulse bg-gray-200 rounded-2xl aspect-[3/4]"></div>
               ))}
@@ -668,7 +668,7 @@ export default function SearchPage({ onAddToCart, onToggleWishlist, wishlist }) 
               </button>
             </div>
           ) : recLoaded && recommended.length > 0 ? (
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
               {recommended.map(product => (
                 <ProductCard
                   key={product.id}

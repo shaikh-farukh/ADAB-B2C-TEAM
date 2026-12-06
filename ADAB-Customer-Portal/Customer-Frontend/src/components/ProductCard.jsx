@@ -50,9 +50,9 @@ export default function ProductCard({
           <i className={`fa-regular fa-heart text-[14px] ${wishlist?.includes(product.id) ? 'fa-solid text-red-500' : ''}`}></i>
         </button>
       </div>
-      <div className="p-4 flex flex-col justify-between flex-1">
+      <div className="p-2.5 sm:p-4 flex flex-col justify-between flex-1">
         <div>
-        <div className="flex flex-wrap items-center gap-1.5 mb-2">
+        <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 mb-1.5 sm:mb-2">
           <span 
             onClick={(e) => {
               e.stopPropagation();
@@ -85,20 +85,20 @@ export default function ProductCard({
         </div>
         <div 
           onClick={() => navigate(`/product/${product.id}`)}
-          className="font-bold text-[14px] leading-tight line-clamp-2 min-h-[2.5rem] text-[#111827] cursor-pointer hover:text-[#18753C] mb-1 capitalize"
+          className="font-bold text-xs sm:text-[14px] leading-tight line-clamp-2 min-h-[2.1rem] sm:min-h-[2.5rem] text-[#111827] cursor-pointer hover:text-[#18753C] mb-1 capitalize"
         >
           {product.name}
         </div>
         
         {/* Rating & Low Stock Badge */}
-        <div className="flex items-center justify-between gap-1.5 mb-2">
-          <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-1 mb-1.5 sm:mb-2">
+          <div className="flex items-center gap-1">
             <i className="fa-solid fa-star text-[#F26E21] text-[10px]"></i>
-            <span className="font-bold text-sm text-[#111827]">{product.rating ? parseFloat(product.rating).toFixed(1) : '4.5'}</span>
-            <span className="text-gray-400 text-sm">({product.reviews || 0})</span>
+            <span className="font-bold text-xs sm:text-sm text-[#111827]">{product.rating ? parseFloat(product.rating).toFixed(1) : '4.5'}</span>
+            <span className="text-gray-400 text-xs sm:text-sm">({product.reviews || 0})</span>
           </div>
           {isLowStock && (
-            <span className="text-[10px] font-extrabold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
+            <span className="text-[9px] sm:text-[10px] font-extrabold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
               Only {product.stock_qty} left
             </span>
           )}
@@ -106,15 +106,15 @@ export default function ProductCard({
         </div>
 
         {/* Price Row */}
-        <div className="flex items-baseline gap-1.5 mt-3 pt-1">
-          <span className="font-extrabold text-lg text-[#111827]">₹{product.price}</span>
+        <div className="flex items-baseline gap-1.5 mt-2 sm:mt-3 pt-1">
+          <span className="font-extrabold text-base sm:text-lg text-[#111827]">₹{product.price}</span>
           {product.mrp > product.price && (
-            <span className="text-xs text-gray-400 line-through">₹{product.mrp}</span>
+            <span className="text-[11px] sm:text-xs text-gray-400 line-through">₹{product.mrp}</span>
           )}
         </div>
 
         {/* Action Buttons on Next New Line */}
-        <div className="mt-3 pt-1 flex items-center gap-2">
+        <div className="mt-2.5 sm:mt-3 pt-1 flex items-center gap-1.5 sm:gap-2">
           {onRemove && (
             <button 
               type="button"
@@ -122,7 +122,7 @@ export default function ProductCard({
                 e.stopPropagation();
                 onRemove(product.id);
               }}
-              className="flex-1 border border-red-200 text-red-600 bg-red-50/50 hover:bg-red-500 hover:text-white py-2 rounded-xl font-bold text-xs tracking-wide transition-colors cursor-pointer text-center flex items-center justify-center gap-1 shadow-2xs"
+              className="flex-1 border border-red-200 text-red-600 bg-red-50/50 hover:bg-red-500 hover:text-white py-1.5 sm:py-2 rounded-xl font-bold text-[11px] sm:text-xs tracking-wide transition-colors cursor-pointer text-center flex items-center justify-center gap-1 shadow-2xs"
             >
               <i className="fa-regular fa-trash-can text-[11px]"></i>
               <span>Remove</span>
@@ -132,7 +132,7 @@ export default function ProductCard({
             <button 
               type="button"
               disabled
-              className={`${onRemove ? 'flex-1' : 'w-full'} border border-gray-200 text-gray-400 bg-gray-100 py-2 px-3 rounded-xl font-extrabold text-xs tracking-wide cursor-not-allowed text-center`}
+              className={`${onRemove ? 'flex-1' : 'w-full'} border border-gray-200 text-gray-400 bg-gray-100 py-1.5 sm:py-2 px-2 sm:px-3 rounded-xl font-extrabold text-[11px] sm:text-xs tracking-wide cursor-not-allowed text-center`}
             >
               OUT OF STOCK
             </button>
@@ -143,7 +143,7 @@ export default function ProductCard({
                 e.stopPropagation();
                 if (onAddToCart) onAddToCart(product.id, product.name);
               }}
-              className={`${onRemove ? 'flex-1' : 'w-full'} border-2 border-[#18753C] text-[#18753C] bg-white hover:bg-[#18753C] hover:text-white py-2 px-3 rounded-xl font-extrabold text-xs tracking-wide transition-colors cursor-pointer text-center shadow-2xs`}
+              className={`${onRemove ? 'flex-1' : 'w-full'} border-2 border-[#18753C] text-[#18753C] bg-white hover:bg-[#18753C] hover:text-white py-1.5 sm:py-2 px-2 sm:px-3 rounded-xl font-extrabold text-[11px] sm:text-xs tracking-wide transition-colors cursor-pointer text-center shadow-2xs`}
             >
               {actionButtonText}
             </button>

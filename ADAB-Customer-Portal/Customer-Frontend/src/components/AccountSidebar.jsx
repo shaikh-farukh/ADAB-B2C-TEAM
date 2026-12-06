@@ -133,7 +133,7 @@ export default function AccountSidebar({
   };
 
   return (
-    <div className="space-y-3.5 w-full max-h-[calc(100vh-6.5rem)] overflow-y-auto pr-0.5">
+    <div className="space-y-3.5 w-full lg:max-h-[calc(100dvh-7.5rem)] lg:overflow-y-auto pr-0.5">
       {/* 1. Profile Summary Card */}
       <div className="bg-white rounded-2xl border border-gray-100/90 p-4 shadow-2xs">
         <div className="flex items-center gap-3">

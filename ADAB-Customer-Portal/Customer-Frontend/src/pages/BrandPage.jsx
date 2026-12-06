@@ -222,7 +222,7 @@ export default function BrandPage({ onAddToCart, onToggleWishlist, wishlist = []
     const brandDisplayName = currentBrandInfo?.name || rawSlug;
 
     return (
-      <div className="w-full max-w-7xl mx-auto space-y-6 animate-fade-in pb-12">
+      <div className="w-full space-y-6 animate-fade-in pb-12">
         {/* Brand Banner Card */}
         <div className="bg-white rounded-3xl border border-gray-200/90 p-5 sm:p-7 shadow-xs relative overflow-hidden">
           <div className="absolute top-0 right-0 w-96 h-96 bg-emerald-50/50 rounded-full blur-3xl -z-10 translate-x-1/3 -translate-y-1/3 pointer-events-none" />
@@ -271,7 +271,7 @@ export default function BrandPage({ onAddToCart, onToggleWishlist, wishlist = []
 
         {/* Product Grid or Skeletons or Empty State */}
         {productsLoading ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
             {Array.from({ length: 10 }).map((_, i) => (
               <div
                 key={i}
@@ -287,7 +287,7 @@ export default function BrandPage({ onAddToCart, onToggleWishlist, wishlist = []
             ))}
           </div>
         ) : brandProducts.length > 0 ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
             {brandProducts.map(product => (
               <ProductCard
                 key={product.id}
@@ -336,7 +336,7 @@ export default function BrandPage({ onAddToCart, onToggleWishlist, wishlist = []
   // VIEW 2: ALL BRANDS DIRECTORY (/brands)
   // =========================================================================
   return (
-    <div className="w-full max-w-7xl mx-auto space-y-6 animate-fade-in pb-12">
+    <div className="w-full space-y-6 animate-fade-in pb-12">
       {/* Directory Header Banner */}
       <div className="bg-white rounded-3xl border border-gray-200/90 p-5 sm:p-7 shadow-xs relative overflow-hidden">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -369,7 +369,7 @@ export default function BrandPage({ onAddToCart, onToggleWishlist, wishlist = []
 
       {/* Brand Grid or Skeletons */}
       {brandsLoading ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3.5 sm:gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-8 gap-3.5 sm:gap-4">
           {Array.from({ length: 6 }).map((_, i) => (
             <div
               key={i}
@@ -382,7 +382,7 @@ export default function BrandPage({ onAddToCart, onToggleWishlist, wishlist = []
           ))}
         </div>
       ) : filteredBrands.length > 0 ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3.5 sm:gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-8 gap-3.5 sm:gap-4">
           {filteredBrands.map(brand => {
             const displayName = brand.name || brand.slug || 'Brand';
             const brandSlug = brand.slug || displayName.toLowerCase();

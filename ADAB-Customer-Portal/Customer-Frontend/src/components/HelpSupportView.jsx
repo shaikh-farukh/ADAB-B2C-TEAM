@@ -357,7 +357,7 @@ export default function HelpSupportView({
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-4">
+    <div className="w-full space-y-4">
       {/* ============================================================== */}
       {/* 1. SUPPORT HUB VIEW (sec-help)                                 */}
       {/* ============================================================== */}
@@ -387,7 +387,7 @@ export default function HelpSupportView({
             <button
               type="button"
               onClick={() => setIsCreateModalOpen(true)}
-              className="green-btn self-start sm:self-auto text-xs px-4 py-2"
+              className="green-btn !w-full sm:!w-auto self-start sm:self-auto text-xs px-4 py-2 shrink-0"
             >
               <i className="fa-solid fa-plus mr-1.5"></i>
               <span>New Support Ticket</span>

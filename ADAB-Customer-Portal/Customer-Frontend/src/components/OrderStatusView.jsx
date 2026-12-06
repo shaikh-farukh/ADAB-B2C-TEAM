@@ -814,7 +814,7 @@ export default function OrderStatusView({
   };
 
   return (
-    <section id="sec-track" className="w-full max-w-[1600px] mx-auto px-2 sm:px-4 md:px-6 py-2.5 pb-8 space-y-3.5">
+    <section id="sec-track" className="w-full py-2.5 pb-8 space-y-3.5">
       {/* ============================================================== */}
       {/* 1. HERO ETA HEADER - Full width banner at top                   */}
       {/* ============================================================== */}
@@ -874,8 +874,7 @@ export default function OrderStatusView({
           {/* 2. LEAFLET MAP CONTAINER (#trackMap) */}
           <div
             id="trackMap"
-            className="border border-gray-100 relative overflow-hidden rounded-2xl shadow-xs"
-            style={{ height: '290px', minHeight: '260px' }}
+            className="border border-gray-100 relative overflow-hidden rounded-2xl shadow-xs h-[220px] sm:h-[290px] lg:h-[340px]"
           >
             {/* Visual telemetry fallback overlay for tests and initial load */}
             <div className="absolute inset-0 bg-gradient-to-br from-green-50/70 to-emerald-100/60 p-4 flex flex-col justify-between pointer-events-none z-0">
@@ -903,30 +902,32 @@ export default function OrderStatusView({
           </div>
 
           {/* 3. RIDER & STORE META ROW + Call Rider Button */}
-          <div className="bg-white rounded-2xl p-2.5 sm:p-3 border border-gray-100 shadow-xs flex items-center justify-between gap-2.5 text-xs">
-            <div className="grid grid-cols-3 gap-2 flex-1 text-center">
-              <div className="bg-gray-50/80 rounded-xl p-2 border border-gray-100">
+          <div className="bg-white rounded-2xl p-2.5 sm:p-3 border border-gray-100 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+            <div className="grid grid-cols-3 gap-2 flex-1 w-full text-center">
+              <div className="bg-gray-50/80 rounded-xl p-2 border border-gray-100 min-w-0">
                 <span className="text-[10px] text-gray-500 block">Rider</span>
                 <span className="font-bold text-gray-900 text-xs truncate block">{riderName}</span>
               </div>
-              <div className="bg-gray-50/80 rounded-xl p-2 border border-gray-100">
+              <div className="bg-gray-50/80 rounded-xl p-2 border border-gray-100 min-w-0">
                 <span className="text-[10px] text-gray-500 block">Store</span>
                 <span className="font-bold text-gray-900 text-xs truncate block">{storeName}</span>
               </div>
-              <div className="bg-gray-50/80 rounded-xl p-2 border border-gray-100">
+              <div className="bg-gray-50/80 rounded-xl p-2 border border-gray-100 min-w-0">
                 <span className="text-[10px] text-gray-500 block">Items</span>
                 <span className="font-bold text-gray-900 text-xs block">{`${itemsCount} items`}</span>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => showToast(`Calling rider ${riderName} (${riderPhone})...`)}
-              className="green-btn"
-            >
-              <i className="fa-solid fa-phone text-xs"></i>
-              <span>Call rider</span>
-              <span className="sr-only">{` · Call Rider ${riderName}`}</span>
-            </button>
+            <div className="w-full sm:w-auto shrink-0 call-rider-wrap">
+              <button
+                type="button"
+                onClick={() => showToast(`Calling rider ${riderName} (${riderPhone})...`)}
+                className="green-btn"
+              >
+                <i className="fa-solid fa-phone text-xs"></i>
+                <span>Call rider</span>
+                <span className="sr-only">{` · Call Rider ${riderName}`}</span>
+              </button>
+            </div>
           </div>
 
           {/* 4. MILESTONE STEPPER TIMELINE */}

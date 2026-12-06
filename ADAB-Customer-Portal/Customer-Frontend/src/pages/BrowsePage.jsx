@@ -646,7 +646,7 @@ export default function BrowsePage({
   return (
     <div id="sec-browse" className="flex flex-col md:flex-row gap-4 sm:gap-5 lg:gap-6 items-start animate-fade-in relative w-full pb-4 md:pb-0">
       {/* Window 1: Desktop Sidebar Filters */}
-      <aside className="hidden md:flex flex-col w-64 lg:w-72 bg-white border border-gray-200/90 rounded-3xl p-4 sm:p-5 shrink-0 shadow-xs sticky top-[110px] self-start overflow-hidden">
+      <aside className="hidden md:flex flex-col w-60 lg:w-68 xl:w-72 bg-white border border-gray-200/90 rounded-3xl p-4 sm:p-5 shrink-0 shadow-xs sticky md:top-[54px] min-[900px]:top-[116px] max-h-[calc(100dvh-130px)] min-[900px]:max-h-[calc(100dvh-136px)] self-start overflow-y-auto">
         {filterContent}
       </aside>
 
@@ -687,7 +687,7 @@ export default function BrowsePage({
       )}
 
       {/* Window 2: Products Window */}
-      <section className="flex-1 min-w-0 bg-white border border-gray-200/90 rounded-3xl shadow-xs flex flex-col overflow-hidden">
+      <section className="flex-1 min-w-0 w-full bg-white border border-gray-200/90 rounded-3xl shadow-xs flex flex-col overflow-hidden">
         {/* Pinned Window Controls (Sort, Store Title, Active Filters - Search removed as requested) */}
         <div className="p-3.5 sm:p-4 pb-3 border-b border-gray-100/90 shrink-0 space-y-2.5 bg-white z-10">
           {/* Accessible/Test search query input to support Day 1 test suite */}
@@ -776,8 +776,8 @@ export default function BrowsePage({
           )}
 
           {/* Top Control Bar with Title & Sort */}
-          <div className="flex items-center justify-between gap-3">
-            <div>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+            <div className="min-w-0 w-full sm:w-auto sm:flex-1">
               {!storeId ? (
                 <>
                   <h1 className="text-base sm:text-lg font-black text-gray-900 leading-tight">
@@ -803,7 +803,7 @@ export default function BrowsePage({
               )}
             </div>
 
-            <div className="flex items-center gap-2.5 shrink-0">
+            <div className="flex items-center justify-between sm:justify-end gap-2.5 w-full sm:w-auto shrink-0">
               {/* Mobile Filter Button */}
               <button
                 onClick={() => setIsMobileFilterOpen(true)}
@@ -889,9 +889,9 @@ export default function BrowsePage({
         </div>
 
         {/* Scrollable Products Window Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-6">
+        <div className="flex-1 overflow-y-auto p-3 sm:p-5 space-y-6">
           {loading ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
+            <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2.5 sm:gap-4">
               {[...Array(8)].map((_, i) => (
                 <div key={i} className="animate-pulse bg-gray-100 rounded-2xl aspect-[3/4] border border-gray-100"></div>
               ))}
@@ -915,7 +915,7 @@ export default function BrowsePage({
           ) : productsLoaded && products.length > 0 ? (
             <>
               {/* Product Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
+              <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2.5 sm:gap-4">
                 {products.map(product => (
                   <ProductCard
                     key={product.id}

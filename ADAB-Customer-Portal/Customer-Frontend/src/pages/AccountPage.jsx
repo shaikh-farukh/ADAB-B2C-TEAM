@@ -935,7 +935,7 @@ export default function AccountPage({
   // Loading skeleton - desktop-first responsive
   if (loading) {
     return (
-      <div className="w-full max-w-7xl 2xl:max-w-[1520px] mx-auto py-2 animate-pulse">
+      <div className="w-full py-2 animate-pulse">
         <div className="flex flex-col lg:flex-row gap-4 xl:gap-6 items-start">
           {/* Sidebar Skeleton */}
           <div className="hidden lg:flex flex-col w-64 xl:w-72 shrink-0 space-y-3">
@@ -1311,8 +1311,8 @@ export default function AccountPage({
           </div>
         </div>
 
-        {/* 3. Clean, Spacious 12-Service Grid (3 Columns on Desktop, Comfortable & Readable) */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4.5 pt-1">
+        {/* 3. Clean, Spacious 12-Service Grid (3-4 Columns on Desktop, Comfortable & Readable) */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5 sm:gap-4.5 pt-1">
           {allFeatures.map(item => (
             <div
               key={item.id}
@@ -2610,7 +2610,7 @@ export default function AccountPage({
   return (
     <div className="w-full relative pb-2 sm:pb-3">
       {/* Top Breadcrumb & Actions Bar */}
-      <div className="w-full max-w-7xl 2xl:max-w-[1520px] mx-auto mb-3 sm:mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div className="w-full mb-3 sm:mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
           <div className="flex items-center gap-1.5 text-xs font-bold text-gray-400 mb-0.5">
             <span className="text-[#18753C]">Account</span>
@@ -2685,10 +2685,10 @@ export default function AccountPage({
       </div>
 
       {/* Main Full-Width Dashboard Composition */}
-      <div className="w-full max-w-7xl 2xl:max-w-[1520px] mx-auto flex flex-col lg:flex-row gap-4 xl:gap-6 items-start">
+      <div className="w-full flex flex-col lg:flex-row gap-4 xl:gap-6 items-start">
         {/* Left Column: Navigation Sidebar - Hidden on Dashboard unless toggled, automatically visible on any active tab */}
         {(activeView !== 'dashboard' || showSidebarOnDashboard) && (
-          <aside className="hidden lg:flex flex-col w-64 xl:w-72 shrink-0 sticky top-20 animate-in fade-in duration-200">
+          <aside className="hidden lg:flex flex-col w-64 xl:w-72 shrink-0 sticky top-28 animate-in fade-in duration-200">
             {renderSidebar()}
           </aside>
         )}

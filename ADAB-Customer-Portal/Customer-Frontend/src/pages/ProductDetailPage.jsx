@@ -202,7 +202,7 @@ export default function ProductDetailPage({ onAddToCart, onToggleWishlist, wishl
 
   if (loading) {
     return (
-      <div className="animate-pulse p-4 md:p-8 max-w-6xl mx-auto space-y-6">
+      <div className="animate-pulse py-4 md:py-6 w-full space-y-6">
         <div className="h-4 bg-gray-200 rounded w-1/4"></div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
           <div className="w-full aspect-square bg-gray-200 rounded-3xl"></div>
@@ -285,9 +285,9 @@ export default function ProductDetailPage({ onAddToCart, onToggleWishlist, wishl
   };
 
   return (
-    <div className="space-y-8 max-w-6xl mx-auto pb-6 md:pb-2 animate-fade-in">
+    <div className="space-y-8 w-full pb-6 md:pb-2 animate-fade-in">
       {/* Breadcrumb Navigation */}
-      <nav className="flex items-center text-xs text-gray-500 space-x-2">
+      <nav className="flex flex-wrap items-center text-xs text-gray-500 gap-x-2 gap-y-1">
         <button onClick={() => navigate(-1)} className="hover:text-brand-green flex items-center transition-colors font-bold cursor-pointer">
           <ArrowLeft className="w-3.5 h-3.5 mr-1" /> Back
         </button>
@@ -300,9 +300,9 @@ export default function ProductDetailPage({ onAddToCart, onToggleWishlist, wishl
       </nav>
 
       {/* Main Grid: Gallery + Primary Details */}
-      <div className="flex flex-col md:flex-row gap-8 items-start">
+      <div className="flex flex-col md:flex-row gap-6 lg:gap-10 items-start">
         {/* Left: Image Gallery (Mobile Touch Optimized + Desktop Thumbs) */}
-        <div className="w-full md:w-1/2">
+        <div className="w-full md:w-1/2 md:sticky md:top-16 min-[900px]:top-28">
           <div className="bg-gray-50 rounded-3xl overflow-hidden aspect-square relative group border border-gray-100 flex items-center justify-center p-6">
             <img
               src={product.images && product.images[selectedImage] ? product.images[selectedImage] : product.image}
@@ -365,7 +365,7 @@ export default function ProductDetailPage({ onAddToCart, onToggleWishlist, wishl
                 <i className="fa-solid fa-industry text-sm"></i>
               </div>
               <div className="text-xs">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="font-black text-amber-950 uppercase tracking-wide text-[11px]">Original Manufacturer & Source</span>
                   <span className="bg-amber-200/80 text-amber-900 text-[9px] font-black px-1.5 py-0.5 rounded uppercase tracking-wider">Verified Origin</span>
                 </div>
@@ -452,8 +452,8 @@ export default function ProductDetailPage({ onAddToCart, onToggleWishlist, wishl
             </div>
           )}
 
-          {/* Desktop Action Buttons */}
-          <div className="hidden md:flex gap-3 mb-6">
+          {/* Primary Action Buttons (Visible across all viewports) */}
+          <div className="flex gap-3 mb-6">
             {product.stock_qty !== undefined && product.stock_qty <= 0 ? (
               <button
                 type="button"
@@ -557,7 +557,7 @@ export default function ProductDetailPage({ onAddToCart, onToggleWishlist, wishl
             {sellers.map((seller) => (
               <div key={seller.id} className="bg-white border border-gray-200 rounded-2xl p-4 flex flex-col sm:flex-row justify-between sm:items-center gap-4 shadow-sm hover:border-brand-green/30 transition">
                 <div className="space-y-1">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <h4
                       onClick={() => seller.store_id && navigate(`/stores?store_id=${seller.store_id}`)}
                       className={`font-extrabold text-sm text-gray-900 ${seller.store_id ? 'hover:text-brand-green hover:underline cursor-pointer' : ''}`}
@@ -604,7 +604,7 @@ export default function ProductDetailPage({ onAddToCart, onToggleWishlist, wishl
           <div className="bg-gradient-to-br from-emerald-50/70 via-white to-gray-50 border border-emerald-200/80 rounded-3xl p-5 md:p-6 shadow-sm">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
               <div className="space-y-3 flex-1">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse"></span>
                   <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-md">
                     Combo Savings
@@ -705,7 +705,7 @@ export default function ProductDetailPage({ onAddToCart, onToggleWishlist, wishl
             <h2 className="text-xl font-black text-gray-900">Customer Reviews & Ratings</h2>
             <p className="text-xs text-gray-500">Verified purchases from authentic ADAB customers</p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-semibold text-gray-500">Filter:</span>
             {['ALL', 5, 4, 'VERIFIED'].map((f) => (
               <button
@@ -724,9 +724,9 @@ export default function ProductDetailPage({ onAddToCart, onToggleWishlist, wishl
         </div>
 
         {/* Rating Analytics Summary */}
-        <div className="bg-gray-50 rounded-3xl p-6 border border-gray-100 mb-6 grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
+        <div className="bg-gray-50 rounded-3xl p-5 sm:p-6 border border-gray-100 mb-6 grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
           {/* Big Score */}
-          <div className="text-center md:text-left md:border-r border-gray-200 pr-6">
+          <div className="text-center md:text-left md:border-r border-gray-200 md:pr-6">
             <div className="text-4xl md:text-5xl font-black text-gray-900 mb-1">
               {product.rating}
               <span className="text-xl text-gray-400 font-normal"> / 5</span>
@@ -747,7 +747,7 @@ export default function ProductDetailPage({ onAddToCart, onToggleWishlist, wishl
           </div>
 
           {/* Star Distribution Breakdown */}
-          <div className="space-y-2 col-span-2">
+          <div className="space-y-2 md:col-span-2">
             {[5, 4, 3, 2, 1].map((stars) => {
               const count = ratingDistribution[stars] || 0;
               const pct = totalReviews > 0 ? Math.round((count / totalReviews) * 100) : 0;
@@ -773,7 +773,7 @@ export default function ProductDetailPage({ onAddToCart, onToggleWishlist, wishl
             {filteredReviews.map((review) => (
               <div key={review.id} className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm space-y-2">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <div className="w-8 h-8 rounded-full bg-green-100 text-brand-green font-bold text-xs flex items-center justify-center">
                       {review.user ? review.user.charAt(0).toUpperCase() : 'U'}
                     </div>
@@ -921,8 +921,8 @@ export default function ProductDetailPage({ onAddToCart, onToggleWishlist, wishl
         </div>
       )}
 
-      {/* Pillar 5: Mobile Fixed Bottom Sticky Action Bar */}
-      <div className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur border-t border-gray-200 p-3 px-4 flex items-center justify-between gap-3 md:hidden z-40 shadow-2xl">
+      {/* Mobile / Tablet (<900px) Sticky Quick-Buy Bar positioned cleanly above .bottom-nav */}
+      <div className="fixed bottom-[62px] left-0 right-0 bg-white/95 backdrop-blur border-t border-gray-200 py-2.5 px-4 flex items-center justify-between gap-3 min-[900px]:hidden z-45 shadow-[0_-6px_20px_rgba(0,0,0,0.08)]">
         <div>
           <div className="text-[10px] text-gray-500 font-bold uppercase">Total Price</div>
           <div className="text-lg font-black text-gray-900 leading-tight">₹{displayPrice}</div>

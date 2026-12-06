@@ -880,15 +880,15 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
       aria-modal="true"
       aria-labelledby="authModalHeading"
       id="loginModalOverlay"
-      className="fixed inset-0 top-0 left-0 right-0 bottom-0 w-screen h-screen z-[9999] flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+      className="fixed inset-0 top-0 left-0 right-0 bottom-0 w-full h-full min-h-dvh z-[9999] flex items-center justify-center p-2.5 sm:p-4 overflow-y-auto"
       style={{
         position: 'fixed',
         top: 0,
         left: 0,
         right: 0,
         bottom: 0,
-        width: '100vw',
-        height: '100vh',
+        width: '100%',
+        height: '100%',
         zIndex: 9999,
         backgroundColor: 'rgba(15, 23, 42, 0.45)',
         backdropFilter: 'blur(3px)',
@@ -901,7 +901,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
       }}
     >
       <div
-        className="relative w-full max-w-[460px] my-auto bg-white rounded-[28px] border border-slate-200/90 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.28)] p-5 sm:p-6 transition-all max-h-[96vh] overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="relative w-full max-w-[460px] my-auto bg-white rounded-[24px] sm:rounded-[28px] border border-slate-200/90 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.28)] p-4 sm:p-6 transition-all max-h-[94dvh] overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header with ADAB Logo and Close button */}

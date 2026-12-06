@@ -301,7 +301,7 @@ function HomeProductCard({ product, onAddToCart, onToggleWishlist, wishlist, bad
       </div>
 
       {/* Product Content */}
-      <div className="p-3.5 flex flex-col justify-between flex-1">
+      <div className="p-2.5 sm:p-3.5 flex flex-col justify-between flex-1">
         <div>
           {/* Seller Attribution */}
           <span
@@ -341,12 +341,12 @@ function HomeProductCard({ product, onAddToCart, onToggleWishlist, wishlist, bad
         </div>
 
         {/* Pricing and Action */}
-        <div className="mt-3 pt-2 border-t border-gray-100 flex items-center justify-between gap-2">
+        <div className="mt-2.5 sm:mt-3 pt-2 border-t border-gray-100 flex items-center justify-between gap-1.5 sm:gap-2">
           <div className="min-w-0">
-            <div className="flex items-baseline gap-1.5">
+            <div className="flex items-baseline gap-1 sm:gap-1.5">
               <span className="font-black text-sm sm:text-base text-gray-900">₹{product.price}</span>
               {product.mrp > product.price && (
-                <span className="text-[11px] text-gray-400 line-through">₹{product.mrp}</span>
+                <span className="text-[10px] sm:text-[11px] text-gray-400 line-through">₹{product.mrp}</span>
               )}
             </div>
             {product.mrp > product.price && (
@@ -361,7 +361,7 @@ function HomeProductCard({ product, onAddToCart, onToggleWishlist, wishlist, bad
             <button
               type="button"
               disabled
-              className="px-3 py-1.5 rounded-xl bg-gray-100 text-gray-400 font-black text-xs cursor-not-allowed"
+              className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-gray-100 text-gray-400 font-black text-xs cursor-not-allowed shrink-0"
             >
               OUT
             </button>
@@ -372,7 +372,7 @@ function HomeProductCard({ product, onAddToCart, onToggleWishlist, wishlist, bad
                 e.stopPropagation();
                 if (onAddToCart) onAddToCart(product.id, product.name);
               }}
-              className="px-3.5 py-1.5 rounded-xl border-2 border-[#18753C] bg-white text-[#18753C] hover:bg-[#18753C] hover:text-white active:scale-95 font-black text-xs transition-all shadow-2xs flex items-center gap-1 cursor-pointer"
+              className="px-2.5 sm:px-3.5 py-1.5 rounded-xl border-2 border-[#18753C] bg-white text-[#18753C] hover:bg-[#18753C] hover:text-white active:scale-95 font-black text-[11px] sm:text-xs transition-all shadow-2xs flex items-center gap-1 cursor-pointer shrink-0"
             >
               <i className="fa-solid fa-plus text-[9px]"></i>
               <span>ADD</span>
@@ -529,6 +529,7 @@ export default function HomePage({
     orders: false
   });
   const isMountedRef = useRef(true);
+  const bannerTouchStartXRef = useRef(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -837,13 +838,30 @@ export default function HomePage({
   };
 
   return (
-    <div className="pt-2 pb-3 md:pb-2 space-y-7">
+    <div className="pt-1 sm:pt-2 pb-3 md:pb-2 space-y-5 sm:space-y-7">
       {/* ========================================================
           0. ADMIN MARKETING BANNERS (Cloudinary CDN Powered)
       ======================================================== */}
       {banners && banners.length > 0 && (
-        <div className="relative rounded-2xl md:rounded-3xl overflow-hidden shadow-xs border border-gray-100 bg-gray-900 group">
-          <div className="relative h-44 sm:h-52 md:h-64 lg:h-72 w-full overflow-hidden">
+        <div
+          className="relative rounded-2xl md:rounded-3xl overflow-hidden shadow-xs border border-gray-100 bg-gray-900 group"
+          onTouchStart={(e) => {
+            bannerTouchStartXRef.current = e.touches?.[0]?.clientX ?? null;
+          }}
+          onTouchEnd={(e) => {
+            if (bannerTouchStartXRef.current === null || banners.length <= 1) return;
+            const endX = e.changedTouches?.[0]?.clientX;
+            if (typeof endX !== 'number') return;
+            const deltaX = endX - bannerTouchStartXRef.current;
+            bannerTouchStartXRef.current = null;
+            if (Math.abs(deltaX) > 40) {
+              setActiveBannerIdx((prev) =>
+                deltaX < 0 ? (prev + 1) % banners.length : (prev === 0 ? banners.length - 1 : prev - 1)
+              );
+            }
+          }}
+        >
+          <div className="relative h-40 sm:h-52 md:h-64 lg:h-72 w-full overflow-hidden">
             {banners.map((banner, idx) => {
               const isActive = idx === activeBannerIdx;
               const hasImage = Boolean(banner.image_url);
@@ -876,21 +894,21 @@ export default function HomePage({
 
                   {/* Gradient Scrim for readable text */}
                   <div className="absolute inset-0 bg-linear-to-t md:bg-linear-to-r from-black/85 via-black/45 to-transparent flex items-center">
-                    <div className="p-6 md:p-10 max-w-xl text-white">
-                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold tracking-wide uppercase bg-emerald-500/90 text-white backdrop-blur-xs mb-3 shadow-xs">
+                    <div className="p-4 sm:p-6 md:p-10 max-w-xl text-white">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-[11px] font-bold tracking-wide uppercase bg-emerald-500/90 text-white backdrop-blur-xs mb-2 sm:mb-3 shadow-xs">
                         <i className="fa-solid fa-sparkles text-[10px]" />
                         {banner.badge || 'Admin Spotlight'}
                       </span>
-                      <h2 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight leading-tight line-clamp-2">
+                      <h2 className="text-lg sm:text-2xl md:text-3xl font-extrabold tracking-tight leading-tight line-clamp-2">
                         {banner.title}
                       </h2>
                       {banner.subtitle && (
-                        <p className="mt-2 text-xs sm:text-sm text-gray-200 font-medium line-clamp-2 max-w-md">
+                        <p className="mt-1 sm:mt-2 text-xs sm:text-sm text-gray-200 font-medium line-clamp-2 max-w-md">
                           {banner.subtitle}
                         </p>
                       )}
-                      <div className="mt-4 flex items-center gap-3">
-                        <span className="inline-flex items-center gap-2 bg-white text-gray-950 font-bold text-xs sm:text-sm px-4 py-2 rounded-xl shadow-md hover:bg-emerald-50 transition">
+                      <div className="mt-3 sm:mt-4 flex items-center gap-3">
+                        <span className="inline-flex items-center gap-2 bg-white text-gray-950 font-bold text-xs sm:text-sm px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-xl shadow-md hover:bg-emerald-50 transition">
                           Shop Now
                           <i className="fa-solid fa-arrow-right text-[11px]" />
                         </span>
@@ -916,7 +934,7 @@ export default function HomePage({
                   e.stopPropagation();
                   setActiveBannerIdx((prev) => (prev === 0 ? banners.length - 1 : prev - 1));
                 }}
-                className="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/40 hover:bg-black/70 text-white flex items-center justify-center backdrop-blur-xs transition shadow-md opacity-80 sm:opacity-0 sm:group-hover:opacity-100"
+                className="hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/40 hover:bg-black/70 text-white items-center justify-center backdrop-blur-xs transition shadow-md opacity-0 group-hover:opacity-100"
                 aria-label="Previous Banner"
               >
                 <i className="fa-solid fa-chevron-left text-xs" />
@@ -927,7 +945,7 @@ export default function HomePage({
                   e.stopPropagation();
                   setActiveBannerIdx((prev) => (prev + 1) % banners.length);
                 }}
-                className="absolute right-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/40 hover:bg-black/70 text-white flex items-center justify-center backdrop-blur-xs transition shadow-md opacity-80 sm:opacity-0 sm:group-hover:opacity-100"
+                className="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/40 hover:bg-black/70 text-white items-center justify-center backdrop-blur-xs transition shadow-md opacity-0 group-hover:opacity-100"
                 aria-label="Next Banner"
               >
                 <i className="fa-solid fa-chevron-right text-xs" />
@@ -958,44 +976,44 @@ export default function HomePage({
       {/* ========================================================
           1. 4-PILL E-COMMERCE TRUST & VALUE STRIP (Amazon/Blinkit)
       ======================================================== */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="bg-white rounded-2xl p-3.5 border border-gray-100 shadow-xs flex items-center gap-3.5 hover:border-emerald-200 transition">
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-[#18753C] flex items-center justify-center text-base shrink-0">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+        <div className="bg-white rounded-2xl p-2.5 sm:p-3.5 border border-gray-100 shadow-xs flex items-center gap-2 sm:gap-3.5 hover:border-emerald-200 transition">
+          <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-emerald-50 text-[#18753C] flex items-center justify-center text-xs sm:text-base shrink-0">
             <i className="fa-solid fa-truck-fast"></i>
           </div>
           <div className="min-w-0">
-            <div className="text-xs font-black text-gray-900">14–45 Min Delivery</div>
-            <div className="text-[10px] text-gray-500 font-medium truncate">{cityName ? `Express to your door in ${cityName}` : 'Express to your door in minutes'}</div>
+            <div className="text-[11px] sm:text-xs font-black text-gray-900 leading-tight truncate">14–45 Min Delivery</div>
+            <div className="text-[9.5px] sm:text-[10px] text-gray-500 font-medium truncate">{cityName ? `Express in ${cityName}` : 'Express to your door'}</div>
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl p-3.5 border border-gray-100 shadow-xs flex items-center gap-3.5 hover:border-emerald-200 transition">
-          <div className="w-10 h-10 rounded-xl bg-orange-50 text-[#F26E21] flex items-center justify-center text-base shrink-0">
+        <div className="bg-white rounded-2xl p-2.5 sm:p-3.5 border border-gray-100 shadow-xs flex items-center gap-2 sm:gap-3.5 hover:border-emerald-200 transition">
+          <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-orange-50 text-[#F26E21] flex items-center justify-center text-xs sm:text-base shrink-0">
             <i className="fa-solid fa-tag"></i>
           </div>
           <div className="min-w-0">
-            <div className="text-xs font-black text-gray-900">Kirana Store Rates</div>
-            <div className="text-[10px] text-gray-500 font-medium truncate">Zero price markups guarantee</div>
+            <div className="text-[11px] sm:text-xs font-black text-gray-900 leading-tight truncate">Kirana Store Rates</div>
+            <div className="text-[9.5px] sm:text-[10px] text-gray-500 font-medium truncate">Zero price markups</div>
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl p-3.5 border border-gray-100 shadow-xs flex items-center gap-3.5 hover:border-emerald-200 transition">
-          <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-base shrink-0">
+        <div className="bg-white rounded-2xl p-2.5 sm:p-3.5 border border-gray-100 shadow-xs flex items-center gap-2 sm:gap-3.5 hover:border-emerald-200 transition">
+          <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-xs sm:text-base shrink-0">
             <i className="fa-solid fa-shield-check"></i>
           </div>
           <div className="min-w-0">
-            <div className="text-xs font-black text-gray-900">100% Quality Assured</div>
-            <div className="text-[10px] text-gray-500 font-medium truncate">Fresh daily batch guarantee</div>
+            <div className="text-[11px] sm:text-xs font-black text-gray-900 leading-tight truncate">Quality Assured</div>
+            <div className="text-[9.5px] sm:text-[10px] text-gray-500 font-medium truncate">Fresh daily batches</div>
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl p-3.5 border border-gray-100 shadow-xs flex items-center gap-3.5 hover:border-emerald-200 transition">
-          <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center text-base shrink-0">
+        <div className="bg-white rounded-2xl p-2.5 sm:p-3.5 border border-gray-100 shadow-xs flex items-center gap-2 sm:gap-3.5 hover:border-emerald-200 transition">
+          <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center text-xs sm:text-base shrink-0">
             <i className="fa-solid fa-coins"></i>
           </div>
           <div className="min-w-0">
-            <div className="text-xs font-black text-gray-900">Reward Coins</div>
-            <div className="text-[10px] text-gray-500 font-medium truncate">Save on every local order</div>
+            <div className="text-[11px] sm:text-xs font-black text-gray-900 leading-tight truncate">Reward Coins</div>
+            <div className="text-[9.5px] sm:text-[10px] text-gray-500 font-medium truncate">Save on every order</div>
           </div>
         </div>
       </div>
@@ -1539,7 +1557,7 @@ export default function HomePage({
       ======================================================== */}
       <div
         onClick={() => go('browse')}
-        className="cursor-pointer bg-gradient-to-r from-emerald-50 via-teal-50 to-green-50 border border-emerald-200 rounded-2xl p-4 sm:p-5 flex items-center justify-between shadow-xs hover:border-emerald-400 hover:shadow-md transition-all"
+        className="cursor-pointer bg-gradient-to-r from-emerald-50 via-teal-50 to-green-50 border border-emerald-200 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5 shadow-xs hover:border-emerald-400 hover:shadow-md transition-all"
       >
         <div className="flex items-center gap-3.5">
           <div className="w-12 h-12 rounded-2xl bg-emerald-700 text-white flex items-center justify-center text-xl shadow-xs shrink-0">

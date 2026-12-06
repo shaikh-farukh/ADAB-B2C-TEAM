@@ -166,8 +166,8 @@ export default function WishlistPage({ onAddToCart, onToggleWishlist, onMoveToCa
   }, [hasLoaded, error, products.length, fetchRecommended]);
 
   return (
-    <div className="w-full max-w-6xl mx-auto space-y-6 animate-fade-in pb-4 md:pb-2">
-      <div className="flex items-center justify-between">
+    <div className="w-full space-y-6 animate-fade-in pb-4 md:pb-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-2xl font-black text-gray-900">My Wishlist</h1>
           <p className="text-xs text-gray-500 mt-0.5">Save items to buy later or monitor for special deals</p>
@@ -201,7 +201,7 @@ export default function WishlistPage({ onAddToCart, onToggleWishlist, onMoveToCa
           </button>
         </div>
       ) : hasLoaded && products.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-5">
           {products.map(product => {
             const handleAddToCart = (productId, productName) => {
               if (onAddToCart) {
@@ -279,7 +279,7 @@ export default function WishlistPage({ onAddToCart, onToggleWishlist, onMoveToCa
                   View All
                 </button>
               </div>
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
                 {recommended.map(item => (
                   <ProductCard
                     key={item.id}

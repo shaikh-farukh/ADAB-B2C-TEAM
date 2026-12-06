@@ -1139,7 +1139,7 @@ export default function CheckoutView({
   };
 
   return (
-    <div id="sec-checkout" className="w-full max-w-7xl 2xl:max-w-[1400px] mx-auto pb-2 sm:pb-3">
+    <div id="sec-checkout" className="w-full pb-2 sm:pb-3">
       {errorMessage && (
         <div className="mb-4 p-3.5 bg-red-50 border border-red-200 text-red-700 text-xs rounded-2xl flex items-center gap-2">
           <i className="fa-solid fa-triangle-exclamation text-base shrink-0"></i>
@@ -2060,7 +2060,7 @@ export default function CheckoutView({
         {/* ========================================================================= */}
         {/* RIGHT COLUMN: STICKY ORDER SUMMARY, BILL & CTA (lg:col-span-5 xl:col-5)   */}
         {/* ========================================================================= */}
-        <div className="lg:col-span-5 xl:col-span-5 lg:sticky lg:top-20 space-y-4">
+        <div className="lg:col-span-5 xl:col-span-5 lg:sticky lg:top-32 space-y-4">
           {/* Card: Step 3 - Order Review & Final Bill */}
           <div className="bg-white rounded-3xl p-5 border border-gray-100 shadow-sm space-y-3.5">
             <div className="font-extrabold text-sm sm:text-base text-gray-900 flex items-center justify-between pb-2.5 border-b border-gray-100">
@@ -2330,15 +2330,15 @@ export default function CheckoutView({
       {paymentProcessing.isOpen && (typeof document !== 'undefined' ? createPortal(
         <div
           id="paymentProcessingModal"
-          className="fixed inset-0 top-0 left-0 right-0 bottom-0 w-screen h-screen z-[99999] flex items-center justify-center p-4 animate-fade-in"
+          className="fixed inset-0 top-0 left-0 right-0 bottom-0 w-full h-full min-h-dvh z-[99999] flex items-center justify-center p-3 sm:p-4 animate-fade-in"
           style={{
             position: 'fixed',
             top: 0,
             left: 0,
             right: 0,
             bottom: 0,
-            width: '100vw',
-            height: '100vh',
+            width: '100%',
+            height: '100%',
             zIndex: 99999,
             backgroundColor: 'rgba(0, 0, 0, 0.72)',
             backdropFilter: 'blur(14px)',
