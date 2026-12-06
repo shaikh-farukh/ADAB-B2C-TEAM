@@ -72,18 +72,19 @@ export default function BrowsePage({
     if (categoryNameParam) {
       return [categoryNameParam];
     }
-    if (category && categoriesList.length > 0) {
+    if (category) {
       const match = categoriesList.find(c =>
         String(c.id) === String(category) ||
         c.slug === category ||
         c.name.toLowerCase() === category.toLowerCase()
       );
       if (match) return [match.name];
+      return [category];
     }
     return [];
   }, [rawCategories, categoryNameParam, category, categoriesList]);
 
-  const selectedCategoriesKey = selectedCategories.join(',');
+  const rawCategoriesKey = rawCategories.join(',');
 
   const storeId = searchParams.get('store_id') || searchParams.get('storeId') || searchParams.get('store') || selectedStoreId || (selectedStore?.id) || '';
   const storeName = searchParams.get('storeName') || currentStore?.name || '';
@@ -240,7 +241,8 @@ export default function BrowsePage({
     () =>
       JSON.stringify({
         q,
-        selectedCategoriesKey,
+        rawCategoriesKey,
+        categoryNameParam,
         category,
         brand,
         storeId,
@@ -250,7 +252,7 @@ export default function BrowsePage({
         sortBy,
         page
       }),
-    [q, selectedCategoriesKey, category, brand, storeId, storeName, minPrice, maxPrice, sortBy, page]
+    [q, rawCategoriesKey, categoryNameParam, category, brand, storeId, storeName, minPrice, maxPrice, sortBy, page]
   );
 
   // Fetch products: guarded per query key against StrictMode double-invoke, while refetching whenever filters/query/sort/page change
@@ -269,10 +271,12 @@ export default function BrowsePage({
       try {
         const params = new URLSearchParams();
         if (q) params.append('q', q);
-        if (selectedCategories.length > 0) {
-          params.append('categories', selectedCategories.join(','));
+        if (rawCategories.length > 0) {
+          params.append('categories', rawCategories.join(','));
         } else if (category) {
           params.append('category', category);
+        } else if (categoryNameParam) {
+          params.append('categories', categoryNameParam);
         }
         if (brand) params.append('brand', brand);
 
@@ -317,7 +321,7 @@ export default function BrowsePage({
         }
       }
     },
-    [q, selectedCategories, category, brand, storeId, storeName, minPrice, maxPrice, sortBy, page]
+    [q, rawCategories, categoryNameParam, category, brand, storeId, storeName, minPrice, maxPrice, sortBy, page]
   );
 
   useEffect(() => {
@@ -472,6 +476,7 @@ export default function BrowsePage({
                 const newParams = new URLSearchParams(searchParams);
                 newParams.delete('categories');
                 newParams.delete('category');
+                newParams.delete('categoryName');
                 newParams.delete('category_name');
                 setSearchParams(newParams);
               }}
@@ -776,7 +781,11 @@ export default function BrowsePage({
               {!storeId ? (
                 <>
                   <h1 className="text-base sm:text-lg font-black text-gray-900 leading-tight">
-                    {q ? `Results for "${q}"` : 'Marketplace Catalog'}
+                    {q
+                      ? `Results for "${q}"`
+                      : selectedCategories.length === 1
+                      ? selectedCategories[0]
+                      : 'Marketplace Catalog'}
                   </h1>
                   <p className="text-[11px] text-gray-400">
                     {productsLoaded ? `${products.length} approved listings with express delivery` : 'Showing approved listings with express delivery'}
@@ -945,10 +954,12 @@ export default function BrowsePage({
               <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <i className="fa-solid fa-store-slash text-2xl text-gray-400"></i>
               </div>
-              <h3 className="text-lg font-bold text-gray-900 mb-1">No approved products found</h3>
+              <h3 className="text-lg font-bold text-gray-900 mb-1">No products found</h3>
               <p className="text-gray-500 text-sm max-w-sm mx-auto">
                 {currentStore || storeId
                   ? `There are currently no approved products listed from ${currentStore?.name || storeName || 'this shop'}.`
+                  : selectedCategories.length > 0
+                  ? `No products found in ${selectedCategories.join(', ')}. Try another category or browse all products.`
                   : 'Try adjusting your filters or search criteria.'}
               </p>
               <div className="flex items-center justify-center gap-3 mt-4">

@@ -1658,6 +1658,10 @@ export default function App() {
             onAddToCart={(listingId, name) => handleAddSampleItem(listingId, name)}
             onToggleWishlist={handleToggleWishlist}
             wishlist={wishlist}
+            onNavigate={(tab) => {
+              if (tab.startsWith('browse')) navigate(`/${tab}`);
+              else setActiveTab(tab);
+            }}
           />
         )}
 

@@ -3,6 +3,7 @@ import { api } from '../api/api';
 import { catalogAPI } from '../services/api';
 import { useNavigate } from 'react-router-dom';
 import { AlertCircle, RefreshCw } from 'lucide-react';
+import { getCategoryImage } from '../utils/categoryHelper';
 
 let homeDataCache = {};
 
@@ -77,15 +78,14 @@ function BrandHomeChip({ brand, onClick }) {
    1. VISUAL CATEGORY CARD (Professional Merchandising - Zero Raw Emojis)
    ========================================================================= */
 function VisualCategoryCard({ cat, index, onClick }) {
-  const [imgFailed, setImgFailed] = useState(!cat.image);
+  const catImage = getCategoryImage(cat);
+  const [failedImageUrl, setFailedImageUrl] = useState(null);
+  const showImage = Boolean(catImage) && failedImageUrl !== catImage;
 
   const themes = [
     {
       id: 'vegetables',
-      match: ['veg', 'produce', 'sabji', 'fresh', 'farm'],
-      title: 'Fresh Vegetables',
-      tag: 'Farm Daily',
-      tagBg: 'bg-emerald-100 text-emerald-800',
+      match: ['veg', 'produce', 'sabji', 'fresh', 'farm', 'fruit'],
       gradient: 'from-emerald-50 via-green-50 to-emerald-100/70',
       border: 'border-emerald-200/80 hover:border-emerald-500',
       svg: (
@@ -99,9 +99,6 @@ function VisualCategoryCard({ cat, index, onClick }) {
     {
       id: 'dairy',
       match: ['dairy', 'milk', 'egg', 'paneer', 'butter', 'dahi'],
-      title: 'Dairy & Breakfast',
-      tag: 'Morning Fresh',
-      tagBg: 'bg-sky-100 text-sky-800',
       gradient: 'from-sky-50 via-blue-50 to-indigo-100/70',
       border: 'border-sky-200/80 hover:border-sky-500',
       svg: (
@@ -115,9 +112,6 @@ function VisualCategoryCard({ cat, index, onClick }) {
     {
       id: 'staples',
       match: ['staple', 'atta', 'rice', 'dal', 'grain', 'flour', 'cereal'],
-      title: 'Atta, Rice & Dals',
-      tag: 'Kirana Rates',
-      tagBg: 'bg-amber-100 text-amber-800',
       gradient: 'from-amber-50 via-yellow-50 to-orange-100/70',
       border: 'border-amber-200/80 hover:border-amber-500',
       svg: (
@@ -131,9 +125,6 @@ function VisualCategoryCard({ cat, index, onClick }) {
     {
       id: 'oils',
       match: ['oil', 'ghee', 'masala', 'spice', 'cooking'],
-      title: 'Oil & Spices',
-      tag: 'Pure & Direct',
-      tagBg: 'bg-orange-100 text-orange-800',
       gradient: 'from-orange-50 via-amber-50 to-yellow-100/70',
       border: 'border-orange-200/80 hover:border-orange-500',
       svg: (
@@ -146,9 +137,6 @@ function VisualCategoryCard({ cat, index, onClick }) {
     {
       id: 'snacks',
       match: ['snack', 'biscuit', 'chips', 'munch', 'namkeen', 'balaji', 'kurkure'],
-      title: 'Snacks & Munchies',
-      tag: 'Top Rated',
-      tagBg: 'bg-rose-100 text-rose-800',
       gradient: 'from-rose-50 via-pink-50 to-orange-100/70',
       border: 'border-rose-200/80 hover:border-rose-500',
       svg: (
@@ -161,9 +149,6 @@ function VisualCategoryCard({ cat, index, onClick }) {
     {
       id: 'bakery',
       match: ['bakery', 'bread', 'cake', 'toast', 'bun', 'cookie'],
-      title: 'Bakery & Breads',
-      tag: 'Daily Bake',
-      tagBg: 'bg-amber-100 text-amber-900',
       gradient: 'from-amber-50/90 via-stone-50 to-amber-100/70',
       border: 'border-amber-200/80 hover:border-amber-500',
       svg: (
@@ -176,9 +161,6 @@ function VisualCategoryCard({ cat, index, onClick }) {
     {
       id: 'beverages',
       match: ['drink', 'beverage', 'juice', 'tea', 'coffee', 'cold', 'soda'],
-      title: 'Drinks & Tea',
-      tag: 'Express Delivery',
-      tagBg: 'bg-teal-100 text-teal-800',
       gradient: 'from-teal-50 via-cyan-50 to-emerald-100/70',
       border: 'border-teal-200/80 hover:border-teal-500',
       svg: (
@@ -193,10 +175,7 @@ function VisualCategoryCard({ cat, index, onClick }) {
     },
     {
       id: 'personal',
-      match: ['care', 'clean', 'household', 'soap', 'shampoo', 'hygiene', 'detergent'],
-      title: 'Household & Care',
-      tag: 'Essentials',
-      tagBg: 'bg-purple-100 text-purple-800',
+      match: ['care', 'clean', 'household', 'soap', 'shampoo', 'hygiene', 'detergent', 'baby', 'meat', 'seafood'],
       gradient: 'from-purple-50 via-indigo-50 to-pink-100/70',
       border: 'border-purple-200/80 hover:border-purple-500',
       svg: (
@@ -214,22 +193,15 @@ function VisualCategoryCard({ cat, index, onClick }) {
     <button
       type="button"
       onClick={onClick}
-      className={`group relative flex flex-col items-center justify-between p-3 sm:p-4 rounded-2xl bg-gradient-to-b ${theme.gradient} border ${theme.border} shadow-2xs hover:shadow-lg hover:-translate-y-1 transition-all duration-200 text-left cursor-pointer overflow-hidden`}
+      className={`group relative shrink-0 w-28 sm:w-32 md:w-auto flex flex-col items-center justify-center p-3 sm:p-4 rounded-2xl bg-gradient-to-b ${theme.gradient} border ${theme.border} shadow-2xs hover:shadow-lg hover:-translate-y-1 transition-all duration-200 text-center cursor-pointer overflow-hidden`}
     >
-      <div className="w-full flex items-center justify-between mb-1.5">
-        <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full ${theme.tagBg}`}>
-          {theme.tag}
-        </span>
-        <i className="fa-solid fa-arrow-right text-[9px] text-gray-400 group-hover:text-[#18753C] group-hover:translate-x-0.5 transition-all"></i>
-      </div>
-
-      <div className="w-13 h-13 sm:w-15 sm:h-15 rounded-2xl bg-white/95 shadow-2xs border border-white/60 flex items-center justify-center my-1 group-hover:scale-110 transition-transform duration-300 overflow-hidden">
-        {!imgFailed && cat.image ? (
+      <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/95 shadow-2xs border border-white/60 flex items-center justify-center my-1 group-hover:scale-110 transition-transform duration-300 overflow-hidden">
+        {showImage ? (
           <img
-            src={cat.image}
+            src={catImage}
             alt={cat.name}
-            onError={() => setImgFailed(true)}
-            className="w-full h-full object-contain p-2"
+            onError={() => setFailedImageUrl(catImage)}
+            className="w-full h-full object-cover"
           />
         ) : (
           theme.svg
@@ -237,7 +209,7 @@ function VisualCategoryCard({ cat, index, onClick }) {
       </div>
 
       <div className="w-full text-center mt-2">
-        <div className="font-extrabold text-xs sm:text-[13px] text-gray-900 group-hover:text-[#18753C] truncate leading-tight transition-colors">
+        <div className="font-extrabold text-xs sm:text-[13px] text-gray-900 group-hover:text-[#18753C] line-clamp-2 leading-tight transition-colors">
           {cat.name}
         </div>
       </div>
@@ -1294,7 +1266,7 @@ export default function HomePage({
       ) : null}
 
       {/* ========================================================
-          5. SHOP BY CATEGORY (Visual Merchandising - 8 Cards)
+          5. SHOP BY CATEGORY (Parent Categories, Max 12)
       ======================================================== */}
       <div>
         <div className="flex justify-between items-end mb-3">
@@ -1303,7 +1275,7 @@ export default function HomePage({
             <p className="text-xs text-gray-500 mt-0.5">Explore fresh staples, dairy, produce & snacks</p>
           </div>
           <button
-            onClick={() => go('browse')}
+            onClick={() => go('categories')}
             className="text-brand-green text-xs font-extrabold hover:underline cursor-pointer"
           >
             View All Categories →
@@ -1311,9 +1283,9 @@ export default function HomePage({
         </div>
 
         {categoriesLoading && categories.length === 0 ? (
-          <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3 sm:gap-3.5">
-            {[...Array(8)].map((_, i) => (
-              <div key={i} className="h-28 bg-gray-200 rounded-2xl animate-pulse"></div>
+          <div className="flex overflow-x-auto hide-scroll gap-3 sm:gap-3.5 pb-2 md:grid md:grid-cols-6 md:overflow-visible md:pb-0">
+            {[...Array(6)].map((_, i) => (
+              <div key={i} className="shrink-0 w-28 sm:w-32 md:w-auto h-28 bg-gray-200 rounded-2xl animate-pulse"></div>
             ))}
           </div>
         ) : categoriesError && categories.length === 0 ? (
@@ -1330,22 +1302,32 @@ export default function HomePage({
               <RefreshCw className={`w-3 h-3 ${categoriesLoading ? 'animate-spin' : ''}`} /> Retry
             </button>
           </div>
-        ) : categories.length > 0 ? (
-          <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3 sm:gap-3.5">
-            {categories.slice(0, 8).map((cat, i) => (
-              <VisualCategoryCard
-                key={cat.id || i}
-                cat={cat}
-                index={i}
-                onClick={() => go(`browse?category=${encodeURIComponent(cat.slug || cat.name)}`)}
-              />
-            ))}
-          </div>
-        ) : (
-          <div className="py-6 text-center text-xs text-gray-400 bg-gray-50/50 rounded-2xl border border-dashed border-gray-200">
-            No product categories available at this time.
-          </div>
-        )}
+        ) : (() => {
+          const parentCategories = categories
+            .filter(cat => cat && (cat.parent_id === null || cat.parent_id === undefined))
+            .slice(0, 12);
+
+          if (parentCategories.length === 0) {
+            return (
+              <div className="py-6 text-center text-xs text-gray-400 bg-gray-50/50 rounded-2xl border border-dashed border-gray-200">
+                No product categories available at this time.
+              </div>
+            );
+          }
+
+          return (
+            <div className="flex overflow-x-auto hide-scroll gap-3 sm:gap-3.5 pb-2 md:grid md:grid-cols-6 md:overflow-visible md:pb-0">
+              {parentCategories.map((cat, i) => (
+                <VisualCategoryCard
+                  key={cat.id || i}
+                  cat={cat}
+                  index={i}
+                  onClick={() => go(`browse?category=${encodeURIComponent(cat.slug || cat.name)}`)}
+                />
+              ))}
+            </div>
+          );
+        })()}
       </div>
 
       {/* ========================================================

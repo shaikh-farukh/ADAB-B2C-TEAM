@@ -13,6 +13,26 @@ function isApprovedListingStatus(status) {
   return status === 'APPROVED' || status === 'PUBLISHED';
 }
 
+function buildCategoryDescendantsSql(rootMatchSql) {
+  return `
+    sl.category_id IN (
+      WITH RECURSIVE cat_descendants AS (
+        SELECT id, 1 AS depth
+        FROM categories
+        WHERE is_active = true
+          AND (${rootMatchSql})
+        UNION ALL
+        SELECT child.id, cd.depth + 1
+        FROM categories child
+        INNER JOIN cat_descendants cd ON child.parent_id = cd.id
+        WHERE child.is_active = true
+          AND cd.depth < 5
+      )
+      SELECT id FROM cat_descendants
+    )
+  `;
+}
+
 /**
  * High-precision Haversine distance computation in kilometers
  */
@@ -739,13 +759,14 @@ exports.searchProducts = async (qOrFilters = {}, pageArg = 1, limitArg = 20, fil
   }
 
   if (category) {
-    whereClause += ` AND (sl.category_id::text = $${paramIdx} OR c.slug = $${paramIdx})`;
+    whereClause += ` AND ${buildCategoryDescendantsSql(`id::text = $${paramIdx} OR LOWER(slug) = LOWER($${paramIdx})`)}`;
     paramIdx++;
     params.push(String(category));
   }
 
   if (categories && categories.length > 0) {
-    whereClause += ` AND c.name = ANY($${paramIdx++})`;
+    whereClause += ` AND ${buildCategoryDescendantsSql(`name = ANY($${paramIdx}) OR slug = ANY($${paramIdx})`)}`;
+    paramIdx++;
     params.push(categories);
   }
 
@@ -1182,7 +1203,7 @@ exports.getProductsByCategory = async (slug) => {
     ) pi ON true
     WHERE sl.is_active = true
       AND ${ELIGIBLE_LISTING_STATUS_SQL}
-      AND c.slug = $1
+      AND ${buildCategoryDescendantsSql('LOWER(slug) = LOWER($1) OR id::text = $1')}
     LIMIT 20
   `, [slug]);
 
@@ -1405,7 +1426,7 @@ exports.getHome = async () => {
 
   return {
     banners,
-    categories: categories.slice(0, 8),
+    categories: categories.filter(c => c.parent_id === null || c.parent_id === undefined).slice(0, 12),
     recommended,
     deals: dealsList.slice(0, 4),
     featuredStores: stores.slice(0, 4)
