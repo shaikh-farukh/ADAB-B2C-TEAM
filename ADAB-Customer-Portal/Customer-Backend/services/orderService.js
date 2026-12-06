@@ -1636,6 +1636,16 @@ async function updateOrderStatus(orderId, newStatus, options = {}) {
 
     await client.query('COMMIT');
 
+    // Automatically credit reward points once the order is delivered
+    if (isNowDelivered && updatedOrder.customer_id) {
+      try {
+        const rewardService = require('./rewardService');
+        await rewardService.syncDeliveredOrderRewards(updatedOrder.customer_id);
+      } catch (rewardErr) {
+        console.warn('Non-blocking reward points credit on delivery notice:', rewardErr.message);
+      }
+    }
+
     // Send status update email for key milestones (OUT_FOR_DELIVERY, DELIVERED, CANCELLED)
     if (['OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED'].includes(normalizedNewStatus) && updatedOrder.customer_id) {
       pool.query(`SELECT email, full_name FROM users WHERE id = $1`, [updatedOrder.customer_id]).then(uRes => {

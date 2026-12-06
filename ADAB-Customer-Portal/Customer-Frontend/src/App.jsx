@@ -1462,7 +1462,7 @@ export default function App() {
       )}
 
       {/* Subpage Header (Shown on Cart/Checkout/Orders/Track/Other screens) */}
-      {activeTab !== 'home' && activeTab !== 'search' && !isAuthPage && activeTab !== 'account' && (
+      {activeTab !== 'home' && activeTab !== 'search' && !isAuthPage && activeTab !== 'account' && activeTab !== 'points' && activeTab !== 'rewards' && (
         <div
           id="subHeader"
           className={`subpage-header ${
@@ -1551,7 +1551,7 @@ export default function App() {
         className={`page flex-1 w-full max-w-full ${
           activeTab === 'browse'
             ? `px-3 sm:px-4 min-[900px]:px-5 xl:px-8 pt-2 sm:pt-3 ${hasFloatingCartBar ? 'pb-36 min-[900px]:pb-6' : 'pb-24 min-[900px]:pb-6'}`
-            : activeTab === 'cart' || activeTab === 'checkout' || activeTab === 'order-success' || activeTab === 'ordersuccess' || activeTab === 'track'
+            : activeTab === 'cart' || activeTab === 'checkout' || activeTab === 'order-success' || activeTab === 'ordersuccess' || activeTab === 'track' || activeTab === 'points' || activeTab === 'rewards'
             ? 'px-3 sm:px-5 min-[900px]:px-6 xl:px-8 pt-3 pb-24 min-[900px]:pb-8'
             : activeTab.startsWith('product/')
             ? `px-3 sm:px-5 min-[900px]:px-6 xl:px-8 pt-4 ${hasFloatingCartBar ? 'pb-44 min-[900px]:pb-8' : 'pb-36 min-[900px]:pb-8'}`

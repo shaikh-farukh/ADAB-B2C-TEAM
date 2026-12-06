@@ -4,6 +4,19 @@ const { notifyPointsEarned, notifyPointsRedeemed } = require('./notificationServ
 
 const VALID_TRANSACTION_TYPES = ['EARN_ORDER', 'EARN_POS', 'REDEEM_ORDER', 'SIGNUP_BONUS'];
 
+function getTierMultiplier(tier) {
+  if (tier === 'GOLD') return 1.5;
+  if (tier === 'SILVER') return 1.25;
+  return 1.0;
+}
+
+function calculateOrderEarnPoints(grandTotal, tier = 'BRONZE') {
+  const amount = Number(grandTotal || 0);
+  if (!Number.isFinite(amount) || amount < 100) return 0;
+  const basePoints = Math.floor(amount / 100);
+  return Math.floor(basePoints * getTierMultiplier(tier));
+}
+
 /**
  * Determine loyalty tier from lifetime earned points
  */
@@ -71,11 +84,11 @@ async function getOrCreateRewardsAccount(userId) {
     return acc;
   }
 
-  // Calculate existing points from past non-cancelled orders if any
+  // Calculate existing points from past delivered orders if any
   const orderPointsRes = await pool.query(
     `SELECT COALESCE(SUM(FLOOR(grand_total / 100)), 0)::int as points 
      FROM orders 
-     WHERE customer_id = $1 AND order_status != 'CANCELLED'`,
+     WHERE customer_id = $1 AND UPPER(order_status) = 'DELIVERED'`,
     [userId]
   );
   const earnedFromOrders = orderPointsRes.rows[0]?.points || 0;
@@ -113,6 +126,118 @@ async function getOrCreateRewardsAccount(userId) {
 }
 
 /**
+ * Idempotently credit reward points for any delivered orders not yet recorded in reward_ledger.
+ * Safe under concurrent calls via FOR UPDATE row lock on rewards_accounts.
+ */
+async function syncDeliveredOrderRewards(userId) {
+  if (!userId) return [];
+
+  await getOrCreateRewardsAccount(userId);
+
+  const client = await pool.connect();
+  const creditedNotifications = [];
+
+  try {
+    await client.query('BEGIN');
+
+    const accRes = await client.query(
+      `SELECT * FROM rewards_accounts WHERE user_id = $1 FOR UPDATE`,
+      [userId]
+    );
+    if (accRes.rows.length === 0) {
+      await client.query('COMMIT');
+      return [];
+    }
+
+    let account = accRes.rows[0];
+
+    const uncreditedOrdersRes = await client.query(
+      `SELECT o.id, o.order_number, o.grand_total, o.created_at
+       FROM orders o
+       WHERE o.customer_id = $1
+         AND UPPER(o.order_status) = 'DELIVERED'
+         AND COALESCE(UPPER(o.payment_status), '') NOT IN ('FAILED', 'REFUNDED', 'CANCELLED')
+         AND COALESCE(o.grand_total, 0) >= 100
+         AND NOT EXISTS (
+           SELECT 1 FROM reward_ledger rl
+           WHERE rl.user_id = $1
+             AND rl.transaction_type = 'EARN_ORDER'
+             AND (
+               rl.reference_id = o.order_number
+               OR rl.reference_id = o.id::text
+               OR (rl.reference_id = 'ORDERS_HISTORY' AND o.created_at <= rl.created_at)
+             )
+         )
+       ORDER BY o.created_at ASC`,
+      [userId]
+    );
+
+    for (const ord of uncreditedOrdersRes.rows) {
+      const currentTier = calculateTier(account.lifetime_earned || 0);
+      const pointsToAdd = calculateOrderEarnPoints(ord.grand_total, currentTier);
+      if (pointsToAdd <= 0) continue;
+
+      const newBal = Number(account.points_balance || 0) + pointsToAdd;
+      const newLife = Number(account.lifetime_earned || 0) + pointsToAdd;
+      const newTier = calculateTier(newLife);
+      const refId = ord.order_number || String(ord.id);
+
+      const updRes = await client.query(
+        `UPDATE rewards_accounts
+         SET points_balance = $1, lifetime_earned = $2, tier = $3, updated_at = NOW()
+         WHERE id = $4
+         RETURNING *`,
+        [newBal, newLife, newTier, account.id]
+      );
+      account = updRes.rows[0];
+
+      await client.query(
+        `INSERT INTO reward_ledger (
+          user_id, points_change, transaction_type, reference_id, balance_after, created_at
+        ) VALUES ($1, $2, 'EARN_ORDER', $3, $4, NOW())`,
+        [userId, pointsToAdd, refId, account.points_balance]
+      );
+
+      try {
+        await client.query(
+          `INSERT INTO rewards_ledger (
+            user_id, points_change, transaction_type, reference_id, balance_after, created_at
+          ) VALUES ($1, $2, 'EARN_ORDER', $3, $4, NOW())`,
+          [userId, pointsToAdd, refId, account.points_balance]
+        );
+      } catch (mirrorErr) {}
+
+      creditedNotifications.push({
+        points: pointsToAdd,
+        newBalance: account.points_balance,
+        orderNumber: ord.order_number || String(ord.id).slice(0, 8)
+      });
+    }
+
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+
+  for (const item of creditedNotifications) {
+    try {
+      await notifyPointsEarned(userId, {
+        points: item.points,
+        newBalance: item.newBalance,
+        reason: `delivered order #${item.orderNumber}`
+      });
+    } catch (notifErr) {
+      console.warn('Non-blocking points earned notification error:', notifErr.message);
+    }
+  }
+
+  return creditedNotifications;
+}
+
+/**
  * Fetch customer's active points balance, tier, and lifetime earned
  * GET /api/v1/customers/me/rewards
  */
@@ -122,6 +247,12 @@ async function getRewardsSummary(rawCustomerId) {
     const err = new Error('Authentication required');
     err.statusCode = 401;
     throw err;
+  }
+
+  try {
+    await syncDeliveredOrderRewards(userId);
+  } catch (syncErr) {
+    console.warn('Non-blocking delivered order rewards sync note:', syncErr.message);
   }
 
   const account = await getOrCreateRewardsAccount(userId);
@@ -166,8 +297,13 @@ async function getRewardsLedger(rawCustomerId, query = {}) {
     throw err;
   }
 
-  // Ensure account exists
-  await getOrCreateRewardsAccount(userId);
+  // Ensure account exists & sync any delivered orders
+  try {
+    await syncDeliveredOrderRewards(userId);
+  } catch (syncErr) {
+    console.warn('Non-blocking delivered order rewards ledger sync note:', syncErr.message);
+    await getOrCreateRewardsAccount(userId);
+  }
 
   const page = Math.max(1, parseInt(query.page, 10) || 1);
   const limit = Math.max(1, Math.min(100, parseInt(query.limit, 10) || 20));
@@ -497,9 +633,12 @@ async function addRewardPoints(userId, { points, transaction_type = 'EARN_ORDER'
 }
 
 module.exports = {
+  getTierMultiplier,
+  calculateOrderEarnPoints,
   calculateTier,
   getTierInfo,
   getOrCreateRewardsAccount,
+  syncDeliveredOrderRewards,
   getRewardsSummary,
   getRewardsLedger,
   redeemRewardPoints,

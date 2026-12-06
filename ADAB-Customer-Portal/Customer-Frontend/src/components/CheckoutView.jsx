@@ -148,6 +148,9 @@ export default function CheckoutView({
   // Double-Click & Rapid-Tap Synchronous Lock References (Day 3 Frontend Task 5)
   const isSubmittingRef = useRef(false);
   const isRetryingRef = useRef(false);
+  const selectedAddressIdRef = useRef(null);
+  const selectedDeliveryAddressIdRef = useRef(null);
+  const lastServiceabilityKeyRef = useRef('');
 
   // Load real customer addresses from database
   const fetchSavedAddresses = async () => {
@@ -156,11 +159,16 @@ export default function CheckoutView({
       const res = await CustomerAPI.getAddresses();
       if (res && res.status === 'success' && Array.isArray(res.data) && res.data.length > 0) {
         setSavedAddresses(res.data);
-        const currentMatch = selectedAddressId
-          ? res.data.find((a) => a.id === selectedAddressId)
+        const activeId = selectedAddressIdRef.current || selectedDeliveryAddressIdRef.current;
+        const currentMatch = activeId
+          ? res.data.find((a) => a.id === activeId)
           : null;
-        const defaultAddr = res.data.find((a) => a.is_default) || res.data[0];
-        selectAddress(currentMatch || defaultAddr);
+        if (currentMatch) {
+          applyLocalAddress(currentMatch);
+        } else if (!activeId) {
+          const defaultAddr = res.data.find((a) => a.is_default) || res.data[0];
+          selectAddress(defaultAddr);
+        }
       } else {
         setSavedAddresses([]);
         try {
@@ -193,16 +201,16 @@ export default function CheckoutView({
   const runServiceabilityCheck = useCallback(async (targetPincode, targetAddressLine) => {
     try {
       setLoadingServiceability(true);
-      const pin = targetPincode || address.pincode || '395002';
-      const addr = targetAddressLine || address.address_line || '';
+      const pin = targetPincode || '395002';
+      const addr = targetAddressLine || '';
       const res = await CheckoutAPI.checkServiceability({
         pincode: pin,
         address_line: addr
       });
       if (res && res.status === 'success' && res.data) {
         setServiceability(res.data);
-        if (!res.data.is_serviceable && (deliverySpeed === 'fast' || deliverySpeed === 'same')) {
-          setDeliverySpeed('pickup');
+        if (!res.data.is_serviceable) {
+          setDeliverySpeed((prev) => (prev === 'fast' || prev === 'same' ? 'pickup' : prev));
         }
       }
     } catch (err) {
@@ -210,7 +218,7 @@ export default function CheckoutView({
     } finally {
       setLoadingServiceability(false);
     }
-  }, [address.pincode, address.address_line, deliverySpeed]);
+  }, []);
 
   // Inspect available delivery slots from database
   const fetchDeliverySlots = useCallback(async () => {
@@ -313,9 +321,10 @@ export default function CheckoutView({
     }
   }, [appliedCouponCode, getBackendDeliverySpeed]);
 
-  const selectAddress = useCallback((addr) => {
-    if (!addr) return;
-    setSelectedAddressId(addr.id);
+  const applyLocalAddress = useCallback((addr) => {
+    if (!addr) return null;
+    selectedAddressIdRef.current = addr.id || null;
+    setSelectedAddressId((prev) => (prev === addr.id ? prev : addr.id));
 
     // Auto-parse building, house, and area if not separated
     let building = addr.building_name || addr.building || '';
@@ -371,11 +380,34 @@ export default function CheckoutView({
       longitude: validLng,
       is_default: !!addr.is_default
     };
-    setAddress(chosen);
-    if (onSelectDeliveryAddress) {
+    setAddress((prev) => {
+      if (
+        prev.id === chosen.id &&
+        prev.label === chosen.label &&
+        prev.full_name === chosen.full_name &&
+        prev.phone === chosen.phone &&
+        prev.address_line === chosen.address_line &&
+        prev.landmark === chosen.landmark &&
+        prev.city === chosen.city &&
+        prev.state === chosen.state &&
+        prev.pincode === chosen.pincode &&
+        prev.latitude === chosen.latitude &&
+        prev.longitude === chosen.longitude &&
+        prev.is_default === chosen.is_default
+      ) {
+        return prev;
+      }
+      return chosen;
+    });
+    return chosen;
+  }, []);
+
+  const selectAddress = useCallback((addr) => {
+    const chosen = applyLocalAddress(addr);
+    if (chosen && onSelectDeliveryAddress) {
       onSelectDeliveryAddress(chosen);
     }
-  }, [onSelectDeliveryAddress]);
+  }, [applyLocalAddress, onSelectDeliveryAddress]);
 
   useEffect(() => {
     fetchSavedAddresses();
@@ -384,24 +416,28 @@ export default function CheckoutView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Whenever selected address changes, trigger serviceability verification
+  // Whenever selected address pincode or line changes, trigger serviceability verification
   useEffect(() => {
-    if (address && address.pincode) {
+    if (address.pincode) {
+      const checkKey = `${address.pincode}|${address.address_line || ''}`;
+      if (lastServiceabilityKeyRef.current === checkKey) return;
+      lastServiceabilityKeyRef.current = checkKey;
       runServiceabilityCheck(address.pincode, address.address_line);
     }
-  }, [address, runServiceabilityCheck]);
+  }, [address.pincode, address.address_line, runServiceabilityCheck]);
 
   // Whenever delivery speed or coupon changes, refresh authoritative backend preview
   useEffect(() => {
     fetchServerPreview(deliverySpeed);
   }, [deliverySpeed, appliedCouponCode, cartData.summary?.subtotal, cartData.summary?.discount, fetchServerPreview]);
 
-  // If parent provided a selected delivery address, use it
+  // If parent provided a selected delivery address, sync local state without calling back to parent
   useEffect(() => {
+    selectedDeliveryAddressIdRef.current = selectedDeliveryAddress?.id || null;
     if (selectedDeliveryAddress && (selectedDeliveryAddress.id || selectedDeliveryAddress.address_line || selectedDeliveryAddress.address)) {
-      selectAddress(selectedDeliveryAddress);
+      applyLocalAddress(selectedDeliveryAddress);
     }
-  }, [selectedDeliveryAddress, selectAddress]);
+  }, [selectedDeliveryAddress, applyLocalAddress]);
 
   const handleOpenAddAddress = () => {
     setAddressForm({

@@ -132,7 +132,7 @@ exports.getProfile = async (rawUserId) => {
       const ordersPointsRes = await pool.query(`
         SELECT COALESCE(SUM(FLOOR(grand_total / 100)), 0)::int as points
         FROM orders
-        WHERE customer_id = $1 AND order_status != 'CANCELLED'
+        WHERE customer_id = $1 AND UPPER(order_status) = 'DELIVERED'
       `, [userId]);
       points = ordersPointsRes.rows[0]?.points || 0;
     }
