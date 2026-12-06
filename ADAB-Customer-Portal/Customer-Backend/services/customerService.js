@@ -285,7 +285,10 @@ exports.uploadAvatar = async (rawUserId, body = {}) => {
   const userId = await resolveCustomerUserId(rawUserId);
   if (!userId) throw new Error('Customer ID required');
 
-  const avatarUrl = body.avatarUrl || body.secureUrl || body.url || body.imageUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&q=80';
+  const avatarUrl = body.avatarUrl || body.secureUrl || body.url || body.imageUrl || null;
+  if (!avatarUrl || typeof avatarUrl !== 'string' || !avatarUrl.trim()) {
+    throw createHttpError(400, 'A valid avatarUrl is required to update profile photo');
+  }
   const publicId = body.publicId || body.public_id || null;
 
   // Clean up previous Cloudinary asset if replaced

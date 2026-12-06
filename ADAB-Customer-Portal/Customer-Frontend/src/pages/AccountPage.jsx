@@ -57,6 +57,7 @@ export default function AccountPage({
 
   const [savingProfile, setSavingProfile] = useState(false);
   const [pendingAvatar, setPendingAvatar] = useState(null); // { type: 'file' | 'preset' | 'remove', file, previewUrl, url }
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState(null);
   const fileInputRef = useRef(null);
   const [savingAddress, setSavingAddress] = useState(false);
   const [deletingAddressId, setDeletingAddressId] = useState(null);
@@ -920,11 +921,16 @@ export default function AccountPage({
 
   const activeAddress = addresses.find(a => a.isDefault || a.is_default) || addresses[0] || savedSelectedAddress;
 
-  const activeAvatarUrl = pendingAvatar
+  const rawAvatarUrl = pendingAvatar
     ? (pendingAvatar.type === 'file'
         ? pendingAvatar.previewUrl
         : (pendingAvatar.type === 'preset' ? pendingAvatar.url : null))
     : (profile?.profile_picture_url || null);
+  const activeAvatarUrl =
+    typeof rawAvatarUrl === 'string' && rawAvatarUrl.trim() && rawAvatarUrl !== 'null' && rawAvatarUrl !== 'undefined'
+      ? rawAvatarUrl.trim()
+      : null;
+  const showAvatarImage = Boolean(activeAvatarUrl && failedAvatarUrl !== activeAvatarUrl);
 
   // Loading skeleton - desktop-first responsive
   if (loading) {
@@ -1187,15 +1193,12 @@ export default function AccountPage({
                 title="Click to edit avatar"
                 className="w-15 h-15 sm:w-18 sm:h-18 bg-white/15 hover:bg-white/25 rounded-2xl flex items-center justify-center text-2xl sm:text-3xl font-black text-white overflow-hidden shadow-inner shrink-0 cursor-pointer border border-white/20 transition-all hover:scale-105"
               >
-                {activeAvatarUrl ? (
+                {showAvatarImage ? (
                   <img
                     src={activeAvatarUrl}
                     alt=""
                     className="w-full h-full object-cover"
-                    onError={(e) => {
-                      e.target.onerror = null;
-                      e.target.style.display = 'none';
-                    }}
+                    onError={() => setFailedAvatarUrl(activeAvatarUrl)}
                   />
                 ) : (
                   displayInitial
@@ -1805,15 +1808,12 @@ export default function AccountPage({
               {/* Avatar Preview */}
               <div className="relative group shrink-0">
                 <div className="w-18 h-18 sm:w-20 sm:h-20 rounded-2xl bg-[#18753C] text-white flex items-center justify-center text-2xl font-black overflow-hidden border-2 border-[#18753C] shadow-xs">
-                  {activeAvatarUrl ? (
+                  {showAvatarImage ? (
                     <img
                       src={activeAvatarUrl}
                       alt="Active Avatar Preview"
                       className="w-full h-full object-cover"
-                      onError={(e) => {
-                        e.target.onerror = null;
-                        e.target.style.display = 'none';
-                      }}
+                      onError={() => setFailedAvatarUrl(activeAvatarUrl)}
                     />
                   ) : (
                     displayInitial

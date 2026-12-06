@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 function SidebarNavItem({ icon, label, badge, badgeColor = 'bg-red-100 text-red-600', active, onClick }) {
   return (
     <button
@@ -98,7 +100,13 @@ export default function AccountSidebar({
     return '';
   })();
 
-  const activeAvatarUrl = avatarUrl || profile?.profile_picture_url || effectiveUser?.profile_picture_url || effectiveUser?.avatar_url || null;
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState(null);
+  const rawAvatarUrl = avatarUrl || profile?.profile_picture_url || effectiveUser?.profile_picture_url || effectiveUser?.avatar_url || null;
+  const activeAvatarUrl =
+    typeof rawAvatarUrl === 'string' && rawAvatarUrl.trim() && rawAvatarUrl !== 'null' && rawAvatarUrl !== 'undefined'
+      ? rawAvatarUrl.trim()
+      : null;
+  const showAvatarImage = Boolean(activeAvatarUrl && failedAvatarUrl !== activeAvatarUrl);
   const isLoggedIn = Boolean(effectiveUser);
 
   const displayOrders = ordersCount ?? 0;
@@ -131,15 +139,12 @@ export default function AccountSidebar({
         <div className="flex items-center gap-3">
           <div className="relative">
             <div className="w-12 h-12 rounded-xl bg-[#18753C] text-white flex items-center justify-center text-lg font-black overflow-hidden shadow-2xs shrink-0">
-              {activeAvatarUrl ? (
+              {showAvatarImage ? (
                 <img
                   src={activeAvatarUrl}
                   alt=""
                   className="w-full h-full object-cover"
-                  onError={(e) => {
-                    e.target.onerror = null;
-                    e.target.style.display = 'none';
-                  }}
+                  onError={() => setFailedAvatarUrl(activeAvatarUrl)}
                 />
               ) : (
                 displayInitial

@@ -1312,20 +1312,17 @@ exports.googleAuth = async (req, res) => {
         });
       }
 
-      // Update avatar_url or is_email_verified if needed
-      if (!user.avatar_url && googleProfile.picture) {
-        try {
-          await pool.query(
-            `UPDATE users SET avatar_url = $1, is_email_verified = true, updated_at = NOW() WHERE id = $2`,
-            [googleProfile.picture, user.id]
-          );
-          user.avatar_url = googleProfile.picture;
-        } catch (updateErr) {
-          console.warn('[Google Auth] Could not update user avatar:', updateErr.message);
-        }
+      // Ensure email is marked verified on Google login without overwriting avatar with a photo
+      try {
+        await pool.query(
+          `UPDATE users SET is_email_verified = true, updated_at = NOW() WHERE id = $1 AND (is_email_verified IS NULL OR is_email_verified = false)`,
+          [user.id]
+        );
+      } catch (updateErr) {
+        console.warn('[Google Auth] Could not update email verification status:', updateErr.message);
       }
     } else {
-      // New User: Seamless Customer Registration
+      // New User: Seamless Customer Registration (start with null avatar so profile shows user's initial until changed)
       isNewUser = true;
       const displayName = (googleProfile.name || 'Google Customer').trim().slice(0, 150);
       const formattedPhone = `+91${Date.now().toString().slice(-10)}`;
@@ -1342,18 +1339,18 @@ exports.googleAuth = async (req, res) => {
           is_phone_verified, 
           is_email_verified
         )
-        VALUES ($1, $2, null, $3, 'CUSTOMER', 'ACTIVE', $4, false, true)
+        VALUES ($1, $2, null, $3, 'CUSTOMER', 'ACTIVE', null, false, true)
         RETURNING id, email, phone, full_name, user_type, status, avatar_url, created_at
-      `, [normalizedEmail, formattedPhone, displayName, googleProfile.picture || null]);
+      `, [normalizedEmail, formattedPhone, displayName]);
 
       const newUser = newUserRes.rows[0];
 
-      // Create customer profile
+      // Create customer profile with null profile_picture_url so initial is shown first
       await pool.query(`
         INSERT INTO customer_profiles (user_id, loyalty_tier, preferred_language, profile_picture_url)
-        VALUES ($1, 'BRONZE', 'en', $2)
+        VALUES ($1, 'BRONZE', 'en', null)
         ON CONFLICT (user_id) DO NOTHING
-      `, [newUser.id, googleProfile.picture || null]);
+      `, [newUser.id]);
 
       // Create default notification preferences
       await pool.query(`
@@ -1403,7 +1400,7 @@ exports.googleAuth = async (req, res) => {
       status: user.status,
       loyalty_tier: user.loyalty_tier || 'BRONZE',
       preferred_language: user.preferred_language || 'en',
-      avatar_url: user.avatar_url || user.profile_picture_url || googleProfile.picture || null,
+      avatar_url: user.avatar_url || user.profile_picture_url || null,
       company_name: user.company_name || null,
       gst_in: user.gst_in || null
     };

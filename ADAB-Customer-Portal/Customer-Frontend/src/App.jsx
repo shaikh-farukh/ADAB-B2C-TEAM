@@ -49,6 +49,7 @@ export default function App() {
   const isAuthPage = activeTab === 'login' || activeTab === 'signup' || activeTab === 'register';
   const [points, setPoints] = useState(0);
   const [walletBalance, setWalletBalance] = useState(0);
+  const [failedHeaderAvatarUrl, setFailedHeaderAvatarUrl] = useState(null);
 
   // Authenticated user state
   const [currentUser, setCurrentUser] = useState(() => {
@@ -439,10 +440,20 @@ export default function App() {
         setPoints(profRes.data.points);
       }
       if (profRes?.data) {
-        const pUrl = profRes.data.profile_picture_url || profRes.data.avatarUrl;
-        if (pUrl) {
-          setCurrentUser(prev => prev ? ({ ...prev, profile_picture_url: pUrl, avatar_url: pUrl }) : prev);
-        }
+        const rawPic = profRes.data.profile_picture_url || profRes.data.avatarUrl || null;
+        const pUrl = typeof rawPic === 'string' && rawPic.trim() && rawPic !== 'null' && rawPic !== 'undefined'
+          ? rawPic.trim()
+          : null;
+        setCurrentUser(prev => {
+          if (!prev) return prev;
+          const updated = { ...prev, profile_picture_url: pUrl, avatar_url: pUrl };
+          try {
+            localStorage.setItem('adab_user', JSON.stringify(updated));
+          } catch {
+            // ignore storage errors
+          }
+          return updated;
+        });
       }
       if (walletRes?.data && typeof walletRes.data.balance === 'number') {
         setWalletBalance(walletRes.data.balance);
@@ -1041,19 +1052,22 @@ export default function App() {
                   title="View Profile & Account"
                 >
                   <div className="w-6 h-6 rounded-full bg-[#18753C] text-white flex items-center justify-center text-xs font-black overflow-hidden shrink-0">
-                    {(currentUser.profile_picture_url || currentUser.avatar_url) ? (
-                      <img
-                        src={currentUser.profile_picture_url || currentUser.avatar_url}
-                        alt=""
-                        className="w-full h-full object-cover"
-                        onError={(e) => {
-                          e.target.onerror = null;
-                          e.target.style.display = 'none';
-                        }}
-                      />
-                    ) : (
-                      (currentUser.name || currentUser.full_name || 'U').charAt(0).toUpperCase()
-                    )}
+                    {(() => {
+                      const rawAvatar = currentUser.profile_picture_url || currentUser.avatar_url;
+                      const validAvatar = typeof rawAvatar === 'string' && rawAvatar.trim() && rawAvatar !== 'null' && rawAvatar !== 'undefined'
+                        ? rawAvatar.trim()
+                        : null;
+                      return validAvatar && failedHeaderAvatarUrl !== validAvatar ? (
+                        <img
+                          src={validAvatar}
+                          alt=""
+                          className="w-full h-full object-cover"
+                          onError={() => setFailedHeaderAvatarUrl(validAvatar)}
+                        />
+                      ) : (
+                        (currentUser.name || currentUser.full_name || 'U').charAt(0).toUpperCase()
+                      );
+                    })()}
                   </div>
                   <span className="truncate max-w-[65px] lg:max-w-[85px] xl:max-w-[120px]">{currentUser.name || currentUser.full_name || 'Account'}</span>
                 </button>
@@ -1136,19 +1150,22 @@ export default function App() {
                       className="glass px-2.5 h-9 rounded-full flex items-center gap-1.5 text-xs font-bold transition hover:bg-white/30 cursor-pointer"
                     >
                       <div className="w-5 h-5 rounded-full bg-white text-[#18753C] flex items-center justify-center text-[10px] font-black overflow-hidden shrink-0">
-                        {(currentUser.profile_picture_url || currentUser.avatar_url) ? (
-                          <img
-                            src={currentUser.profile_picture_url || currentUser.avatar_url}
-                            alt=""
-                            className="w-full h-full object-cover"
-                            onError={(e) => {
-                              e.target.onerror = null;
-                              e.target.style.display = 'none';
-                            }}
-                          />
-                        ) : (
-                          (currentUser.name || currentUser.full_name || 'U').charAt(0).toUpperCase()
-                        )}
+                        {(() => {
+                          const rawAvatar = currentUser.profile_picture_url || currentUser.avatar_url;
+                          const validAvatar = typeof rawAvatar === 'string' && rawAvatar.trim() && rawAvatar !== 'null' && rawAvatar !== 'undefined'
+                            ? rawAvatar.trim()
+                            : null;
+                          return validAvatar && failedHeaderAvatarUrl !== validAvatar ? (
+                            <img
+                              src={validAvatar}
+                              alt=""
+                              className="w-full h-full object-cover"
+                              onError={() => setFailedHeaderAvatarUrl(validAvatar)}
+                            />
+                          ) : (
+                            (currentUser.name || currentUser.full_name || 'U').charAt(0).toUpperCase()
+                          );
+                        })()}
                       </div>
                       <span className="truncate max-w-[70px]">{(currentUser.name || currentUser.full_name || 'You').split(' ')[0]}</span>
                     </button>

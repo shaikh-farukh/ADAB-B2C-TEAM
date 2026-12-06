@@ -516,7 +516,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
         email: mode === 'register' ? `google_shopper_${Date.now().toString().slice(-4)}@adabtest.com` : 'priya.sharma@adabtest.com',
         name: 'Priya Sharma',
         full_name: 'Priya Sharma',
-        picture: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80',
+        picture: null,
         sub: `google_oauth_sub_${Date.now()}`
       };
       const mockToken = 'mock_google_token_' + btoa(JSON.stringify(mockPayload));

@@ -71,6 +71,22 @@ describe('Step 3: Remove Dummy Data & Fix Frontend Navigation', () => {
     expect(loginSource).toContain('showGoogleSignIn');
   });
 
+  it('AccountSidebar shows user initial by default before a photo or preset avatar is set', () => {
+    const htmlInitial = renderToString(
+      <AccountSidebar currentUser={{ id: 'u1', name: 'Mahi Sharma', avatar_url: null }} />
+    );
+    expect(htmlInitial).toContain('>M<');
+    expect(htmlInitial).not.toContain('<img');
+
+    const htmlWithAvatar = renderToString(
+      <AccountSidebar
+        currentUser={{ id: 'u1', name: 'Mahi Sharma', profile_picture_url: 'https://example.com/photo.jpg' }}
+      />
+    );
+    expect(htmlWithAvatar).toContain('<img');
+    expect(htmlWithAvatar).toContain('https://example.com/photo.jpg');
+  });
+
   it('Unused duplicate pages ProductPage.jsx and NotificationsPage.jsx have been deleted', () => {
     expect(fs.existsSync(path.resolve(import.meta.dirname, '../pages/ProductPage.jsx'))).toBe(false);
     expect(fs.existsSync(path.resolve(import.meta.dirname, '../pages/NotificationsPage.jsx'))).toBe(false);
