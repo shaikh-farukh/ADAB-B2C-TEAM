@@ -1118,18 +1118,22 @@ exports.validateAddress = async (body) => {
   };
 };
 
-// Helper: Ensure customer has a default wishlist record
-async function getOrCreateWishlistId(userId) {
-  const existing = await pool.query(`SELECT id FROM wishlists WHERE user_id = $1 LIMIT 1`, [userId]);
-  if (existing.rows.length > 0) return existing.rows[0].id;
+// Helper: Look up an existing wishlist record without creating an empty row
+async function findWishlistId(userId, db = pool) {
+  if (!userId) return null;
+  const existing = await db.query(`SELECT id FROM wishlists WHERE user_id = $1 LIMIT 1`, [userId]);
+  return existing.rows.length > 0 ? existing.rows[0].id : null;
+}
 
-  await pool.query(
+// Helper: Atomically get or create a wishlist record inside an active transaction
+async function ensureWishlistId(client, userId) {
+  const res = await client.query(
     `INSERT INTO wishlists (id, user_id, created_at)
      VALUES (gen_random_uuid(), $1, NOW())
-     ON CONFLICT (user_id) DO NOTHING`,
+     ON CONFLICT (user_id) DO UPDATE SET user_id = EXCLUDED.user_id
+     RETURNING id`,
     [userId]
   );
-  const res = await pool.query(`SELECT id FROM wishlists WHERE user_id = $1 LIMIT 1`, [userId]);
   return res.rows[0].id;
 }
 
@@ -1141,7 +1145,8 @@ exports.getWishlist = async (rawUserId) => {
   const userId = await resolveCustomerUserId(rawUserId);
   if (!userId) return [];
 
-  const wishlistId = await getOrCreateWishlistId(userId);
+  const wishlistId = await findWishlistId(userId);
+  if (!wishlistId) return [];
 
   const res = await pool.query(`
     SELECT
@@ -1181,7 +1186,8 @@ exports.getWishlist = async (rawUserId) => {
 exports.getWishlistCount = async (rawUserId) => {
   const userId = await resolveCustomerUserId(rawUserId);
   if (!userId) return { count: 0 };
-  const wishlistId = await getOrCreateWishlistId(userId);
+  const wishlistId = await findWishlistId(userId);
+  if (!wishlistId) return { count: 0 };
   const res = await pool.query(`SELECT COUNT(*)::int as count FROM wishlist_items WHERE wishlist_id = $1`, [wishlistId]);
   return { count: res.rows[0]?.count || 0 };
 };
@@ -1197,7 +1203,8 @@ exports.getWishlistItemById = async (rawUserId, maybeId) => {
   let wishlistClause = '';
 
   if (userId) {
-    const wishlistId = await getOrCreateWishlistId(userId);
+    const wishlistId = await findWishlistId(userId);
+    if (!wishlistId) return null;
     params.push(wishlistId);
     wishlistClause = ` AND wi.wishlist_id = $${params.length}`;
   }
@@ -1225,26 +1232,49 @@ exports.getWishlistItemById = async (rawUserId, maybeId) => {
  */
 exports.addWishlistItem = async (rawUserId, body) => {
   const userId = await resolveCustomerUserId(rawUserId);
-  const wishlistId = await getOrCreateWishlistId(userId);
+  if (!userId) throw createHttpError(401, 'Customer account not found');
   const rawProductId = body.productId || body.listingId || body.id;
   if (!rawProductId) throw createHttpError(400, 'Product ID required');
   const productId = await assertValidListingId(String(rawProductId));
 
-  const existing = await pool.query(`
-    SELECT id FROM wishlist_items WHERE wishlist_id = $1 AND listing_id = $2
-  `, [wishlistId, productId]);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const wishlistId = await ensureWishlistId(client, userId);
 
-  if (existing.rows.length > 0) {
-    return { id: existing.rows[0].id, productId, alreadyExisted: true };
+    const existing = await client.query(`
+      SELECT id FROM wishlist_items WHERE wishlist_id = $1 AND listing_id = $2
+    `, [wishlistId, productId]);
+
+    if (existing.rows.length > 0) {
+      await client.query('COMMIT');
+      return { id: existing.rows[0].id, productId, alreadyExisted: true };
+    }
+
+    const res = await client.query(`
+      INSERT INTO wishlist_items (id, wishlist_id, listing_id, added_at)
+      VALUES (gen_random_uuid(), $1, $2, NOW())
+      ON CONFLICT (wishlist_id, listing_id) DO NOTHING
+      RETURNING id
+    `, [wishlistId, productId]);
+
+    if (res.rows.length === 0) {
+      const concurrent = await client.query(
+        `SELECT id FROM wishlist_items WHERE wishlist_id = $1 AND listing_id = $2 LIMIT 1`,
+        [wishlistId, productId]
+      );
+      await client.query('COMMIT');
+      return { id: concurrent.rows[0]?.id, productId, alreadyExisted: true };
+    }
+
+    await client.query('COMMIT');
+    return { id: res.rows[0].id, productId };
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
   }
-
-  const res = await pool.query(`
-    INSERT INTO wishlist_items (id, wishlist_id, listing_id, added_at)
-    VALUES (gen_random_uuid(), $1, $2, NOW())
-    RETURNING id
-  `, [wishlistId, productId]);
-
-  return { id: res.rows[0].id, productId };
 };
 
 /**
@@ -1253,27 +1283,50 @@ exports.addWishlistItem = async (rawUserId, body) => {
  */
 exports.bulkAddWishlistItems = async (rawUserId, body) => {
   const userId = await resolveCustomerUserId(rawUserId);
-  const wishlistId = await getOrCreateWishlistId(userId);
-  const productIds = (body.listingIds || body.listing_ids || body.items || body.productIds || []).filter(Boolean);
-  const added = [];
-
-  for (const rawPid of productIds) {
-    const pid = await assertValidListingId(String(rawPid));
-    const existing = await pool.query(`
-      SELECT id FROM wishlist_items WHERE wishlist_id = $1 AND listing_id = $2
-    `, [wishlistId, pid]);
-
-    if (existing.rows.length === 0) {
-      const res = await pool.query(`
-        INSERT INTO wishlist_items (id, wishlist_id, listing_id, added_at)
-        VALUES (gen_random_uuid(), $1, $2, NOW())
-        RETURNING id
-      `, [wishlistId, pid]);
-      added.push(res.rows[0].id);
-    }
+  if (!userId) throw createHttpError(401, 'Customer account not found');
+  const rawProductIds = (body.listingIds || body.listing_ids || body.items || body.productIds || []).filter(Boolean);
+  if (rawProductIds.length === 0) {
+    const wishlistId = await findWishlistId(userId);
+    return { addedCount: 0, wishlistId };
   }
 
-  return { addedCount: added.length, wishlistId };
+  const productIds = [];
+  for (const rawPid of rawProductIds) {
+    productIds.push(await assertValidListingId(String(rawPid)));
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const wishlistId = await ensureWishlistId(client, userId);
+    const added = [];
+
+    for (const pid of productIds) {
+      const existing = await client.query(`
+        SELECT id FROM wishlist_items WHERE wishlist_id = $1 AND listing_id = $2
+      `, [wishlistId, pid]);
+
+      if (existing.rows.length === 0) {
+        const res = await client.query(`
+          INSERT INTO wishlist_items (id, wishlist_id, listing_id, added_at)
+          VALUES (gen_random_uuid(), $1, $2, NOW())
+          ON CONFLICT (wishlist_id, listing_id) DO NOTHING
+          RETURNING id
+        `, [wishlistId, pid]);
+        if (res.rows.length > 0) {
+          added.push(res.rows[0].id);
+        }
+      }
+    }
+
+    await client.query('COMMIT');
+    return { addedCount: added.length, wishlistId };
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
 };
 
 /**
@@ -1284,7 +1337,8 @@ exports.removeWishlistItem = async (rawUserId, maybeId) => {
   const id = maybeId !== undefined ? maybeId : rawUserId;
   const userId = maybeId !== undefined && rawUserId ? await resolveCustomerUserId(rawUserId) : null;
   if (userId) {
-    const wishlistId = await getOrCreateWishlistId(userId);
+    const wishlistId = await findWishlistId(userId);
+    if (!wishlistId) return true;
     await pool.query(
       `DELETE FROM wishlist_items WHERE wishlist_id = $1 AND (id::text = $2 OR listing_id::text = $2)`,
       [wishlistId, String(id)]
@@ -1301,17 +1355,18 @@ exports.removeWishlistItem = async (rawUserId, maybeId) => {
  */
 exports.bulkRemoveWishlistItems = async (rawUserId, body) => {
   const userId = await resolveCustomerUserId(rawUserId);
-  const wishlistId = await getOrCreateWishlistId(userId);
+  if (!userId) return { removedCount: 0 };
+  const wishlistId = await findWishlistId(userId);
   const ids = (body.itemIds || body.item_ids || body.listingIds || body.productIds || body.items || []).filter(Boolean);
 
-  if (ids.length > 0) {
+  if (wishlistId && ids.length > 0) {
     await pool.query(`
       DELETE FROM wishlist_items
       WHERE wishlist_id = $1 AND (id::text = ANY($2::text[]) OR listing_id::text = ANY($2::text[]))
     `, [wishlistId, ids.map(String)]);
   }
 
-  return { removedCount: ids.length };
+  return { removedCount: wishlistId ? ids.length : 0 };
 };
 
 /**
@@ -1320,20 +1375,25 @@ exports.bulkRemoveWishlistItems = async (rawUserId, body) => {
  */
 exports.moveWishlistItemToCart = async (rawUserId, id) => {
   const userId = await resolveCustomerUserId(rawUserId);
-  const wishlistId = await getOrCreateWishlistId(userId);
-  const res = await pool.query(
-    `SELECT listing_id FROM wishlist_items WHERE wishlist_id = $1 AND (id::text = $2 OR listing_id::text = $2) LIMIT 1`,
-    [wishlistId, String(id)]
-  );
+  if (!userId) throw createHttpError(401, 'Customer account not found');
+  const wishlistId = await findWishlistId(userId);
+  const res = wishlistId
+    ? await pool.query(
+        `SELECT listing_id FROM wishlist_items WHERE wishlist_id = $1 AND (id::text = $2 OR listing_id::text = $2) LIMIT 1`,
+        [wishlistId, String(id)]
+      )
+    : { rows: [] };
   const listingId = await assertValidListingId(String(res.rows[0]?.listing_id || id));
 
   const cart = await cartService.getOrCreateCart({ customerId: userId });
   await cartService.addItemToCart(cart.id, listingId, 1);
 
-  await pool.query(
-    `DELETE FROM wishlist_items WHERE wishlist_id = $1 AND (id::text = $2 OR listing_id::text = $2)`,
-    [wishlistId, String(id)]
-  );
+  if (wishlistId) {
+    await pool.query(
+      `DELETE FROM wishlist_items WHERE wishlist_id = $1 AND (id::text = $2 OR listing_id::text = $2)`,
+      [wishlistId, String(id)]
+    );
+  }
   return { success: true, message: 'Item moved to cart' };
 };
 
