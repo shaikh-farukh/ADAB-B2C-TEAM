@@ -169,6 +169,81 @@ async function requireAuth(req, res, next) {
 }
 
 /**
+ * Express middleware for routes supporting both authenticated customers and guests.
+ * - No Authorization header: continues as guest without setting user identity.
+ * - Valid JWT + active session: sets req.user, req.userId, and req.customerId.
+ * - Malformed, expired, invalid, or revoked JWT: responds HTTP 401 (never downgrades to guest).
+ */
+async function optionalAuth(req, res, next) {
+  const authHeader = req.headers && req.headers['authorization'];
+  if (authHeader === undefined || authHeader === null || (typeof authHeader === 'string' && authHeader.trim() === '')) {
+    return next();
+  }
+
+  if (typeof authHeader !== 'string' || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({
+      status: 'error',
+      success: false,
+      code: 'TOKEN_INVALID',
+      message: 'Session expired or invalid. Please log in again.'
+    });
+  }
+
+  const token = authHeader.substring(7).trim();
+  if (!token) {
+    return res.status(401).json({
+      status: 'error',
+      success: false,
+      code: 'TOKEN_INVALID',
+      message: 'Session expired or invalid. Please log in again.'
+    });
+  }
+
+  let decoded;
+  try {
+    decoded = jwt.verify(token, JWT_SECRET);
+  } catch (err) {
+    const isExpired = err && err.name === 'TokenExpiredError';
+    return res.status(401).json({
+      status: 'error',
+      success: false,
+      code: isExpired ? 'TOKEN_EXPIRED' : 'TOKEN_INVALID',
+      message: 'Session expired or invalid. Please log in again.'
+    });
+  }
+
+  const uid = decoded.id || decoded.userId || decoded.customerId || decoded.sub;
+  if (typeof uid !== 'string' || !UUID_REGEX.test(uid.trim())) {
+    return res.status(401).json({
+      status: 'error',
+      success: false,
+      code: 'TOKEN_INVALID',
+      message: 'Session expired or invalid. Please log in again.'
+    });
+  }
+
+  try {
+    const isSessionActive = await verifyActiveSession(decoded, token);
+    if (!isSessionActive) {
+      return res.status(401).json({
+        status: 'error',
+        success: false,
+        code: 'TOKEN_REVOKED',
+        message: 'Session has been logged out or expired. Please log in again.'
+      });
+    }
+  } catch (err) {
+    return next(err);
+  }
+
+  const validId = uid.trim();
+  req.user = decoded;
+  req.userId = validId;
+  req.customerId = validId;
+  return next();
+}
+
+/**
  * Middleware factory enforcing an allowed user role/userType from the verified JWT.
  */
 function requireRole(...allowedRoles) {
@@ -190,6 +265,7 @@ function requireRole(...allowedRoles) {
 module.exports = {
   JWT_SECRET,
   requireAuth,
+  optionalAuth,
   requireRole,
   getAuthenticatedUserId,
   requireAuthenticatedUser,

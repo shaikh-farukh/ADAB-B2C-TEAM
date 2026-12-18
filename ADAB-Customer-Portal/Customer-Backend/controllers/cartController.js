@@ -1,48 +1,71 @@
-const pool = require('../db');
 const cartService = require('../services/cartService');
 const checkoutService = require('../services/checkoutService');
 const { formatError, validatePositiveQuantity } = require('../utils/errorHandler');
+const { getAuthenticatedUserId } = require('../middleware/auth');
 
 /**
- * Cart Controller with robust validation and error handling
+ * Cart Controller with strict JWT/guest-session ownership verification and error handling
  */
 
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /**
- * Helper to identify session parameters from headers, query, or body
- * Supports authenticated customers (customer_id / x-customer-id) and guest carts (session_token / x-session-token)
+ * Resolve caller identity safely:
+ * - Authenticated customer ID is derived ONLY from a verified JWT (via optionalAuth/requireAuth
+ *   or verified Bearer token). Never trusts x-user-id, x-customer-id, query params, or body IDs.
+ * - Guest callers are identified strictly via their session token.
  */
 function resolveSession(req) {
   const body = req.body || {};
   const query = req.query || {};
   const headers = req.headers || {};
 
-  const rawCustomerId =
-    headers['x-user-id'] ||
-    headers['x-customer-id'] ||
-    (req.user && req.user.id) ||
-    query.customer_id ||
-    body.customer_id ||
-    null;
-  const customerId = rawCustomerId && UUID_REGEX.test(rawCustomerId) ? rawCustomerId : (rawCustomerId || null);
+  const customerId = getAuthenticatedUserId(req);
 
-  const sessionToken =
+  const rawSessionToken =
     headers['x-session-token'] ||
     headers['session-token'] ||
     query.session_token ||
     body.session_token ||
     null;
+  const sessionToken =
+    typeof rawSessionToken === 'string' && rawSessionToken.trim() !== ''
+      ? rawSessionToken.trim()
+      : null;
 
   return { customerId, sessionToken };
+}
+
+function sendCartError(res, error) {
+  if (error && error.statusCode) {
+    return res.status(error.statusCode).json({
+      status: 'error',
+      ...(error.code ? { code: error.code } : {}),
+      message: error.message
+    });
+  }
+  const { statusCode, response } = formatError(error);
+  return res.status(statusCode).json(response);
+}
+
+function requireCartIdentity(customerId, sessionToken, res) {
+  if (!customerId && !sessionToken) {
+    res.status(401).json({
+      status: 'error',
+      code: 'AUTH_REQUIRED',
+      message: 'Authentication or a valid guest session token is required to access this cart.'
+    });
+    return false;
+  }
+  return true;
 }
 
 async function getCart(req, res) {
   try {
     const { customerId, sessionToken } = resolveSession(req);
+    const ownership = { customerId, sessionToken };
 
-    const cart = await cartService.getOrCreateCart({ customerId, sessionToken });
-    const items = await cartService.getCartItems(cart.id);
+    const cart = await cartService.getOrCreateCart(ownership);
+    const effectiveOwnership = { customerId, sessionToken: cart.session_token };
+    const items = await cartService.getCartItems(cart.id, effectiveOwnership);
     const summary = await checkoutService.calculateCheckoutPreview(cart.id, {
       deliverySpeed: cart.delivery_speed || 'STANDARD',
       couponCode: cart.coupon_code || null
@@ -60,8 +83,7 @@ async function getCart(req, res) {
     });
   } catch (error) {
     console.error('Error fetching cart:', error.message);
-    const { statusCode, response } = formatError(error);
-    return res.status(statusCode).json(response);
+    return sendCartError(res, error);
   }
 }
 
@@ -87,15 +109,18 @@ async function addItem(req, res) {
     }
 
     const { customerId, sessionToken } = resolveSession(req);
-    const cart = await cartService.getOrCreateCart({ customerId, sessionToken });
+    const ownership = { customerId, sessionToken };
+    const cart = await cartService.getOrCreateCart(ownership);
+    const effectiveOwnership = { customerId, sessionToken: cart.session_token };
 
-    const item = await cartService.addItemToCart(cart.id, listing_id, qtyCheck.value);
-    const items = await cartService.getCartItems(cart.id);
+    const item = await cartService.addItemToCart(cart.id, listing_id, qtyCheck.value, effectiveOwnership);
+    const items = await cartService.getCartItems(cart.id, effectiveOwnership);
     const summary = await checkoutService.calculateCheckoutPreview(cart.id, {
       deliverySpeed: cart.delivery_speed || 'STANDARD',
       couponCode: cart.coupon_code || null
     });
 
+    res.setHeader('X-Session-Token', cart.session_token);
     return res.status(201).json({
       status: 'success',
       message: 'Item added to cart',
@@ -109,15 +134,18 @@ async function addItem(req, res) {
     });
   } catch (error) {
     console.error('Error adding item to cart:', error.message);
-    const { statusCode, response } = formatError(error);
-    return res.status(statusCode).json(response);
+    return sendCartError(res, error);
   }
 }
 
 async function updateItem(req, res) {
   try {
+    const { customerId, sessionToken } = resolveSession(req);
+    if (!requireCartIdentity(customerId, sessionToken, res)) return;
+    const ownership = { customerId, sessionToken };
+
     const { id } = req.params;
-    const { quantity, delta } = req.body;
+    const { quantity, delta } = req.body || {};
 
     if (quantity === undefined && delta === undefined) {
       return res.status(400).json({
@@ -145,9 +173,9 @@ async function updateItem(req, res) {
       });
     }
 
-    const updated = await cartService.updateCartItemQuantity(id, { quantity, delta });
+    const updated = await cartService.updateCartItemQuantity(id, { quantity, delta }, ownership);
     const cartId = updated.cart_id;
-    const items = await cartService.getCartItems(cartId);
+    const items = await cartService.getCartItems(cartId, ownership);
     const summary = await checkoutService.calculateCheckoutPreview(cartId);
 
     return res.json({
@@ -163,21 +191,24 @@ async function updateItem(req, res) {
     });
   } catch (error) {
     console.error('Error updating cart item:', error.message);
-    const { statusCode, response } = formatError(error);
-    return res.status(statusCode).json(response);
+    return sendCartError(res, error);
   }
 }
 
 async function removeItem(req, res) {
   try {
+    const { customerId, sessionToken } = resolveSession(req);
+    if (!requireCartIdentity(customerId, sessionToken, res)) return;
+    const ownership = { customerId, sessionToken };
+
     const { id } = req.params;
     if (!id) {
       return res.status(400).json({ status: 'error', message: 'Cart item ID is required' });
     }
 
-    const deleted = await cartService.removeCartItem(id);
+    const deleted = await cartService.removeCartItem(id, ownership);
     const cartId = deleted.cart_id;
-    const items = await cartService.getCartItems(cartId);
+    const items = await cartService.getCartItems(cartId, ownership);
     const summary = await checkoutService.calculateCheckoutPreview(cartId);
 
     return res.json({
@@ -193,14 +224,14 @@ async function removeItem(req, res) {
     });
   } catch (error) {
     console.error('Error removing cart item:', error.message);
-    const { statusCode, response } = formatError(error);
-    return res.status(statusCode).json(response);
+    return sendCartError(res, error);
   }
 }
 
 async function getCartSummary(req, res) {
   try {
     const { customerId, sessionToken } = resolveSession(req);
+    const ownership = { customerId, sessionToken };
     const cartId = req.query.cart_id || req.body?.cart_id || null;
     const deliverySpeed = req.query.delivery_speed || null;
     const couponCode = req.query.coupon_code || null;
@@ -208,11 +239,12 @@ async function getCartSummary(req, res) {
     let targetCartId = cartId;
     let cart = null;
     if (!targetCartId) {
-      cart = await cartService.getOrCreateCart({ customerId, sessionToken });
+      cart = await cartService.getOrCreateCart(ownership);
       targetCartId = cart.id;
     } else {
-      const cartRes = await pool.query('SELECT * FROM carts WHERE id = $1 LIMIT 1', [targetCartId]);
-      if (cartRes.rows.length > 0) cart = cartRes.rows[0];
+      if (!requireCartIdentity(customerId, sessionToken, res)) return;
+      cart = await cartService.assertCartOwnership(targetCartId, ownership);
+      targetCartId = cart.id;
     }
 
     const effectiveSpeed = deliverySpeed || cart?.delivery_speed || 'STANDARD';
@@ -229,8 +261,7 @@ async function getCartSummary(req, res) {
     });
   } catch (error) {
     console.error('Error getting cart summary:', error.message);
-    const { statusCode, response } = formatError(error);
-    return res.status(statusCode).json(response);
+    return sendCartError(res, error);
   }
 }
 
@@ -246,18 +277,22 @@ async function applyCoupon(req, res) {
 
     const cleanCode = coupon_code.toUpperCase().trim();
     const { customerId, sessionToken } = resolveSession(req);
+    const ownership = { customerId, sessionToken };
 
     let targetCartId = cart_id;
+    let effectiveOwnership = ownership;
     if (!targetCartId) {
-      const cart = await cartService.getOrCreateCart({
-        customerId,
-        sessionToken
-      });
+      const cart = await cartService.getOrCreateCart(ownership);
       targetCartId = cart.id;
+      effectiveOwnership = { customerId, sessionToken: cart.session_token };
+    } else {
+      if (!requireCartIdentity(customerId, sessionToken, res)) return;
+      const ownedCart = await cartService.assertCartOwnership(targetCartId, ownership);
+      targetCartId = ownedCart.id;
     }
 
     // 1. Fetch current cart items to determine live order subtotal
-    const items = await cartService.getCartItems(targetCartId);
+    const items = await cartService.getCartItems(targetCartId, effectiveOwnership);
     if (items.length === 0) {
       return res.status(400).json({
         status: 'error',
@@ -288,7 +323,7 @@ async function applyCoupon(req, res) {
     }
 
     // 3. Link coupon code to the cart in database
-    const updatedCart = await cartService.applyCartCoupon(targetCartId, cleanCode);
+    const updatedCart = await cartService.applyCartCoupon(targetCartId, cleanCode, effectiveOwnership);
     const summary = await checkoutService.calculateCheckoutPreview(targetCartId, {
       deliverySpeed: updatedCart.delivery_speed || 'EXPRESS_30M',
       couponCode: updatedCart.coupon_code
@@ -306,28 +341,31 @@ async function applyCoupon(req, res) {
     });
   } catch (error) {
     console.error('Error applying coupon:', error.message);
-    const { statusCode, response } = formatError(error);
-    return res.status(statusCode).json(response);
+    return sendCartError(res, error);
   }
 }
 
 async function removeCoupon(req, res) {
   try {
     const { customerId, sessionToken } = resolveSession(req);
+    const ownership = { customerId, sessionToken };
     const body = req.body || {};
     const cart_id = body.cart_id || req.query.cart_id;
 
     let targetCartId = cart_id;
+    let effectiveOwnership = ownership;
     if (!targetCartId) {
-      const cart = await cartService.getOrCreateCart({
-        customerId,
-        sessionToken
-      });
+      const cart = await cartService.getOrCreateCart(ownership);
       targetCartId = cart.id;
+      effectiveOwnership = { customerId, sessionToken: cart.session_token };
+    } else {
+      if (!requireCartIdentity(customerId, sessionToken, res)) return;
+      const ownedCart = await cartService.assertCartOwnership(targetCartId, ownership);
+      targetCartId = ownedCart.id;
     }
 
     // Unlink coupon code from the cart
-    const updatedCart = await cartService.removeCartCoupon(targetCartId);
+    const updatedCart = await cartService.removeCartCoupon(targetCartId, effectiveOwnership);
     const summary = await checkoutService.calculateCheckoutPreview(targetCartId, {
       deliverySpeed: updatedCart.delivery_speed || 'EXPRESS_30M',
       couponCode: null
@@ -344,23 +382,24 @@ async function removeCoupon(req, res) {
     });
   } catch (error) {
     console.error('Error removing coupon:', error.message);
-    const { statusCode, response } = formatError(error);
-    return res.status(statusCode).json(response);
+    return sendCartError(res, error);
   }
 }
 
 async function validateCart(req, res) {
   try {
     const { customerId, sessionToken } = resolveSession(req);
+    const ownership = { customerId, sessionToken };
     const body = req.body || {};
     let targetCartId = body.cart_id || req.query.cart_id;
     let targetCart = null;
     if (!targetCartId) {
-      targetCart = await cartService.getOrCreateCart({ customerId, sessionToken });
+      targetCart = await cartService.getOrCreateCart(ownership);
       targetCartId = targetCart.id;
     } else {
-      const cartRes = await pool.query('SELECT * FROM carts WHERE id = $1 LIMIT 1', [targetCartId]);
-      if (cartRes.rows.length > 0) targetCart = cartRes.rows[0];
+      if (!requireCartIdentity(customerId, sessionToken, res)) return;
+      targetCart = await cartService.assertCartOwnership(targetCartId, ownership);
+      targetCartId = targetCart.id;
     }
 
     const deliverySpeed = body.delivery_speed || req.query.delivery_speed || targetCart?.delivery_speed || 'EXPRESS_30M';
@@ -380,8 +419,7 @@ async function validateCart(req, res) {
     });
   } catch (error) {
     console.error('Error validating cart stock and pricing:', error.message);
-    const { statusCode, response } = formatError(error);
-    return res.status(statusCode).json(response);
+    return sendCartError(res, error);
   }
 }
 
@@ -390,9 +428,10 @@ async function mergeCart(req, res) {
     const { customerId, sessionToken } = resolveSession(req);
 
     if (!customerId) {
-      return res.status(400).json({
+      return res.status(401).json({
         status: 'error',
-        message: 'customer_id is required to claim or merge a guest cart'
+        code: 'AUTH_REQUIRED',
+        message: 'Authentication required to claim or merge a guest cart'
       });
     }
 
@@ -403,8 +442,10 @@ async function mergeCart(req, res) {
       });
     }
 
-    const cart = await cartService.getOrCreateCart({ customerId, sessionToken });
-    const items = await cartService.getCartItems(cart.id);
+    const ownership = { customerId, sessionToken };
+    const cart = await cartService.getOrCreateCart(ownership);
+    const effectiveOwnership = { customerId, sessionToken: cart.session_token };
+    const items = await cartService.getCartItems(cart.id, effectiveOwnership);
     const summary = await checkoutService.calculateCheckoutPreview(cart.id, {
       deliverySpeed: cart.delivery_speed || 'STANDARD',
       couponCode: cart.coupon_code || null
@@ -423,16 +464,17 @@ async function mergeCart(req, res) {
     });
   } catch (error) {
     console.error('Error merging cart:', error.message);
-    const { statusCode, response } = formatError(error);
-    return res.status(statusCode).json(response);
+    return sendCartError(res, error);
   }
 }
 
 async function getAvailableCoupons(req, res) {
   try {
     const { customerId, sessionToken } = resolveSession(req);
-    const cart = await cartService.getOrCreateCart({ customerId, sessionToken });
-    const items = await cartService.getCartItems(cart.id);
+    const ownership = { customerId, sessionToken };
+    const cart = await cartService.getOrCreateCart(ownership);
+    const effectiveOwnership = { customerId, sessionToken: cart.session_token };
+    const items = await cartService.getCartItems(cart.id, effectiveOwnership);
     const subtotal = items.reduce((sum, it) => sum + (Number(it.sell_price) * Number(it.quantity)), 0);
 
     const coupons = await checkoutService.getAvailableCoupons({ subtotal });
@@ -445,8 +487,7 @@ async function getAvailableCoupons(req, res) {
     });
   } catch (error) {
     console.error('Error fetching available coupons:', error.message);
-    const { statusCode, response } = formatError(error);
-    return res.status(statusCode).json(response);
+    return sendCartError(res, error);
   }
 }
 
@@ -464,8 +505,10 @@ async function getAvailableCoupons(req, res) {
 async function getGroupedItems(req, res) {
   try {
     const { customerId, sessionToken } = resolveSession(req);
-    const cart = await cartService.getOrCreateCart({ customerId, sessionToken });
-    const grouped = await cartService.getGroupedCartItems(cart.id);
+    const ownership = { customerId, sessionToken };
+    const cart = await cartService.getOrCreateCart(ownership);
+    const effectiveOwnership = { customerId, sessionToken: cart.session_token };
+    const grouped = await cartService.getGroupedCartItems(cart.id, effectiveOwnership);
 
     res.setHeader('X-Session-Token', cart.session_token);
     return res.json({
@@ -480,8 +523,7 @@ async function getGroupedItems(req, res) {
     });
   } catch (error) {
     console.error('Error fetching grouped cart items:', error.message);
-    const { statusCode, response } = formatError(error);
-    return res.status(statusCode).json(response);
+    return sendCartError(res, error);
   }
 }
 
@@ -497,10 +539,12 @@ async function bulkAddItems(req, res) {
     }
 
     const { customerId, sessionToken } = resolveSession(req);
-    const cart = await cartService.getOrCreateCart({ customerId, sessionToken });
+    const ownership = { customerId, sessionToken };
+    const cart = await cartService.getOrCreateCart(ownership);
+    const effectiveOwnership = { customerId, sessionToken: cart.session_token };
 
-    const updated = await cartService.bulkAddOrUpdateItems(cart.id, items, { customerId, sessionToken });
-    const grouped = await cartService.getGroupedCartItems(cart.id);
+    const updated = await cartService.bulkAddOrUpdateItems(cart.id, items, effectiveOwnership);
+    const grouped = await cartService.getGroupedCartItems(cart.id, effectiveOwnership);
 
     res.setHeader('X-Session-Token', cart.session_token);
     return res.status(201).json({
@@ -516,8 +560,7 @@ async function bulkAddItems(req, res) {
     });
   } catch (error) {
     console.error('Error in bulk add items:', error.message);
-    const { statusCode, response } = formatError(error);
-    return res.status(statusCode).json(response);
+    return sendCartError(res, error);
   }
 }
 
@@ -525,12 +568,17 @@ async function bulkAddItems(req, res) {
 async function mergeGuestCartItems(req, res) {
   try {
     const { customerId, sessionToken } = resolveSession(req);
-    const guestToken = req.body?.guest_session_token || sessionToken;
+    const rawGuestToken = req.body?.guest_session_token || sessionToken;
+    const guestToken =
+      typeof rawGuestToken === 'string' && rawGuestToken.trim() !== ''
+        ? rawGuestToken.trim()
+        : null;
 
     if (!customerId) {
-      return res.status(400).json({
+      return res.status(401).json({
         status: 'error',
-        message: 'customer_id is required to merge a guest cart into an account'
+        code: 'AUTH_REQUIRED',
+        message: 'Authentication required to merge a guest cart into an account'
       });
     }
 
@@ -541,8 +589,10 @@ async function mergeGuestCartItems(req, res) {
       });
     }
 
-    const cart = await cartService.getOrCreateCart({ customerId, sessionToken: guestToken });
-    const grouped = await cartService.getGroupedCartItems(cart.id);
+    const ownership = { customerId, sessionToken: guestToken };
+    const cart = await cartService.getOrCreateCart(ownership);
+    const effectiveOwnership = { customerId, sessionToken: cart.session_token };
+    const grouped = await cartService.getGroupedCartItems(cart.id, effectiveOwnership);
 
     await cartService.recordCartEvent({
       cartId: cart.id,
@@ -566,8 +616,7 @@ async function mergeGuestCartItems(req, res) {
     });
   } catch (error) {
     console.error('Error merging guest cart:', error.message);
-    const { statusCode, response } = formatError(error);
-    return res.status(statusCode).json(response);
+    return sendCartError(res, error);
   }
 }
 
@@ -575,9 +624,11 @@ async function mergeGuestCartItems(req, res) {
 async function clearCartItems(req, res) {
   try {
     const { customerId, sessionToken } = resolveSession(req);
-    const cart = await cartService.getOrCreateCart({ customerId, sessionToken });
+    const ownership = { customerId, sessionToken };
+    const cart = await cartService.getOrCreateCart(ownership);
+    const effectiveOwnership = { customerId, sessionToken: cart.session_token };
 
-    await cartService.clearCart(cart.id, { customerId, sessionToken });
+    await cartService.clearCart(cart.id, effectiveOwnership);
 
     return res.json({
       status: 'success',
@@ -597,8 +648,7 @@ async function clearCartItems(req, res) {
     });
   } catch (error) {
     console.error('Error clearing cart:', error.message);
-    const { statusCode, response } = formatError(error);
-    return res.status(statusCode).json(response);
+    return sendCartError(res, error);
   }
 }
 
@@ -606,15 +656,22 @@ async function clearCartItems(req, res) {
 async function validateStock(req, res) {
   try {
     const { customerId, sessionToken } = resolveSession(req);
+    const ownership = { customerId, sessionToken };
     const cartId = req.body?.cart_id || req.query?.cart_id;
     let targetCartId = cartId;
+    let effectiveOwnership = ownership;
 
     if (!targetCartId) {
-      const cart = await cartService.getOrCreateCart({ customerId, sessionToken });
+      const cart = await cartService.getOrCreateCart(ownership);
       targetCartId = cart.id;
+      effectiveOwnership = { customerId, sessionToken: cart.session_token };
+    } else {
+      if (!requireCartIdentity(customerId, sessionToken, res)) return;
+      const ownedCart = await cartService.assertCartOwnership(targetCartId, ownership);
+      targetCartId = ownedCart.id;
     }
 
-    const validation = await cartService.validateCartInventory(targetCartId);
+    const validation = await cartService.validateCartInventory(targetCartId, effectiveOwnership);
 
     await cartService.recordCartEvent({
       cartId: targetCartId,
@@ -629,8 +686,7 @@ async function validateStock(req, res) {
     });
   } catch (error) {
     console.error('Error validating cart stock:', error.message);
-    const { statusCode, response } = formatError(error);
-    return res.status(statusCode).json(response);
+    return sendCartError(res, error);
   }
 }
 
@@ -638,6 +694,7 @@ async function validateStock(req, res) {
 async function estimateDeliveryCharges(req, res) {
   try {
     const { customerId, sessionToken } = resolveSession(req);
+    const ownership = { customerId, sessionToken };
     const body = req.body || {};
     const pincode = body.pincode || req.query?.pincode;
     const deliverySpeed = body.delivery_speed || req.query?.delivery_speed || body.deliverySpeed || body.speed || 'STANDARD';
@@ -650,12 +707,18 @@ async function estimateDeliveryCharges(req, res) {
     }
 
     let targetCartId = body.cart_id || req.query?.cart_id;
+    let effectiveOwnership = ownership;
     if (!targetCartId) {
-      const cart = await cartService.getOrCreateCart({ customerId, sessionToken });
+      const cart = await cartService.getOrCreateCart(ownership);
       targetCartId = cart.id;
+      effectiveOwnership = { customerId, sessionToken: cart.session_token };
+    } else {
+      if (!requireCartIdentity(customerId, sessionToken, res)) return;
+      const ownedCart = await cartService.assertCartOwnership(targetCartId, ownership);
+      targetCartId = ownedCart.id;
     }
 
-    const estimate = await cartService.estimateDelivery(targetCartId, { pincode, deliverySpeed });
+    const estimate = await cartService.estimateDelivery(targetCartId, { pincode, deliverySpeed }, effectiveOwnership);
 
     return res.json({
       status: 'success',
@@ -663,8 +726,7 @@ async function estimateDeliveryCharges(req, res) {
     });
   } catch (error) {
     console.error('Error estimating delivery:', error.message);
-    const { statusCode, response } = formatError(error);
-    return res.status(statusCode).json(response);
+    return sendCartError(res, error);
   }
 }
 

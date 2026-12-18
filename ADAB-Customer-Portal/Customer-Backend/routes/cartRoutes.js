@@ -1,6 +1,11 @@
 const express = require('express');
 const router = express.Router();
 const cartController = require('../controllers/cartController');
+const { optionalAuth } = require('../middleware/auth');
+
+// Enforce JWT verification/revocation checks when Authorization header is present,
+// while allowing unauthenticated guests to continue using session tokens.
+router.use(optionalAuth);
 
 // Phase 1 Enterprise Routes (must be defined before /items/:id)
 // 1. GET /api/v1/cart/items: Get cart items with seller grouping

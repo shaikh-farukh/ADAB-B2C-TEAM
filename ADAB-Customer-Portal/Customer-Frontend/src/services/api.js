@@ -84,15 +84,15 @@ export function getAuthHeaders() {
                 localStorage.getItem('adab_token') ||
                 localStorage.getItem('jwt');
 
-  const userId = getCurrentUserId();
   const headers = {};
 
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
-  }
-  if (userId) {
-    headers['x-user-id'] = userId;
-    headers['x-customer-id'] = userId;
+  } else {
+    const sessionToken = localStorage.getItem('adab_session_token');
+    if (sessionToken) {
+      headers['x-session-token'] = sessionToken;
+    }
   }
 
   try {
@@ -993,6 +993,10 @@ export const AuthAPI = {
       method: 'POST',
       body: JSON.stringify({ email, otp })
     }),
-  getCurrentUser: () => apiRequest('/auth/me')
+  getCurrentUser: () => apiRequest('/auth/me'),
+  logout: () =>
+    apiRequest('/auth/logout', {
+      method: 'POST'
+    })
 };
 

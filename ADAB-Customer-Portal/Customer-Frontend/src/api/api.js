@@ -29,69 +29,62 @@ function removeStorage(key) {
   }
 }
 
+function setStorage(key, value) {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(key, value);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+function getOrCreateGuestSessionToken() {
+  let sessionToken = getStorage('adab_session_token');
+  if (!sessionToken) {
+    const randomPart =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : Math.random().toString(36).substring(2, 15) + Date.now().toString(36);
+    sessionToken = `session_${randomPart}`;
+    setStorage('adab_session_token', sessionToken);
+  }
+  return sessionToken;
+}
+
 // Request interceptor to automatically attach live authentication credentials
 api.interceptors.request.use((config) => {
-  // 1. Bearer Token (from signup/login)
+  // 1. Bearer Token (from signup/login) — never send spoofable x-user-id / x-customer-id headers
   const token = getStorage('adab_auth_token') ||
     getStorage('token') ||
     getStorage('access_token') ||
     getStorage('adab_token') ||
     getStorage('jwt');
 
-  // 2. User ID (from localStorage user profile or direct id)
-  let userId = getStorage('userId') ||
-    getStorage('user_id') ||
-    getStorage('adab_user_id');
-
-  if (!userId) {
-    try {
-      const rawUser = getStorage('user') || getStorage('adab_user');
-      if (rawUser) {
-        const parsed = JSON.parse(rawUser);
-        userId = parsed.id || parsed.userId || parsed._id;
-      }
-    } catch {
-      // Ignore JSON parse errors
-    }
-  }
-
-  // 3. Fallback: decode JWT payload if present
-  if (!userId && token && token.includes('.')) {
-    try {
-      const payloadBase64 = token.split('.')[1];
-      const decoded = JSON.parse(atob(payloadBase64));
-      userId = decoded.id || decoded.userId || decoded.customerId || decoded.sub;
-    } catch {
-      // Ignore JWT decode errors
-    }
-  }
-
-  const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  if (userId && !UUID_REGEX.test(userId)) {
-    if (userId === '1' || userId === 'user-1') {
-      removeStorage('userId');
-      removeStorage('user_id');
-      removeStorage('adab_user_id');
-    }
-    userId = null;
-  }
-
-  // If unauthenticated, do not attach a fake user ID so address/orders are not leaked
   if (token) {
     config.headers['Authorization'] = `Bearer ${token}`;
-  }
-  if (userId) {
-    config.headers['x-user-id'] = userId;
-    config.headers['x-customer-id'] = userId;
+  } else {
+    // 2. Guest Session Token for guest cart continuity
+    const reqUrl = String(config.url || '');
+    const normalizedUrl = reqUrl.startsWith('/api/v1') ? reqUrl.replace('/api/v1', '') : reqUrl;
+    const isCartRequest = normalizedUrl.startsWith('/cart');
+    const sessionToken = isCartRequest
+      ? getOrCreateGuestSessionToken()
+      : getStorage('adab_session_token');
+    if (sessionToken) {
+      config.headers['x-session-token'] = sessionToken;
+    }
   }
 
-  // 4. Session Token for guest cart coordination
-  const sessionToken = getStorage('adab_session_token');
-  if (sessionToken) {
-    config.headers['x-session-token'] = sessionToken;
+  // Clean up any legacy non-UUID userId markers
+  const legacyUserId = getStorage('userId') || getStorage('user_id') || getStorage('adab_user_id');
+  if (legacyUserId === '1' || legacyUserId === 'user-1') {
+    removeStorage('userId');
+    removeStorage('user_id');
+    removeStorage('adab_user_id');
   }
 
-  // 5. Selected Delivery Location for distance filtering & store visibility
+  // 3. Selected Delivery Location for distance filtering & store visibility
   try {
     const rawAddress = getStorage('adab_selected_address') || getStorage('selectedAddress');
     if (rawAddress) {
