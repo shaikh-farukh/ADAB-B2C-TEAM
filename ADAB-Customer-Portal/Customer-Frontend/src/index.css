@@ -657,28 +657,17 @@ img, video, svg {
   .site-logo {
     display: flex;
     align-items: center;
-    gap: 8px;
-    font-weight: 800;
-    font-size: 17px;
-    letter-spacing: -0.02em;
-    color: #064E3B;
+    padding: 2px 0;
     cursor: pointer;
     background: none;
     border: 0;
     flex-shrink: 0;
   }
-  .site-logo i {
-    width: 34px;
-    height: 34px;
-    border-radius: 10px;
-    background: linear-gradient(135deg, #047857, #10B981);
-    color: #fff;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-style: normal;
-    font-size: 16px;
-    flex-shrink: 0;
+  .site-logo-img {
+    height: 36px;
+    width: auto;
+    display: block;
+    object-fit: contain;
   }
   .site-links {
     display: flex;
@@ -895,35 +884,29 @@ img, video, svg {
 
 @media (min-width: 1200px) {
   .site-nav-inner {
-    padding: 0 24px;
+    padding: 0 20px;
     height: 66px;
-    gap: 18px;
+    gap: 10px;
   }
-  .site-logo {
-    font-size: 18px;
-    gap: 9px;
-  }
-  .site-logo i {
-    width: 36px;
-    height: 36px;
-    font-size: 17px;
+  .site-logo-img {
+    height: 38px;
   }
   .site-links {
-    gap: 3px;
+    gap: 2px;
   }
   .site-link {
-    padding: 8px 13px;
-    font-size: 13.5px;
-    border-radius: 12px;
+    padding: 7px 10px;
+    font-size: 13px;
+    border-radius: 11px;
   }
   .site-actions {
-    gap: 8px;
+    gap: 6px;
   }
   .site-btn {
     height: 38px;
-    padding: 0 12px;
-    font-size: 13px;
-    gap: 7px;
+    padding: 0 10px;
+    font-size: 12.5px;
+    gap: 6px;
   }
   #appHeader .page {
     padding: 46px 28px 54px;
@@ -960,15 +943,8 @@ img, video, svg {
     height: 68px;
     gap: 28px;
   }
-  .site-logo {
-    font-size: 19px;
-    gap: 10px;
-  }
-  .site-logo i {
-    width: 38px;
-    height: 38px;
-    font-size: 18px;
-    border-radius: 12px;
+  .site-logo-img {
+    height: 42px;
   }
   .site-links {
     gap: 4px;

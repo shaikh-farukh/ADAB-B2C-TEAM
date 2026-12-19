@@ -74,7 +74,7 @@ describe('Responsive Layout & Dynamic Viewport Containment', () => {
     );
 
     // Search action button text hides on compact desktop views
-    expect(html).toContain('class="hidden xl:inline">Search</span>');
+    expect(html).toContain('class="hidden min-[1440px]:inline">Search</span>');
 
     // Signup button hides text on compact desktop views
     expect(html).toContain('class="hidden lg:inline">Sign Up</span>');

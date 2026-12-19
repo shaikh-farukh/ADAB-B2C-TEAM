@@ -6,6 +6,8 @@
  * Allows free browsing and discovery, but provides clear, inviting sign-in gates
  * when guests attempt to access authenticated customer features (Orders, Wishlist, Checkout).
  */
+import BrandLogo from './BrandLogo';
+
 export default function GuestAuthGate({
   title = 'Sign in to continue',
   subtitle = 'Please log in or create a free account to access this feature.',
@@ -20,24 +22,23 @@ export default function GuestAuthGate({
   ]
 }) {
   return (
-    <div className="w-full max-w-lg mx-auto py-10 px-4 sm:px-6">
-      <div className="bg-white rounded-3xl border border-slate-200/90 shadow-[0_4px_24px_-4px_rgba(0,0,0,0.06)] p-6 sm:p-8 text-center flex flex-col items-center">
-        {/* Visual Badge Icon */}
-        <div className="w-16 h-16 rounded-2xl bg-emerald-50 text-[#18753C] flex items-center justify-center text-2xl mb-4 shadow-xs">
-          <i className={`fa-solid ${icon}`}></i>
-        </div>
-
+    <div className="w-full max-w-lg mx-auto py-5 sm:py-7 px-4 sm:px-6">
+      <div className="bg-white rounded-3xl border border-slate-200/90 shadow-[0_4px_24px_-4px_rgba(0,0,0,0.06)] p-5 sm:p-6 text-center flex flex-col items-center">
+        <BrandLogo imgClassName="h-9 w-auto" className="mb-3" />
         {/* Heading & Subtitle */}
-        <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight leading-tight mb-2">
-          {title}
+        <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight leading-tight mb-1.5 flex items-center justify-center gap-2">
+          <span className="w-8 h-8 rounded-xl bg-emerald-50 text-[#18753C] inline-flex items-center justify-center text-sm shrink-0">
+            <i className={`fa-solid ${icon}`}></i>
+          </span>
+          <span>{title}</span>
         </h2>
-        <p className="text-xs sm:text-sm text-slate-500 font-normal max-w-sm mb-6 leading-relaxed">
+        <p className="text-xs sm:text-sm text-slate-500 font-normal max-w-sm mb-4 leading-relaxed">
           {subtitle}
         </p>
 
         {/* Benefits Preview */}
         {features && features.length > 0 && (
-          <div className="w-full bg-slate-50/80 rounded-2xl p-4 mb-6 border border-slate-100 text-left space-y-2.5">
+          <div className="w-full bg-slate-50/80 rounded-2xl p-3.5 mb-4 border border-slate-100 text-left space-y-2">
             <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
               ADAB Customer Benefits
             </span>
@@ -53,7 +54,7 @@ export default function GuestAuthGate({
         )}
 
         {/* Action Buttons */}
-        <div className="w-full space-y-2.5">
+        <div className="w-full space-y-2">
           <button
             type="button"
             onClick={onLogin}

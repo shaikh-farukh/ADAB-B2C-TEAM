@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { AuthAPI } from '../services/api';
 import { lookupPincode, getOfflinePincodeHint } from '../utils/pincode';
+import BrandLogo from '../components/BrandLogo';
 
 /**
  * LoginPage Component - ADAB Customer Portal
@@ -116,6 +117,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
   // Hidden Google button container for GIS prompt
   const googleBtnContainerRef = useRef(null);
   const tokenClientRef = useRef(null);
+  const gsiInitializedRef = useRef(false);
 
   // Timer countdown for registration OTP resend
   useEffect(() => {
@@ -380,26 +382,27 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
     const setupGoogleGsi = () => {
       if (typeof window !== 'undefined' && window.google?.accounts && clientId) {
         try {
-          // 1. Initialize Google Identity Services (One Tap & ID Token)
-          if (window.google.accounts.id) {
+          // 1. Initialize Google Identity Services (One Tap & ID Token) once
+          if (window.google.accounts.id && !gsiInitializedRef.current) {
+            gsiInitializedRef.current = true;
             window.google.accounts.id.initialize({
               client_id: clientId,
               callback: handleGoogleCredentialResponse,
               auto_select: false,
               cancel_on_tap_outside: true
             });
+          }
 
-            if (googleBtnContainerRef.current) {
-              window.google.accounts.id.renderButton(googleBtnContainerRef.current, {
-                type: 'standard',
-                theme: 'outline',
-                size: 'large',
-                width: 380,
-                text: 'continue_with',
-                shape: 'rectangular',
-                logo_alignment: 'center'
-              });
-            }
+          if (window.google.accounts.id && googleBtnContainerRef.current) {
+            window.google.accounts.id.renderButton(googleBtnContainerRef.current, {
+              type: 'standard',
+              theme: 'outline',
+              size: 'large',
+              width: 380,
+              text: 'continue_with',
+              shape: 'rectangular',
+              logo_alignment: 'center'
+            });
           }
 
           // 2. Initialize OAuth2 Token Client for Custom Button Popup Account Chooser
@@ -905,24 +908,19 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header with ADAB Logo and Close button */}
-        <div className="flex items-center justify-between mb-1.5">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-[#18753C] text-white flex items-center justify-center font-black text-base shadow-xs">
-              A
-            </div>
-            <div>
-              <span className="font-extrabold text-xl tracking-tight text-slate-900 leading-none">ADAB</span>
-              <p className="text-[10px] text-slate-500 font-normal leading-tight">
-                Neighbourhood shops delivered in minutes
-              </p>
-            </div>
+        <div className="flex items-start justify-between gap-2 mb-2">
+          <div className="flex flex-col items-start gap-1">
+            <BrandLogo imgClassName="h-10 sm:h-11 w-auto" />
+            <p className="text-[11px] text-slate-500 font-medium leading-tight pl-0.5">
+              Neighbourhood shops delivered in minutes
+            </p>
           </div>
 
           <button
             type="button"
             onClick={handleClose}
             aria-label="Close"
-            className="w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition-colors cursor-pointer"
+            className="w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition-colors cursor-pointer shrink-0"
           >
             <i className="fa-solid fa-xmark text-xs"></i>
           </button>

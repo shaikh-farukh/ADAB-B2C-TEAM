@@ -4,6 +4,7 @@ import { catalogAPI } from '../services/api';
 import { useNavigate } from 'react-router-dom';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 import { getCategoryImage } from '../utils/categoryHelper';
+import BrandLogo from '../components/BrandLogo';
 
 let homeDataCache = {};
 
@@ -249,35 +250,26 @@ function HomeProductCard({ product, onAddToCart, onToggleWishlist, wishlist, bad
           />
         ) : (
           /* Attractive ADAB Branded Placeholder (Zero random stock photos) */
-          <div className="w-full h-full rounded-xl bg-gradient-to-br from-emerald-50/90 via-slate-50 to-green-50/70 border border-emerald-100/60 flex flex-col items-center justify-center p-3 relative group-hover:scale-102 transition-transform">
-            <div className="absolute top-1.5 left-2 text-[8px] font-black text-emerald-700/60 uppercase tracking-widest">
-              ADAB
-            </div>
-            <div className="w-11 h-11 rounded-2xl bg-white shadow-2xs border border-emerald-100/80 flex items-center justify-center text-[#18753C] mb-1">
-              <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/>
-                <line x1="3" y1="6" x2="21" y2="6"/>
-                <path d="M16 10a4 4 0 0 1-8 0"/>
-              </svg>
-            </div>
-            <span className="text-[10px] font-extrabold text-emerald-950 truncate max-w-[100px] text-center">
+          <div className="w-full h-full min-h-full rounded-xl bg-gradient-to-br from-emerald-50/90 via-slate-50 to-green-50/70 border border-emerald-100/60 flex flex-col items-center justify-center p-2.5 pt-8 relative group-hover:scale-102 transition-transform">
+            <BrandLogo imgClassName="h-7 sm:h-8 w-auto mb-1.5 opacity-95" />
+            <span className="text-[10px] font-extrabold text-emerald-950 truncate max-w-[120px] text-center">
               {product.name}
             </span>
-            <span className="text-[8px] font-bold text-emerald-700 bg-white/90 px-1.5 py-0.5 rounded-full mt-1 border border-emerald-100">
+            <span className="text-[9px] font-bold text-emerald-700 bg-white/90 px-2 py-0.5 rounded-full mt-1 border border-emerald-100">
               Kirana Fresh
             </span>
           </div>
         )}
 
         {/* Badges Overlay */}
-        <div className="absolute top-2.5 left-2.5 flex flex-col gap-1 z-10 pointer-events-none">
+        <div className="absolute top-2.5 left-2.5 flex flex-col items-start gap-1.5 z-10 pointer-events-none">
           {discount > 0 && !isOutOfStock && (
-            <span className="bg-[#F26E21] text-white text-[10px] font-black px-2 py-0.5 rounded shadow-xs tracking-wide">
+            <span className="bg-[#F26E21] text-white text-[10px] font-black px-2 py-0.5 rounded shadow-xs tracking-wide leading-tight">
               {discount}% OFF
             </span>
           )}
           {badge && !isOutOfStock && (
-            <span className="bg-emerald-700 text-white text-[9px] font-black px-1.5 py-0.5 rounded shadow-xs uppercase tracking-wide">
+            <span className="bg-emerald-700 text-white text-[9px] font-black px-1.5 py-0.5 rounded shadow-xs uppercase tracking-wide leading-tight">
               {badge}
             </span>
           )}
@@ -1015,7 +1007,7 @@ export default function HomePage({
 
         <div className="bg-white rounded-2xl p-2.5 sm:p-3.5 border border-gray-100 shadow-xs flex items-center gap-2 sm:gap-3.5 hover:border-emerald-200 transition">
           <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-xs sm:text-base shrink-0">
-            <i className="fa-solid fa-shield-check"></i>
+            <i className="fa-solid fa-shield-halved"></i>
           </div>
           <div className="min-w-0">
             <div className="text-[11px] sm:text-xs font-black text-gray-900 leading-tight truncate">Quality Assured</div>

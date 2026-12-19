@@ -27,6 +27,7 @@ import OffersPage from './pages/OffersPage';
 import BrandPage from './pages/BrandPage';
 import GuestAuthGate from './components/GuestAuthGate';
 import ErrorBoundary from './components/ErrorBoundary';
+import BrandLogo from './components/BrandLogo';
 import { CartAPI, CheckoutAPI, WishlistAPI, OrderAPI, CustomerAPI, getCurrentUserId, getSessionToken, resetSessionToken } from './services/api';
 import { api, clearApiCache } from './api/api';
 
@@ -961,8 +962,8 @@ export default function App() {
       {/* Website Top Navigation */}
       <header className="site-nav" id="siteNav">
         <div className="site-nav-inner">
-          <button type="button" className="site-logo" onClick={() => setActiveTab('home')}>
-            <i>A</i>ADAB
+          <button type="button" className="site-logo" onClick={() => setActiveTab('home')} aria-label="ADAB Home">
+            <BrandLogo imgClassName="site-logo-img" />
           </button>
           <nav className="site-links">
           <button
@@ -1023,7 +1024,7 @@ export default function App() {
               aria-label="Search"
             >
               <i className="fa-solid fa-magnifying-glass"></i>
-              <span className="hidden xl:inline">Search</span>
+              <span className="hidden min-[1440px]:inline">Search</span>
             </button>
             <button
               type="button"
@@ -1142,13 +1143,16 @@ export default function App() {
           <div className="page px-3.5 sm:px-4 pt-3 sm:pt-4 pb-4 sm:pb-5 w-full">
             {/* Top Bar: Brand + Action Buttons (hidden on >=900px by CSS) */}
             <div className="flex items-center justify-between gap-2 mb-2.5 sm:mb-3">
-              <div className="flex items-center gap-2 min-w-0 flex-1">
-                <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/20 flex items-center justify-center font-extrabold text-base sm:text-lg shadow-sm shrink-0">
-                  A
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="font-extrabold text-sm tracking-tight leading-tight">ADAB</div>
-                  <div className="text-[10px] text-green-100 font-semibold truncate">{storeCount} local stores{selectedAddress?.city ? ` · ${selectedAddress.city}` : ''}</div>
+              <div className="flex items-center gap-2 min-w-0 shrink-0">
+                <BrandLogo
+                  variant="onDark"
+                  imgClassName="h-7 sm:h-8 w-auto"
+                  plateClassName="px-2 py-1 rounded-xl bg-white/95 shadow-xs"
+                />
+                <div className="hidden min-[480px]:block min-w-0">
+                  <div className="text-[10px] sm:text-[11px] text-green-100 font-semibold truncate leading-tight">
+                    {storeCount} local stores{selectedAddress?.city ? ` · ${selectedAddress.city}` : ''}
+                  </div>
                 </div>
               </div>
 
@@ -2181,7 +2185,12 @@ export default function App() {
       <footer className="site-footer">
         <div className="site-footer-inner">
           <div>
-            <h4 style={{ fontSize: '18px' }}>ADAB</h4>
+            <BrandLogo
+              variant="onDark"
+              imgClassName="h-9 w-auto"
+              plateClassName="px-3.5 py-2 rounded-2xl bg-white/95 shadow-sm"
+              className="mb-3.5"
+            />
             <p style={{ fontSize: '13px', lineHeight: '1.7', maxWidth: '320px' }}>
               Your local stores, one place. Supporting neighbourhood businesses with fast, reliable delivery.
             </p>

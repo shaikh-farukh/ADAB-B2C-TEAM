@@ -50,7 +50,7 @@ describe('Day 2 Frontend Task 4: UI Design Parity with unified-customer-portal-d
     expect(html).toContain('class="site-nav"');
     expect(html).toContain('site-nav-inner');
     expect(html).toContain('site-logo');
-    expect(html).toContain('<i>A</i>ADAB');
+    expect(html).toContain('/images/adab-logo.png');
 
     // Navigation Links
     expect(html).toContain('Explore');
