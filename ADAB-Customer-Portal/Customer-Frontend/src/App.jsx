@@ -27,7 +27,7 @@ import OffersPage from './pages/OffersPage';
 import BrandPage from './pages/BrandPage';
 import GuestAuthGate from './components/GuestAuthGate';
 import ErrorBoundary from './components/ErrorBoundary';
-import { AuthAPI, CartAPI, CheckoutAPI, WishlistAPI, OrderAPI, CustomerAPI, getCurrentUserId, getSessionToken, resetSessionToken } from './services/api';
+import { CartAPI, CheckoutAPI, WishlistAPI, OrderAPI, CustomerAPI, getCurrentUserId, getSessionToken, resetSessionToken } from './services/api';
 import { api, clearApiCache } from './api/api';
 
 export default function App() {
@@ -324,47 +324,11 @@ export default function App() {
   };
 
   const handleLogout = async () => {
-    let serverLogoutSucceeded = false;
-    try {
-      const hasToken = Boolean(
-        localStorage.getItem('adab_auth_token') ||
-        localStorage.getItem('token') ||
-        localStorage.getItem('access_token') ||
-        localStorage.getItem('adab_token') ||
-        localStorage.getItem('jwt')
-      );
-      if (hasToken) {
-        const res = await AuthAPI.logout();
-        serverLogoutSucceeded = Boolean(res?.success);
-      }
-    } catch (err) {
-      console.warn('Server logout failed:', err?.message || err);
-      serverLogoutSucceeded = false;
-    } finally {
-      [
-        'adab_auth_token',
-        'token',
-        'access_token',
-        'adab_token',
-        'jwt',
-        'adab_user',
-        'user',
-        'adab_user_id',
-        'userId',
-        'user_id',
-        'adab_selected_address'
-      ].forEach((key) => {
-        try {
-          localStorage.removeItem(key);
-        } catch {
-          // ignore
-        }
-      });
-      resetSessionToken();
-      clearAccountCache();
-      clearApiCache();
-    }
-
+    localStorage.removeItem('adab_auth_token');
+    localStorage.removeItem('adab_user');
+    localStorage.removeItem('adab_user_id');
+    localStorage.removeItem('adab_selected_address');
+    resetSessionToken();
     setSelectedAddress(null);
     setCurrentUser(null);
     setOrdersList([]);
@@ -376,16 +340,14 @@ export default function App() {
       stores: [],
       summary: { subtotal: 0, grand_total: 0, delivery_fee: 29, discount: 0 }
     });
+    clearAccountCache();
+    clearApiCache();
     try {
       await refreshCart();
     } catch {
       // ignore
     }
-    if (serverLogoutSucceeded) {
-      showToast('You have been logged out successfully.');
-    } else {
-      showToast('Signed out on this device, but server session revocation could not be confirmed.');
-    }
+    showToast('You have been logged out successfully.');
     setActiveTab('home');
   };
 

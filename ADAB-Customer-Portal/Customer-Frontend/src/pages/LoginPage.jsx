@@ -454,13 +454,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
     '';
   const isRealGoogleClientId = Boolean(googleClientId && !googleClientId.includes('your_google_client_id'));
   const isProductionBuild = Boolean(typeof import.meta !== 'undefined' && import.meta.env?.PROD);
-  const isDemoAuthEnabled = Boolean(
-    !isProductionBuild &&
-    typeof import.meta !== 'undefined' &&
-    import.meta.env?.DEV &&
-    import.meta.env?.VITE_ENABLE_DEMO_AUTH === 'true'
-  );
-  const showGoogleSignIn = isRealGoogleClientId || isDemoAuthEnabled;
+  const showGoogleSignIn = isRealGoogleClientId || !isProductionBuild;
 
   // Trigger Google Sign-In with official Account Chooser Popup
   const triggerGoogleSignIn = () => {
@@ -468,7 +462,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
     const clientId = googleClientId;
 
     if (!isRealGoogleClientId) {
-      if (!isDemoAuthEnabled) {
+      if (isProductionBuild) {
         setErrorMsg('Google Sign-In is not configured for this environment.');
         return;
       }
@@ -516,10 +510,6 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
 
   // Demo Fallback for local testing without active Google Cloud Console credentials
   const simulateDevGoogleAuth = async () => {
-    if (!(import.meta.env.DEV && import.meta.env.VITE_ENABLE_DEMO_AUTH === 'true')) {
-      setErrorMsg('Google Sign-In is not configured for this environment.');
-      return;
-    }
     setGoogleLoading(true);
     try {
       const mockPayload = {

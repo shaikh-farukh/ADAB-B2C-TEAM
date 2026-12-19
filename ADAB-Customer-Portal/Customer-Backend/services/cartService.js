@@ -18,58 +18,6 @@ function normalizeDeliverySpeed(speed) {
 const crypto = require('crypto');
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function createHttpError(statusCode, message, code) {
-  const err = new Error(message);
-  err.statusCode = statusCode;
-  if (code) err.code = code;
-  return err;
-}
-
-/**
- * Verifies that the caller (authenticated customer via verified JWT, or guest via session token)
- * owns the given cart row. Throws 404 if missing or 403 on ownership mismatch.
- */
-function verifyCartOwnership(cart, { customerId = null, sessionToken = null } = {}) {
-  if (!cart) {
-    throw createHttpError(404, 'Cart not found', 'CART_NOT_FOUND');
-  }
-
-  const validCustomerId =
-    typeof customerId === 'string' && UUID_REGEX.test(customerId.trim())
-      ? customerId.trim().toLowerCase()
-      : null;
-
-  if (validCustomerId) {
-    const ownerId = cart.customer_id ? String(cart.customer_id).trim().toLowerCase() : null;
-    if (!ownerId || ownerId !== validCustomerId) {
-      throw createHttpError(403, 'Access denied. You do not have permission to access this cart.', 'FORBIDDEN');
-    }
-    return cart;
-  }
-
-  // Guest caller: cart MUST be unowned (customer_id IS NULL) and match the exact session token
-  const cleanToken = typeof sessionToken === 'string' && sessionToken.trim() !== '' ? sessionToken.trim() : null;
-  if (!cleanToken || cart.customer_id !== null && cart.customer_id !== undefined || cart.session_token !== cleanToken) {
-    throw createHttpError(403, 'Access denied. You do not have permission to access this cart.', 'FORBIDDEN');
-  }
-
-  return cart;
-}
-
-/**
- * Loads a cart by ID and enforces ownership before returning it.
- */
-async function assertCartOwnership(cartId, ownership = {}) {
-  if (!cartId || typeof cartId !== 'string' || !UUID_REGEX.test(cartId.trim())) {
-    throw createHttpError(400, 'Invalid cart ID format.', 'INVALID_CART_ID');
-  }
-  const res = await pool.query('SELECT * FROM carts WHERE id = $1 LIMIT 1', [cartId.trim()]);
-  if (res.rows.length === 0) {
-    throw createHttpError(404, 'Cart not found', 'CART_NOT_FOUND');
-  }
-  return verifyCartOwnership(res.rows[0], ownership);
-}
-
 // Helper to find, create, or merge a cart for a customer or session token across devices & browsers
 async function getOrCreateCart({ customerId, sessionToken }) {
   const validCustomerId = customerId && UUID_REGEX.test(customerId) ? customerId : null;
@@ -145,31 +93,23 @@ async function getOrCreateCart({ customerId, sessionToken }) {
         await pool.query(`DELETE FROM carts WHERE id = $1`, [guestCart.id]);
         await pool.query(`UPDATE carts SET updated_at = NOW() WHERE id = $1`, [primaryCart.id]);
       } else if (!primaryCart && guestCart) {
-        // Claim guest cart for this customer (guarded so only unowned carts can be claimed)
+        // Claim guest cart for this customer
         const claimRes = await pool.query(
-          `UPDATE carts SET customer_id = $1, updated_at = NOW() WHERE id = $2 AND customer_id IS NULL RETURNING *`,
+          `UPDATE carts SET customer_id = $1, updated_at = NOW() WHERE id = $2 RETURNING *`,
           [validCustomerId, guestCart.id]
         );
-        if (claimRes.rows.length > 0) {
-          primaryCart = claimRes.rows[0];
-        }
+        primaryCart = claimRes.rows[0];
       }
     }
 
-    // 3. If primaryCart exists, bind session_token only if no other customer cart owns it
+    // 3. If primaryCart exists, ensure session_token is bound to current browser session and return
     if (primaryCart) {
       if (sessionToken && primaryCart.session_token !== sessionToken) {
-        const conflictRes = await pool.query(
-          `SELECT id FROM carts WHERE session_token = $1 AND id <> $2 AND customer_id IS NOT NULL LIMIT 1`,
+        await pool.query(
+          `UPDATE carts SET session_token = $1, updated_at = NOW() WHERE id = $2`,
           [sessionToken, primaryCart.id]
         );
-        if (conflictRes.rows.length === 0) {
-          await pool.query(
-            `UPDATE carts SET session_token = $1, updated_at = NOW() WHERE id = $2`,
-            [sessionToken, primaryCart.id]
-          );
-          primaryCart.session_token = sessionToken;
-        }
+        primaryCart.session_token = sessionToken;
       }
       return primaryCart;
     }
@@ -185,17 +125,7 @@ async function getOrCreateCart({ customerId, sessionToken }) {
   }
 
   // Case C: Create brand-new persistent cart if none exists
-  // Never assign a guest cart a session_token already bound to an authenticated customer's cart
-  let token = sessionToken || `session_${crypto.randomUUID()}`;
-  if (!validCustomerId && sessionToken) {
-    const ownedCheck = await pool.query(
-      `SELECT id FROM carts WHERE session_token = $1 AND customer_id IS NOT NULL LIMIT 1`,
-      [sessionToken]
-    );
-    if (ownedCheck.rows.length > 0) {
-      token = `session_${crypto.randomUUID()}`;
-    }
-  }
+  const token = sessionToken || `session_${crypto.randomUUID()}`;
   const insertRes = await pool.query(
     `INSERT INTO carts (customer_id, session_token, delivery_speed, updated_at)
      VALUES ($1, $2, 'STANDARD', NOW())
@@ -207,10 +137,7 @@ async function getOrCreateCart({ customerId, sessionToken }) {
 }
 
 // Fetch all items in a cart with product, store, and inventory details
-async function getCartItems(cartId, ownership = null) {
-  if (ownership) {
-    await assertCartOwnership(cartId, ownership);
-  }
+async function getCartItems(cartId) {
   const query = `
     SELECT 
       ci.id AS cart_item_id,
@@ -274,10 +201,7 @@ async function getCartItems(cartId, ownership = null) {
 }
 
 // Add item to cart or increment quantity if already exists with live stock checks
-async function addItemToCart(cartId, listingId, quantity = 1, ownership = null) {
-  if (ownership) {
-    await assertCartOwnership(cartId, ownership);
-  }
+async function addItemToCart(cartId, listingId, quantity = 1) {
   // Validate listing exists and fetch live stock from seller_listings + inventory
   const listingRes = await pool.query(
     `SELECT sl.id, sl.title, sl.sell_price, sl.mrp, sl.stock_qty, sl.is_active, sl.approval_status,
@@ -343,27 +267,10 @@ async function addItemToCart(cartId, listingId, quantity = 1, ownership = null) 
 }
 
 // Update specific cart item quantity or apply delta (+1, -1); auto-delete if quantity <= 0
-async function updateCartItemQuantity(cartItemId, { quantity, delta }, ownership = null) {
-  const existing = await pool.query(
-    `SELECT ci.*, c.customer_id AS cart_customer_id, c.session_token AS cart_session_token
-     FROM cart_items ci
-     JOIN carts c ON c.id = ci.cart_id
-     WHERE ci.id = $1`,
-    [cartItemId]
-  );
+async function updateCartItemQuantity(cartItemId, { quantity, delta }) {
+  const existing = await pool.query(`SELECT * FROM cart_items WHERE id = $1`, [cartItemId]);
   if (existing.rows.length === 0) {
-    throw createHttpError(404, 'Cart item not found', 'CART_ITEM_NOT_FOUND');
-  }
-
-  if (ownership) {
-    verifyCartOwnership(
-      {
-        id: existing.rows[0].cart_id,
-        customer_id: existing.rows[0].cart_customer_id,
-        session_token: existing.rows[0].cart_session_token
-      },
-      ownership
-    );
+    throw new Error('Cart item not found');
   }
 
   let newQty;
@@ -377,7 +284,7 @@ async function updateCartItemQuantity(cartItemId, { quantity, delta }, ownership
 
   // Auto-delete item if quantity drops to 0 or below
   if (newQty <= 0) {
-    await removeCartItem(cartItemId, ownership);
+    await removeCartItem(cartItemId);
     return {
       id: cartItemId,
       cart_id: existing.rows[0].cart_id,
@@ -417,35 +324,13 @@ async function updateCartItemQuantity(cartItemId, { quantity, delta }, ownership
 }
 
 // Remove item from cart
-async function removeCartItem(cartItemId, ownership = null) {
-  const existing = await pool.query(
-    `SELECT ci.*, c.customer_id AS cart_customer_id, c.session_token AS cart_session_token
-     FROM cart_items ci
-     JOIN carts c ON c.id = ci.cart_id
-     WHERE ci.id = $1`,
+async function removeCartItem(cartItemId) {
+  const res = await pool.query(
+    `DELETE FROM cart_items WHERE id = $1 RETURNING *`,
     [cartItemId]
   );
-  if (existing.rows.length === 0) {
-    throw createHttpError(404, 'Cart item not found', 'CART_ITEM_NOT_FOUND');
-  }
-
-  if (ownership) {
-    verifyCartOwnership(
-      {
-        id: existing.rows[0].cart_id,
-        customer_id: existing.rows[0].cart_customer_id,
-        session_token: existing.rows[0].cart_session_token
-      },
-      ownership
-    );
-  }
-
-  const res = await pool.query(
-    `DELETE FROM cart_items WHERE id = $1 AND cart_id = $2 RETURNING *`,
-    [cartItemId, existing.rows[0].cart_id]
-  );
   if (res.rows.length === 0) {
-    throw createHttpError(404, 'Cart item not found', 'CART_ITEM_NOT_FOUND');
+    throw new Error('Cart item not found');
   }
   await pool.query(`UPDATE carts SET updated_at = NOW() WHERE id = $1`, [res.rows[0].cart_id]);
   return {
@@ -455,10 +340,7 @@ async function removeCartItem(cartItemId, ownership = null) {
 }
 
 // Apply coupon to cart
-async function applyCartCoupon(cartId, couponCode, ownership = null) {
-  if (ownership) {
-    await assertCartOwnership(cartId, ownership);
-  }
+async function applyCartCoupon(cartId, couponCode) {
   const res = await pool.query(
     `UPDATE carts SET coupon_code = $1, updated_at = NOW() WHERE id = $2 RETURNING *`,
     [couponCode, cartId]
@@ -467,10 +349,7 @@ async function applyCartCoupon(cartId, couponCode, ownership = null) {
 }
 
 // Remove coupon from cart
-async function removeCartCoupon(cartId, ownership = null) {
-  if (ownership) {
-    await assertCartOwnership(cartId, ownership);
-  }
+async function removeCartCoupon(cartId) {
   const res = await pool.query(
     `UPDATE carts SET coupon_code = NULL, updated_at = NOW() WHERE id = $1 RETURNING *`,
     [cartId]
@@ -492,8 +371,8 @@ async function recordCartEvent({ cartId, customerId, action, payload = {} }) {
 }
 
 // Fetch cart items organized and grouped by seller/store with seller subtotals and free delivery status
-async function getGroupedCartItems(cartId, ownership = null) {
-  const items = await getCartItems(cartId, ownership);
+async function getGroupedCartItems(cartId) {
+  const items = await getCartItems(cartId);
   const sellerMap = new Map();
 
   for (const item of items) {
@@ -554,9 +433,6 @@ async function getGroupedCartItems(cartId, ownership = null) {
 async function bulkAddOrUpdateItems(cartId, itemsList, sessionContext = {}) {
   if (!Array.isArray(itemsList) || itemsList.length === 0) {
     throw new Error('items array is required and must not be empty');
-  }
-  if (sessionContext && (sessionContext.customerId !== undefined || sessionContext.sessionToken !== undefined)) {
-    await assertCartOwnership(cartId, sessionContext);
   }
 
   const results = [];
@@ -631,9 +507,6 @@ async function bulkAddOrUpdateItems(cartId, itemsList, sessionContext = {}) {
 
 // Clear all items in a cart and reset coupon
 async function clearCart(cartId, sessionContext = {}) {
-  if (sessionContext && (sessionContext.customerId !== undefined || sessionContext.sessionToken !== undefined)) {
-    await assertCartOwnership(cartId, sessionContext);
-  }
   await pool.query(`DELETE FROM cart_items WHERE cart_id = $1`, [cartId]);
   await pool.query(`UPDATE carts SET coupon_code = NULL, updated_at = NOW() WHERE id = $1`, [cartId]);
 
@@ -648,8 +521,8 @@ async function clearCart(cartId, sessionContext = {}) {
 }
 
 // Pre-checkout stock validation: checks live available quantity vs cart quantity
-async function validateCartInventory(cartId, ownership = null) {
-  const items = await getCartItems(cartId, ownership);
+async function validateCartInventory(cartId) {
+  const items = await getCartItems(cartId);
   const issues = [];
   const adjustedItems = [];
 
@@ -709,11 +582,11 @@ async function validateCartInventory(cartId, ownership = null) {
 }
 
 // Estimate delivery charges based on customer pincode and seller grouping
-async function estimateDelivery(cartId, { pincode, deliverySpeed = 'STANDARD' }, ownership = null) {
+async function estimateDelivery(cartId, { pincode, deliverySpeed = 'STANDARD' }) {
   const cleanPin = String(pincode || '').trim();
   const isValidPincode = /^\d{6}$/.test(cleanPin);
 
-  const grouped = await getGroupedCartItems(cartId, ownership);
+  const grouped = await getGroupedCartItems(cartId);
   const normalizedSpeed = normalizeDeliverySpeed(deliverySpeed);
 
   let baseFee = 29;
@@ -761,8 +634,6 @@ async function estimateDelivery(cartId, { pincode, deliverySpeed = 'STANDARD' },
 
 module.exports = {
   normalizeDeliverySpeed,
-  verifyCartOwnership,
-  assertCartOwnership,
   getOrCreateCart,
   getCartItems,
   getGroupedCartItems,

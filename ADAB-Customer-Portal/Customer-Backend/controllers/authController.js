@@ -42,10 +42,10 @@ async function createSessionAndSignToken(user, req = {}) {
 }
 
 /**
- * Verify password against stored hash (supports bcrypt and legacy sha256 only; no plaintext fallback)
+ * Verify password against stored hash (supports bcrypt, sha256, and fallback)
  */
 async function verifyPassword(plainPassword, storedHash) {
-  if (!storedHash || typeof storedHash !== 'string') return false;
+  if (!storedHash) return false;
 
   // 1. Bcrypt hash (starts with $2a$, $2b$, or $2y$)
   if (storedHash.startsWith('$2')) {
@@ -59,13 +59,16 @@ async function verifyPassword(plainPassword, storedHash) {
   // 2. SHA-256 hash (64 hex characters)
   if (storedHash.length === 64 && /^[0-9a-f]+$/i.test(storedHash)) {
     const shaHash = crypto.createHash('sha256').update(plainPassword).digest('hex');
-    const computedBuf = Buffer.from(shaHash.toLowerCase(), 'utf8');
-    const storedBuf = Buffer.from(storedHash.toLowerCase(), 'utf8');
-    return computedBuf.length === storedBuf.length && crypto.timingSafeEqual(computedBuf, storedBuf);
+    return shaHash.toLowerCase() === storedHash.toLowerCase();
   }
 
-  // Reject sentinel guest placeholders and any non-hashed/plaintext values
-  return false;
+  // Reject sentinel guest placeholders so they cannot be used as passwords
+  if (storedHash === 'otp_verified_guest' || storedHash === 'otp_guest') {
+    return false;
+  }
+
+  // 3. Plaintext fallback for legacy test accounts
+  return plainPassword === storedHash;
 }
 
 /**
@@ -753,9 +756,6 @@ exports.verifyRegistrationOtp = async (req, res) => {
   }
 };
 
-const FORGOT_PASSWORD_GENERIC_MESSAGE =
-  'If an account exists for that email, a password reset code has been sent.';
-
 /**
  * Forgot password - initiates password reset
  */
@@ -778,39 +778,49 @@ exports.forgotPassword = async (req, res) => {
       LIMIT 1
     `, [normalizedEmail]);
 
-    if (userRes.rows.length > 0) {
-      // Generate 6-digit verification code
-      const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
-      const otpHash = await bcrypt.hash(otpCode, 10);
-
-      // Save into auth_challenges table
-      await pool.query(`
-        INSERT INTO auth_challenges (
-          email, 
-          otp_code_hash, 
-          challenge_type, 
-          expires_at, 
-          is_used, 
-          attempts
-        )
-        VALUES ($1, $2, 'PASSWORD_RESET', NOW() + INTERVAL '15 minutes', false, 0)
-      `, [normalizedEmail, otpHash]);
-
-      console.log(`\n========================================`);
-      console.log(`🔑 [PASSWORD RESET OTP GENERATED]`);
-      console.log(`✉️  Customer: ${normalizedEmail}`);
-      console.log(`🔢 OTP Code: ${otpCode}`);
-      console.log(`========================================\n`);
-
-      // Dispatch asynchronously so response timing and payload stay consistent
-      emailService.sendPasswordResetOtpEmail(normalizedEmail, otpCode, userRes.rows[0]?.full_name).catch((mailErr) => {
-        console.warn('⚠️ Password reset email dispatch failed (non-blocking):', mailErr.message);
+    if (userRes.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'No registered customer account found with this email address.'
       });
+    }
+
+    // Generate 6-digit verification code
+    const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
+    const otpHash = await bcrypt.hash(otpCode, 10);
+
+    // Save into auth_challenges table
+    await pool.query(`
+      INSERT INTO auth_challenges (
+        email, 
+        otp_code_hash, 
+        challenge_type, 
+        expires_at, 
+        is_used, 
+        attempts
+      )
+      VALUES ($1, $2, 'PASSWORD_RESET', NOW() + INTERVAL '15 minutes', false, 0)
+    `, [normalizedEmail, otpHash]);
+
+    console.log(`\n========================================`);
+    console.log(`🔑 [PASSWORD RESET OTP GENERATED]`);
+    console.log(`✉️  Customer: ${normalizedEmail}`);
+    console.log(`🔢 OTP Code: ${otpCode}`);
+    console.log(`========================================\n`);
+
+    let emailSent = false;
+    try {
+      const emailResult = await emailService.sendPasswordResetOtpEmail(normalizedEmail, otpCode, userRes.rows[0]?.full_name);
+      emailSent = emailResult?.success || false;
+    } catch (mailErr) {
+      console.warn('⚠️ Password reset email dispatch failed (non-blocking):', mailErr.message);
     }
 
     return res.status(200).json({
       success: true,
-      message: FORGOT_PASSWORD_GENERIC_MESSAGE
+      message: `Password reset verification code sent to ${normalizedEmail}. Please check your inbox.`,
+      emailSent,
+      expiresIn: '15 minutes'
     });
   } catch (error) {
     console.error('Forgot password error:', error);
@@ -1117,7 +1127,7 @@ exports.logout = async (req, res) => {
       await pool.query(`DELETE FROM sessions WHERE user_id = $1`, [userId]);
     } else if (decoded.sid) {
       await pool.query(
-        `DELETE FROM sessions WHERE user_id = $1 AND id = $2 AND refresh_token_hash = $3`,
+        `DELETE FROM sessions WHERE user_id = $1 AND (id = $2 OR refresh_token_hash = $3)`,
         [userId, decoded.sid, tokenHash]
       );
     } else {
