@@ -82,7 +82,7 @@ export function useRestockCart() {
       }
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-        window.dispatchEvent(new Event('adab_restock_cart_updated'));
+        setTimeout(() => window.dispatchEvent(new Event('adab_restock_cart_updated')), 0);
       } catch (e) {
         console.warn('Storage error:', e);
       }
@@ -103,7 +103,7 @@ export function useRestockCart() {
       }
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-        window.dispatchEvent(new Event('adab_restock_cart_updated'));
+        setTimeout(() => window.dispatchEvent(new Event('adab_restock_cart_updated')), 0);
       } catch (e) {
         console.warn('Storage error:', e);
       }
@@ -116,7 +116,7 @@ export function useRestockCart() {
       const updated = prev.filter((item) => String(item.id) !== String(productId));
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-        window.dispatchEvent(new Event('adab_restock_cart_updated'));
+        setTimeout(() => window.dispatchEvent(new Event('adab_restock_cart_updated')), 0);
       } catch (e) {
         console.warn('Storage error:', e);
       }

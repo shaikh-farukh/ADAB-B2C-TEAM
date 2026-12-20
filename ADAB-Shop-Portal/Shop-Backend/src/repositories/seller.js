@@ -5615,7 +5615,8 @@ class SellerRepository {
     // 2. Fetch Store Details
     const sRes = await pool.query('SELECT id, store_name, pincode, address_line FROM stores WHERE id = $1', [storeId]);
     const store = sRes.rows[0] || {};
-    const storePincode = store.pincode || '400001';
+    const addrPinMatch = typeof deliveryAddress === 'string' && deliveryAddress.match(/Pincode:\s*(\d{6})/i);
+    const storePincode = addrPinMatch ? addrPinMatch[1] : (store.pincode || '400001');
     const finalAddress = deliveryAddress || (store.address_line ? `${store.store_name}, ${store.address_line}, Pincode: ${storePincode}` : `Pincode: ${storePincode}`);
 
     // 3. Resolve Distributor for this brand & pincode
@@ -5781,7 +5782,8 @@ class SellerRepository {
     // 1. Fetch Store Details
     const sRes = await pool.query('SELECT id, store_name, pincode, address_line FROM stores WHERE id = $1', [storeId]);
     const store = sRes.rows[0] || {};
-    const storePincode = store.pincode || '400001';
+    const addrPinMatch = typeof deliveryAddress === 'string' && deliveryAddress.match(/Pincode:\s*(\d{6})/i);
+    const storePincode = addrPinMatch ? addrPinMatch[1] : (store.pincode || '400001');
     const finalAddress = deliveryAddress || (store.address_line ? `${store.store_name}, ${store.address_line}, Pincode: ${storePincode}` : `Pincode: ${storePincode}`);
 
     // 2. Process each item: fetch master item, resolve distributor
@@ -5918,9 +5920,9 @@ class SellerRepository {
         // Distributor item with product_id & carton details for live telemetry
         await pool.query(`
           INSERT INTO manage_b_to_b_order_items (
-            order_id, product_id, product_name, quantity, unit_price, total_price, carton_quantity, case_price
+            order_id, product_id, product_name, quantity, unit_price, total_price, carton_quantity, case_price, fulfillment_distributor_id
           ) VALUES (
-            $1, $2, $3, $4, $5, $6, $7, $8
+            $1, $2, $3, $4, $5, $6, $7, $8, $9
           );
         `, [
           order.id,
@@ -5930,7 +5932,8 @@ class SellerRepository {
           it.casePrice,
           it.totalAmount,
           it.numCases,
-          it.casePrice
+          it.casePrice,
+          Number(distId)
         ]);
 
         // Seller purchase item
