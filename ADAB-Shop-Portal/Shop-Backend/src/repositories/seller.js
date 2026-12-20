@@ -1,5 +1,6 @@
 const pool = require('../../db');
 const { geocodeAddress } = require('../services/geocodingService');
+const { linkRazorpayTransaction } = require('../services/razorpayService');
 
 class SellerRepository {
   // === Shared: Profile & Store Read (used by both Shabbir & Mayank) ===
@@ -556,6 +557,14 @@ class SellerRepository {
         WHERE id::text = $2 OR order_number = $2 OR order_number = ('ORD-' || $2) OR id IN (SELECT parent_order_id FROM seller_orders WHERE id::text = $2)
         RETURNING *
       `, [oStatus, cleanId]);
+
+      if (typeof payment_details !== 'undefined' && payment_details?.razorpay_order_id) {
+        await linkRazorpayTransaction(client, {
+          razorpay_order_id: payment_details.razorpay_order_id,
+          referenceIds: createdOrders.map((o) => o.id),
+          metadata: { order_numbers: createdOrders.map((o) => o.po_number || o.id) }
+        });
+      }
 
       await client.query('COMMIT');
     } catch (err) {
@@ -1547,28 +1556,32 @@ class SellerRepository {
           `, [deliveredUnits, listingId]);
           fulfilledListings.push({ action: 'INCREMENTED', listing: updated.rows[0] });
         } else {
+          const isOwnBrandResale = Boolean(item.listing_id) || String(po?.po_number || '').startsWith('REQ-B2B-');
           const inserted = await client.query(`
             INSERT INTO seller_listings (
-              store_id, manufacturer_product_id, title, barcode, brand_tag, category_id,
+              store_id, manufacturer_product_id, original_listing_id, title, barcode, brand_tag, category_id,
               mrp, wholesale_price, sell_price, unit, min_order_qty, stock_qty,
               product_type, allowed_buyers, approval_status, is_active, attributes, rating, review_count
             ) VALUES (
-              $1, $2, $3, $4, $5, $6,
-              $7, $8, $9, $10, 1, $11,
-              'PACKED_ITEM', 'ALL', 'APPROVED', true, $12, 5.0, 0
+              $1, $2, $3, $4, $5, $6, $7,
+              $8, $9, $10, $11, 1, $12,
+              $13, $14, 'APPROVED', true, $15, 5.0, 0
             ) RETURNING id, title, stock_qty, is_active
           `, [
             buyerStoreId,
             productId || null,
+            isOwnBrandResale ? (item.listing_id || null) : null,
             title,
             barcode || null,
             brand,
             categoryId,
             mrp,
-            wholesalePrice,
+            isOwnBrandResale ? null : wholesalePrice,
             sellPrice,
             unit,
             deliveredUnits,
+            isOwnBrandResale ? 'OWN_BRAND' : 'PACKED_ITEM',
+            isOwnBrandResale ? 'CUSTOMERS_ONLY' : 'ALL',
             attributes
           ]);
           fulfilledListings.push({ action: 'CREATED', listing: inserted.rows[0] });
@@ -2107,14 +2120,21 @@ class SellerRepository {
       payment_details.upi_id ||
       null;
 
-    const paymentStatus = isCreditOrder ? 'PAID_ON_CREDIT' : (paymentRef ? 'PAID' : 'PAID_SIMULATED');
+    const isCashOrder = finalPaymentMethod === 'CASH';
+    const paymentStatus = isCreditOrder
+      ? 'PAID_ON_CREDIT'
+      : isCashOrder
+        ? 'PENDING'
+        : (paymentRef ? 'PAID' : 'PAID_SIMULATED');
     const paymentMeta = {
       ...paymentDetailsSafe(payment_details),
       method: finalPaymentMethod,
       reference: paymentRef,
       has_gateway_details: Boolean(paymentRef),
-      note: paymentRef ? 'Verified transaction' : 'Online checkout completed (gateway details omitted or pending)',
-      paid_at: payment_details.paid_at || new Date().toISOString()
+      note: isCashOrder
+        ? 'Cash on Delivery / Pickup'
+        : (paymentRef ? 'Verified transaction' : 'Online checkout completed (gateway details omitted or pending)'),
+      paid_at: isCashOrder ? null : (payment_details.paid_at || new Date().toISOString())
     };
 
     function paymentDetailsSafe(obj) {
@@ -2312,6 +2332,14 @@ class SellerRepository {
         }
 
         createdOrders.push(newPo);
+      }
+
+      if (typeof payment_details !== 'undefined' && payment_details?.razorpay_order_id) {
+        await linkRazorpayTransaction(client, {
+          razorpay_order_id: payment_details.razorpay_order_id,
+          referenceIds: createdOrders.map((o) => o.id),
+          metadata: { order_numbers: createdOrders.map((o) => o.po_number || o.id) }
+        });
       }
 
       await client.query('COMMIT');
@@ -2652,6 +2680,14 @@ class SellerRepository {
         ]
       );
 
+      if (typeof payment_details !== 'undefined' && payment_details?.razorpay_order_id) {
+        await linkRazorpayTransaction(client, {
+          razorpay_order_id: payment_details.razorpay_order_id,
+          referenceIds: createdOrders.map((o) => o.id),
+          metadata: { order_numbers: createdOrders.map((o) => o.po_number || o.id) }
+        });
+      }
+
       await client.query('COMMIT');
       return {
         ...newPo,
@@ -2783,7 +2819,8 @@ class SellerRepository {
 
       const paymentMethod = (paymentData.payment_method || po.payment_method || 'CREDIT_14D').toUpperCase();
       const isCredit = paymentMethod.includes('CREDIT');
-      const paymentStatus = isCredit ? 'PAID_ON_CREDIT' : 'PAID';
+      const isCash = paymentMethod === 'CASH';
+      const paymentStatus = isCredit ? 'PAID_ON_CREDIT' : (isCash ? 'PENDING' : 'PAID');
       const paymentRef = paymentData.payment_reference || `PAY-${Date.now().toString().slice(-8)}`;
 
       await client.query(
@@ -2825,6 +2862,9 @@ class SellerRepository {
            WHERE listing_id = $2`,
           [addedQty, orig.id]
         );
+
+        // Production-grade gate: do NOT publish to buyer Store B's catalog until order is DELIVERED
+        continue;
 
         // Check if Store B already has this product in catalog
         const existingRes = await client.query(
@@ -2904,6 +2944,14 @@ class SellerRepository {
                updated_at = NOW()`,
           [targetListingId, addedQty]
         );
+      }
+
+      if (typeof payment_details !== 'undefined' && payment_details?.razorpay_order_id) {
+        await linkRazorpayTransaction(client, {
+          razorpay_order_id: payment_details.razorpay_order_id,
+          referenceIds: createdOrders.map((o) => o.id),
+          metadata: { order_numbers: createdOrders.map((o) => o.po_number || o.id) }
+        });
       }
 
       await client.query('COMMIT');
@@ -3592,6 +3640,14 @@ class SellerRepository {
           INSERT INTO settlement_items (settlement_id, seller_order_id, amount)
           VALUES ($1, $2, $3)
         `, [settlement.id, ord.seller_order_id, ord.netOrderPayable]);
+      }
+
+      if (typeof payment_details !== 'undefined' && payment_details?.razorpay_order_id) {
+        await linkRazorpayTransaction(client, {
+          razorpay_order_id: payment_details.razorpay_order_id,
+          referenceIds: createdOrders.map((o) => o.id),
+          metadata: { order_numbers: createdOrders.map((o) => o.po_number || o.id) }
+        });
       }
 
       await client.query('COMMIT');
@@ -5298,6 +5354,14 @@ class SellerRepository {
             WHERE id = $2 AND store_id = $3
           `, [itemQty, listingId, storeId]);
         }
+      }
+
+      if (payload?.razorpay_order_id) {
+        await linkRazorpayTransaction(client, {
+          razorpay_order_id: payload.razorpay_order_id,
+          referenceIds: [parentOrder.id],
+          metadata: { receipt_no: receiptNo, seller_order_id: sellerOrder.id }
+        });
       }
 
       await client.query('COMMIT');

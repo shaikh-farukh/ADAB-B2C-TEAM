@@ -1098,6 +1098,15 @@ const Products = () => {
           <p className="text-gray-500 text-sm">{t('productsItemsMatching', '{total} items matching criteria', { total: totalItems })}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 lg:gap-3">
+          <button
+            type="button"
+            onClick={() => typeof refresh === 'function' && refresh()}
+            disabled={loading}
+            className="px-4 py-2 rounded-xl bg-white border border-gray-200 text-sm font-bold text-gray-700 hover:bg-gray-50 flex items-center gap-2 shadow-sm transition disabled:opacity-50"
+            title="Refresh product catalog"
+          >
+            <i className={`fa-solid fa-arrows-rotate ${loading ? 'fa-spin' : ''}`}></i> {t('commonRefresh', 'Refresh')}
+          </button>
           <button onClick={handleExportCSV} className="px-4 py-2 rounded-xl bg-white border border-gray-200 text-sm font-bold text-gray-700 hover:bg-gray-50 flex items-center gap-2 shadow-sm">
             <i className="fa-solid fa-download"></i> {t('productsExportCsv', 'Export CSV')}
           </button>
@@ -1268,7 +1277,22 @@ const Products = () => {
                 <tr><td colSpan="11" className="text-center py-10 text-gray-400 font-semibold">{t('noProductsMatchFilters', 'No products match your filters.')}</td></tr>
               ) : (
                 paginatedListings.map(l => {
-                  const issues = listingIssues[l.id] || [];
+                  const rawIssues = listingIssues[l.id] || [];
+                  const status = String(l.approval_status || '').toUpperCase();
+                  const isSubmittedOrPending = status === 'SUBMITTED' || status === 'PENDING';
+                  const currentStock = Number(l.stock_qty ?? 0);
+                  const issues = isSubmittedOrPending
+                    ? []
+                    : rawIssues.filter((issue) => {
+                        if (issue.issue_type === 'INVENTORY') {
+                          const threshold = issue.details?.low_stock_threshold;
+                          if (threshold !== undefined) {
+                            return currentStock <= Number(threshold);
+                          }
+                          return currentStock <= 0;
+                        }
+                        return true;
+                      });
                   const hasIssues = issues.length > 0;
                   return (
                     <React.Fragment key={l.id}>

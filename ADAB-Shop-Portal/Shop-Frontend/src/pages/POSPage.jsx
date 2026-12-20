@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { initiateRazorpayPayment } from '../utils/razorpayCheckout';
 import { createPortal } from 'react-dom';
 import { usePOS } from '../hooks/usePOS';
 import { useSeller } from '../context/SellerContext';
@@ -22,7 +23,9 @@ export default function POSPage() {
     try {
       setLoading(true);
       const res = await listingService.getListings({ limit: 50 });
-      const items = res.data || [];
+      const items = (res.data || []).filter(
+        (p) => String(p.approval_status || '').toUpperCase() === 'APPROVED'
+      );
       if (items.length > 0) {
         setProducts(items.map(p => ({
           id: p.id,
@@ -61,7 +64,23 @@ export default function POSPage() {
       hour12: true
     });
 
-    const result = await checkout(currentMethod, customerPhone);
+    let rzpDetails = {};
+    if (currentMethod === 'upi') {
+      try {
+        rzpDetails = await initiateRazorpayPayment({
+          amount: billTotal,
+          contextType: 'POS_BILL',
+          description: `Bill Counter Sale (${receiptNum})`,
+          receipt: receiptNum,
+          prefill: { contact: customerPhone || '' }
+        });
+      } catch (err) {
+        alert(err.message || 'Razorpay payment failed or cancelled');
+        return;
+      }
+    }
+
+    const result = await checkout(currentMethod, customerPhone, rzpDetails);
     if (!result) {
       // Abort if checkout failed or stock insufficient
       return;
@@ -102,14 +121,25 @@ export default function POSPage() {
           </h1>
           <p className="text-xs text-gray-500 mt-1">{t('posSubtitle', 'Tap live store items or scan barcodes to bill walk-in customers instantly.')}</p>
         </div>
-        <div className="w-full sm:w-64">
-          <input 
-            type="search" 
-            placeholder={t('posSearchPlaceholder', 'Filter item name...')} 
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full px-3 py-1.5 text-xs rounded-xl border border-gray-200 outline-none focus:border-indigo-500" 
-          />
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          <button
+            type="button"
+            onClick={loadLiveProducts}
+            disabled={loading}
+            className="px-3 py-1.5 rounded-xl bg-white border border-gray-200 text-xs font-bold text-gray-700 hover:bg-gray-50 flex items-center gap-1.5 shadow-sm transition disabled:opacity-50 shrink-0"
+            title="Refresh Bill Counter products"
+          >
+            <i className={`fa-solid fa-arrows-rotate ${loading ? 'fa-spin' : ''}`}></i> {t('commonRefresh', 'Refresh')}
+          </button>
+          <div className="w-full sm:w-64">
+            <input 
+              type="search" 
+              placeholder={t('posSearchPlaceholder', 'Filter item name...')} 
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full px-3 py-1.5 text-xs rounded-xl border border-gray-200 outline-none focus:border-indigo-500" 
+            />
+          </div>
         </div>
       </div>
       

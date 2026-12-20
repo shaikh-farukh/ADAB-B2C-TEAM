@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { sellerApi } from '../api/sellerApi';
+import { initiateRazorpayPayment } from '../utils/razorpayCheckout';
 import { useTranslation } from '../context/LanguageContext';
 
 function SettlementDetailModal({ settlement, onClose }) {
@@ -129,6 +130,41 @@ function SettlementDetailModal({ settlement, onClose }) {
   );
 }
 
+const PAGE_SIZE = 10;
+
+function PaginationBar({ page, totalItems, onPageChange }) {
+  const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
+  if (totalItems <= PAGE_SIZE) return null;
+  return (
+    <div className="flex items-center justify-between pt-3 border-t border-gray-100 text-xs text-gray-500">
+      <span>
+        Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, totalItems)} of {totalItems}
+      </span>
+      <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => onPageChange(Math.max(1, page - 1))}
+          disabled={page <= 1}
+          className="px-2.5 py-1 rounded-lg border border-gray-200 bg-white font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-40 cursor-pointer"
+        >
+          Prev
+        </button>
+        <span className="px-2 font-semibold text-gray-700">
+          {page} / {totalPages}
+        </span>
+        <button
+          type="button"
+          onClick={() => onPageChange(Math.min(totalPages, page + 1))}
+          disabled={page >= totalPages}
+          className="px-2.5 py-1 rounded-lg border border-gray-200 bg-white font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-40 cursor-pointer"
+        >
+          Next
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function FinancePage() {
   const { t } = useTranslation();
   const [finance, setFinance] = useState({
@@ -204,8 +240,20 @@ export default function FinancePage() {
     }
   };
 
+  const [razorpayTxns, setRazorpayTxns] = useState([]);
+  const [txPage, setTxPage] = useState(1);
+  const [stlPage, setStlPage] = useState(1);
+  const [khataPage, setKhataPage] = useState(1);
+  const [rzpPage, setRzpPage] = useState(1);
+
   useEffect(() => {
     loadFinanceData(true);
+    sellerApi.getRazorpayTransactions()
+      .then((res) => {
+        const rows = res?.data?.data || res?.data || [];
+        if (Array.isArray(rows)) setRazorpayTxns(rows);
+      })
+      .catch(() => {});
   }, []);
 
   const handleWithdraw = async () => {
@@ -235,7 +283,21 @@ export default function FinancePage() {
     setPayingKhataId(item.id);
     setError(null);
     try {
+      if (Number(item.you_owe || 0) > 0) {
+        await initiateRazorpayPayment({
+          amount: Number(item.you_owe),
+          contextType: 'CREDIT_REPAYMENT',
+          description: `B2B Credit Khata (${item.po_number || item.id})`,
+          receipt: String(item.po_number || item.id)
+        });
+      }
       await sellerApi.payKhataOrder(item.id);
+      sellerApi.getRazorpayTransactions()
+        .then((res) => {
+          const rows = res?.data?.data || res?.data || [];
+          if (Array.isArray(rows)) setRazorpayTxns(rows);
+        })
+        .catch(() => {});
       setKhataList(prev =>
         prev.map(k => (k.id === item.id ? { ...k, you_owe: 0, status: 'PAID', payment_terms: 'ADVANCE_UPI' } : k))
       );
@@ -426,7 +488,7 @@ export default function FinancePage() {
                   </td>
                 </tr>
               ) : (
-                transactions.map((tx) => (
+                transactions.slice((txPage - 1) * PAGE_SIZE, txPage * PAGE_SIZE).map((tx) => (
                   <tr key={tx.id} className="hover:bg-gray-50 transition text-xs">
                     <td className="px-4 py-3 font-bold text-gray-900">{tx.order_number}</td>
                     <td className="px-4 py-3 text-gray-500">{formatDate(tx.created_at)}</td>
@@ -476,6 +538,7 @@ export default function FinancePage() {
               )}
             </tbody>
           </table>
+          <PaginationBar page={txPage} totalItems={transactions.length} onPageChange={setTxPage} />
         </div>
       )}
 
@@ -515,7 +578,7 @@ export default function FinancePage() {
                   </td>
                 </tr>
               ) : (
-                settlements.map((stl) => (
+                settlements.slice((stlPage - 1) * PAGE_SIZE, stlPage * PAGE_SIZE).map((stl) => (
                   <tr key={stl.id} className="hover:bg-gray-50 transition text-xs">
                     <td className="px-4 py-3 font-bold text-gray-900">{stl.settlement_cycle}</td>
                     <td className="px-4 py-3 text-gray-500">{formatDate(stl.settled_at || stl.created_at)}</td>
@@ -548,6 +611,7 @@ export default function FinancePage() {
               )}
             </tbody>
           </table>
+          <PaginationBar page={stlPage} totalItems={settlements.length} onPageChange={setStlPage} />
         </div>
       )}
 
@@ -588,7 +652,7 @@ export default function FinancePage() {
                   </td>
                 </tr>
               ) : (
-                khataList.map((k, idx) => (
+                khataList.slice((khataPage - 1) * PAGE_SIZE, khataPage * PAGE_SIZE).map((k, idx) => (
                   <tr key={k.id || idx} className="hover:bg-gray-50 transition text-xs">
                     <td className="px-4 py-3 font-bold text-gray-900">{k.po_number || '—'}</td>
                     <td className="px-4 py-3 font-semibold text-gray-800">{k.store}</td>
@@ -630,6 +694,7 @@ export default function FinancePage() {
               )}
             </tbody>
           </table>
+          <PaginationBar page={khataPage} totalItems={khataList.length} onPageChange={setKhataPage} />
         </div>
       )}
 
@@ -639,6 +704,93 @@ export default function FinancePage() {
           onClose={() => setSelectedSettlement(null)}
         />
       )}
+
+      {/* Production-Grade Razorpay & Stock Purchase Ledger */}
+      <div className="card p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-extrabold text-gray-900">Razorpay &amp; Stock Purchase Ledger</h2>
+            <p className="text-xs text-gray-500">All UPI / Card gateway transactions across Bill Counter, Nearby Kirana, Partner Brands &amp; FMCG Catalog</p>
+          </div>
+          <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+            {razorpayTxns.length} Transactions
+          </span>
+        </div>
+
+        {razorpayTxns.length === 0 ? (
+          <div className="text-xs text-gray-400 py-6 text-center border border-dashed border-gray-200 rounded-xl">
+            No Razorpay transactions recorded yet.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-gray-200 text-gray-500 uppercase tracking-wider text-[11px]">
+                  <th className="py-2 pr-3">Date</th>
+                  <th className="py-2 pr-3">Source</th>
+                  <th className="py-2 pr-3">Method</th>
+                  <th className="py-2 pr-3">Razorpay Payment ID</th>
+                  <th className="py-2 pr-3 text-right">Amount</th>
+                  <th className="py-2 pr-3">Status</th>
+                  <th className="py-2 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {razorpayTxns.slice((rzpPage - 1) * PAGE_SIZE, rzpPage * PAGE_SIZE).map((tx) => {
+                  const isDebit = tx.context_type === 'PURCHASE_CART' || tx.context_type === 'CATALOG_RESTOCK';
+                  return (
+                    <tr key={tx.id} className="hover:bg-gray-50/70">
+                      <td className="py-2.5 pr-3 text-gray-600 whitespace-nowrap">
+                        {tx.created_at ? new Date(tx.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—'}
+                      </td>
+                      <td className="py-2.5 pr-3 font-semibold text-gray-800">
+                        {tx.context_type === 'POS_BILL' ? 'Bill Counter (POS)' : tx.context_type === 'CATALOG_RESTOCK' ? 'National FMCG' : 'Purchase Cart'}
+                      </td>
+                      <td className="py-2.5 pr-3 uppercase text-gray-600 font-medium">
+                        {tx.payment_method || 'razorpay'}
+                      </td>
+                      <td className="py-2.5 pr-3 font-mono text-[11px] text-gray-500">
+                        {tx.razorpay_payment_id || tx.razorpay_order_id}
+                      </td>
+                      <td className={`py-2.5 pr-3 text-right font-bold ${isDebit ? 'text-rose-600' : 'text-emerald-600'}`}>
+                        {isDebit ? '-' : '+'}₹{Number(tx.amount_rupees || 0).toLocaleString('en-IN')}
+                      </td>
+                      <td className="py-2.5 pr-3">
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          tx.status === 'CAPTURED'
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : tx.status === 'FAILED'
+                              ? 'bg-red-50 text-red-700 border border-red-200'
+                              : 'bg-amber-50 text-amber-700 border border-amber-200'
+                        }`}>
+                          {tx.status}
+                        </span>
+                      </td>
+                      <td className="py-2.5 text-right">
+                        {tx.status === 'FAILED' ? (
+                          <span className="text-gray-400 text-[11px]">—</span>
+                        ) : (
+                          <Link
+                            to={
+                              tx.context_type === 'POS_BILL'
+                                ? '/pos'
+                                : `/partner${Array.isArray(tx.reference_ids) && tx.reference_ids[0] ? `?orderId=${tx.reference_ids[0]}` : ''}`
+                            }
+                            className="text-indigo-600 hover:text-indigo-800 font-bold"
+                          >
+                            View →
+                          </Link>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <PaginationBar page={rzpPage} totalItems={razorpayTxns.length} onPageChange={setRzpPage} />
+          </div>
+        )}
+      </div>
 
       {toastMessage && (
         <div className="fixed bottom-6 right-6 z-50 bg-gray-900/95 backdrop-blur-md text-white px-4 py-3 rounded-xl shadow-xl text-xs font-semibold flex items-center gap-2.5 transition-all border border-gray-700">

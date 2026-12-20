@@ -1173,7 +1173,16 @@ export default function PartnerPage() {
                     </td>
 
                     {/* Action */}
-                    <td className="px-4 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
+                    <td className="px-4 py-3.5 text-right flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+                      {status === 'IN_TRANSIT' && (
+                        <button
+                          type="button"
+                          onClick={() => updateStatus(order.id, 'DELIVERED')}
+                          className="px-2.5 py-1.5 rounded-lg text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition"
+                        >
+                          Confirm Delivery
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => setSelectedOrder(order)}

@@ -31,13 +31,13 @@ export function usePOS() {
 
   const clearCart = () => setCart([]);
 
-  const checkout = async (paymentMethod = 'cash', customerPhone = '') => {
+  const checkout = async (paymentMethod = 'cash', customerPhone = '', paymentDetails = {}) => {
     if (cart.length === 0) return null;
     
     try {
       setIsProcessing(true);
       setError(null);
-      const response = await sellerApi.checkoutPOS(cart, paymentMethod, customerPhone);
+      const response = await sellerApi.checkoutPOS(cart, paymentMethod, customerPhone, paymentDetails);
       const saleResult = response?.data || response;
       setLastReceipt(saleResult);
       clearCart();

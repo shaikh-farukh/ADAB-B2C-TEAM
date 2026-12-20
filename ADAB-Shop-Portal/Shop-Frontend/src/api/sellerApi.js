@@ -25,8 +25,8 @@ export const sellerApi = {
     ),
 
   // POS Domain
-  checkoutPOS: (cart, paymentMethod, customerPhone) =>
-    apiClient.post('/pos/checkout-sale', { cart, paymentMethod, customerPhone }),
+  checkoutPOS: (cart, paymentMethod, customerPhone, paymentDetails = {}) =>
+    apiClient.post('/pos/checkout-sale', { cart, paymentMethod, customerPhone, ...paymentDetails }),
 
   // Returns Domain
   getReturns: (config) => apiClient.get('/returns', config),
@@ -132,7 +132,13 @@ export const sellerApi = {
   updateCreditGiveTerms: (data) =>
     apiClient.put('/credit-terms/give', data, buildIdempotencyHeaders('credit-give')),
   updateCreditBuyLimits: (data) =>
-    apiClient.put('/credit-terms/buy', data, buildIdempotencyHeaders('credit-buy'))
+    apiClient.put('/credit-terms/buy', data, buildIdempotencyHeaders('credit-buy')),
+
+  // Razorpay Payment Gateway
+  createRazorpayOrder: (data) => apiClient.post('/payments/razorpay/create-order', data),
+  verifyRazorpayPayment: (data) => apiClient.post('/payments/razorpay/verify', data),
+  reportRazorpayFailure: (data) => apiClient.post('/payments/razorpay/failure', data),
+  getRazorpayTransactions: () => apiClient.get('/payments/razorpay/transactions')
 };
 
 

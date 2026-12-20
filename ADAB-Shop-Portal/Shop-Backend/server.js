@@ -7,11 +7,11 @@ dotenv.config({ path: path.join(__dirname, '.env') });
 const pool = require('./db');
 
 const app = express();
-const PORT = process.env.PORT || 5003; 
+const PORT = process.env.PORT || 5003;
 
 // Middleware
-app.use(cors()); 
-app.use(express.json()); 
+app.use(cors());
+app.use(express.json());
 
 const rateLimit = require('express-rate-limit');
 const apiLimiter = rateLimit({
@@ -26,6 +26,7 @@ const sellerRoutes = require('./src/routes/seller');
 const listingRoutes = require('./src/routes/listing');
 const marketingRoutes = require('./src/routes/marketing');
 const pricingRoutes = require('./src/routes/pricing');
+const paymentsRoutes = require('./src/routes/payments');
 const assistantRoutes = require('./src/routes/assistant');
 const catalogRoutes = require('./src/routes/catalog');
 
@@ -41,16 +42,16 @@ setupSwagger(app);
 app.get('/api/health', async (req, res) => {
   try {
     const result = await pool.query('SELECT NOW() as db_time');
-    res.json({ 
-      status: 'ok', 
-      service: 'ADAB-Shop-Portal Backend', 
-      db_time: result.rows[0].db_time 
+    res.json({
+      status: 'ok',
+      service: 'ADAB-Shop-Portal Backend',
+      db_time: result.rows[0].db_time
     });
   } catch (err) {
-    res.status(500).json({ 
-      status: 'error', 
-      message: 'Database connection failed', 
-      error: err.message 
+    res.status(500).json({
+      status: 'error',
+      message: 'Database connection failed',
+      error: err.message
     });
   }
 });
@@ -60,6 +61,7 @@ app.use('/api/v1/shop/catalog', catalogRoutes);
 app.use('/api/v1/seller/catalog', catalogRoutes);
 app.use(['/api/v1/seller/listings', '/api/v1/seller/inventory'], listingRoutes);
 app.use('/api/v1/seller/pricing', pricingRoutes);
+app.use('/api/v1/seller/payments', paymentsRoutes);
 app.use('/api/v1/seller', sellerRoutes);
 app.use('/api/v1/seller', marketingRoutes);
 app.use('/api/v1/seller/marketing', marketingRoutes);
@@ -317,7 +319,7 @@ io.on('connection', (clientSocket) => {
       const newMsg = await sellerService.sendThreadMessage(authUserId, threadId, {
         content: content
       });
-      
+
       // Broadcast back to the seller's room (so other tabs sync)
       io.to(authUserId).emit('receive_message', newMsg);
     } catch (err) {
@@ -338,4 +340,4 @@ io.on('connection', (clientSocket) => {
   clientSocket.on('disconnect', () => {
     console.log('Client disconnected:', clientSocket.id);
   });
-});
+});

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { sellerApi } from '../api/sellerApi';
+import { initiateRazorpayPayment } from '../utils/razorpayCheckout';
 import { useTranslation } from '../context/LanguageContext';
 
 export default function BuyCartPage() {
@@ -145,6 +146,16 @@ export default function BuyCartPage() {
       const normalizedTerms = isCredit ? 'CREDIT_14D' : 'ADVANCE_UPI';
       const idempotencyKey = `b2b-po-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
 
+      let rzpDetails = {};
+      if (paymentMethod === 'upi' || paymentMethod === 'card') {
+        rzpDetails = await initiateRazorpayPayment({
+          amount: grandTotal,
+          contextType: 'PURCHASE_CART',
+          description: `ADAB Purchase Order (${cartItems.length} items)`,
+          receipt: idempotencyKey
+        });
+      }
+
       const payload = {
         idempotency_key: idempotencyKey,
         items: cartItems.map((item) => ({
@@ -160,10 +171,9 @@ export default function BuyCartPage() {
         payment_method: paymentMethod, // 'shop-credit' | 'adab-credit' | 'upi' | 'card'
         payment_details: {
           method: paymentMethod,
-          gateway: paymentMethod === 'upi' ? 'UPI_DIRECT' : paymentMethod === 'card' ? 'CARD_GATEWAY' : 'INTERNAL_CREDIT',
-          paid_at: new Date().toISOString()
-          // Note: When live Razorpay/UPI is integrated, gateway transaction IDs will be included here.
-          // Currently, they may be missing and the backend handles this gracefully without errors.
+          gateway: (paymentMethod === 'upi' || paymentMethod === 'card') ? 'RAZORPAY' : 'INTERNAL_CREDIT',
+          paid_at: new Date().toISOString(),
+          ...rzpDetails
         },
         delivery_method: deliveryMethod,
         delivery_fee: deliveryFee
@@ -182,7 +192,9 @@ export default function BuyCartPage() {
           ? 'UPI Instant Pay'
           : paymentMethod === 'card'
             ? 'Credit / Debit Card'
-            : '14 Days Net Credit'
+            : paymentMethod === 'cash'
+              ? 'Cash on Delivery / Pickup'
+              : '14 Days Net Credit'
       });
       showToast('Purchase Order placed successfully with partner stores!');
     } catch (err) {
@@ -519,6 +531,7 @@ export default function BuyCartPage() {
                     <option value="adab-credit">ADAB Credit Line (Pay ADAB in 14 Days)</option>
                     <option value="upi">Instant UPI / Bank Transfer Now</option>
                     <option value="card">Debit / Credit Card (Visa / Mastercard / Rupay)</option>
+                    <option value="cash">Cash on Delivery / Pickup</option>
                   </select>
                 </div>
 

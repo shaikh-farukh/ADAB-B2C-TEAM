@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { sellerApi } from '../api/sellerApi';
+import { initiateRazorpayPayment } from '../utils/razorpayCheckout';
 import useRestockCart from '../hooks/useRestockCart';
 import { useTranslation } from '../context/LanguageContext';
 
@@ -90,11 +91,21 @@ export default function CatalogCheckoutPage() {
         ? `${storeInfo.store_name}, ${editAddressLine.trim()}, Pincode: ${storeInfo.pincode}`
         : `${storeInfo.store_name}, ${storeInfo.address_line}, Pincode: ${storeInfo.pincode}`;
 
+      let rzpDetails = {};
+      if (paymentMethod === 'UPI' || paymentMethod === 'CARD') {
+        rzpDetails = await initiateRazorpayPayment({
+          amount: totalAmount,
+          contextType: 'CATALOG_RESTOCK',
+          description: `National FMCG Wholesale Restock (${cart.length} items)`
+        });
+      }
+
       const res = await sellerApi.bulkOrderRestockCases({
         items: itemsPayload,
         notes: driverNotes.trim() || 'Wholesale restock order via Amazon B2B Checkout',
         paymentMethod,
-        deliveryAddress
+        deliveryAddress,
+        ...rzpDetails
       });
 
       const orderData = res?.data?.data || res?.data;

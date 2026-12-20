@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { sellerApi } from '../api/sellerApi';
+import { initiateRazorpayPayment } from '../utils/razorpayCheckout';
 import { useSeller } from '../context/SellerContext';
 import { useTranslation } from '../context/LanguageContext';
 
@@ -591,10 +592,24 @@ export default function PartnerBrandsPage() {
     const order = confirmingOrder;
     try {
       setProcessingOrderId(order.id);
+      const terms = String(order.payment_terms || 'CREDIT_14D').toUpperCase();
+      const isOnlinePay = !terms.includes('CREDIT') && !terms.includes('CASH');
+      let rzpDetails = {};
+
+      if (isOnlinePay && Number(order.total_amount || 0) > 0) {
+        rzpDetails = await initiateRazorpayPayment({
+          amount: Number(order.total_amount),
+          contextType: 'PURCHASE_CART',
+          description: `Partner Brand Order #${order.po_number || order.id}`,
+          receipt: String(order.po_number || order.id)
+        });
+      }
+
       await sellerApi.confirmAndPayResaleOrder(order.id, {
-        payment_method: order.payment_terms || 'CREDIT_14D'
+        payment_method: order.payment_terms || 'CREDIT_14D',
+        ...rzpDetails
       });
-      showToast('Order confirmed! Product is now live in your store catalog with real stock.');
+      showToast('Payment & order confirmed! Product stock will activate upon delivery.');
       setConfirmingOrder(null);
       await loadData();
       setViewMode('resale');
@@ -748,7 +763,7 @@ export default function PartnerBrandsPage() {
         >
           <i className={`fa-solid fa-clipboard-check ${viewMode === 'requests' ? 'text-white' : 'text-teal-600'}`}></i>
           <span>{t('myStockRequests', 'Stock Requests')} ({myPurchaseOrders.length})</span>
-          {myPurchaseOrders.some((po) => po.status === 'APPROVED') && (
+          {myPurchaseOrders.some((po) => po.status === 'APPROVED' || (po.status === 'CONFIRMED' && po.payment_status === 'PENDING')) && (
             <span className="bg-emerald-500 text-white text-[10px] font-black px-1.5 py-0.2 rounded-full animate-pulse">
               Ready!
             </span>
@@ -1452,7 +1467,7 @@ export default function PartnerBrandsPage() {
                 <span>My Resale Authorization & Stock Requests</span>
               </h3>
               <p className="text-xs text-gray-500">
-                Track requests sent to Own Brand makers. Zero money is deducted until approved. Once approved, click "Pay & Activate" to instantly stock in your store catalog!
+                Track requests sent to Own Brand makers. Zero money is deducted until approved. Once approved, click "Pay & Confirm Order" to complete payment—stock activates upon delivery.
               </p>
             </div>
             <div className="flex items-center gap-2 self-start sm:self-auto">
@@ -1489,7 +1504,7 @@ export default function PartnerBrandsPage() {
             <div className="space-y-4">
               {myPurchaseOrders.map((po) => {
                 const isRequested = po.status === 'REQUESTED' || po.status === 'PENDING_APPROVAL';
-                const isApproved = po.status === 'APPROVED';
+                const isApproved = po.status === 'APPROVED' || (po.status === 'CONFIRMED' && po.payment_status === 'PENDING');
                 const isDeclined = po.status === 'DECLINED';
                 const isConfirmed = po.status === 'CONFIRMED' || po.status === 'COMPLETED' || po.status === 'PLACED';
                 const items = Array.isArray(po.items) ? po.items : [];
@@ -1533,7 +1548,7 @@ export default function PartnerBrandsPage() {
                         {isApproved && (
                           <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-950 border border-emerald-300 text-xs font-black flex items-center gap-1.5 shadow-sm animate-pulse">
                             <i className="fa-solid fa-circle-check text-emerald-600"></i>
-                            <span>Approved by Maker! Ready to Activate</span>
+                            <span>Approved by Maker! Ready for Payment</span>
                           </span>
                         )}
                         {isDeclined && (
@@ -1588,7 +1603,7 @@ export default function PartnerBrandsPage() {
                       <div>
                         <span>Payment Terms: </span>
                         <strong className="text-purple-800">
-                          {po.payment_terms === 'CREDIT_14D' ? '14-Day Free Kirana Credit' : (po.payment_terms === 'ADVANCE_UPI' ? 'Instant UPI / Bank' : (po.payment_terms || 'Credit'))}
+                          {po.payment_terms === 'CREDIT_14D' ? '14-Day Free Kirana Credit' : (po.payment_terms === 'ADVANCE_UPI' ? 'Instant UPI / Bank' : (po.payment_terms === 'CASH' ? 'Cash on Delivery' : (po.payment_terms || 'Credit')))}
                         </strong>
                         {po.notes && (
                           <span className="block text-[11px] text-gray-400 italic mt-0.5">
@@ -1627,7 +1642,7 @@ export default function PartnerBrandsPage() {
                             <i className="fa-solid fa-bolt"></i>
                           )}
                           <span>
-                            {po.payment_terms === 'CREDIT_14D' ? 'Activate on 14-Day Credit' : `Pay & Activate (₹${po.total_amount})`}
+                            {po.payment_terms === 'CREDIT_14D' ? 'Confirm on 14-Day Credit' : po.payment_terms === 'CASH' ? 'Confirm Order (Cash on Delivery)' : `Pay & Confirm Order (₹${po.total_amount})`}
                           </span>
                         </button>
                       </div>
@@ -2150,6 +2165,24 @@ export default function PartnerBrandsPage() {
                       <div className="text-[10px] text-gray-400">Pay upon approval</div>
                     </div>
                   </label>
+                  <label className={`p-2.5 rounded-xl border cursor-pointer flex items-center gap-2 transition ${
+                    paymentTerms === 'CASH'
+                      ? 'border-emerald-500 bg-emerald-50/50 text-emerald-950 font-bold'
+                      : 'border-gray-200 hover:bg-gray-50 text-gray-700'
+                  }`}>
+                    <input
+                      type="radio"
+                      name="payment_terms"
+                      value="CASH"
+                      checked={paymentTerms === 'CASH'}
+                      onChange={(e) => setPaymentTerms(e.target.value)}
+                      className="text-emerald-600"
+                    />
+                    <div>
+                      <div className="font-bold">Cash on Delivery</div>
+                      <div className="text-[10px] text-gray-400">Pay cash on delivery</div>
+                    </div>
+                  </label>
                 </div>
               </div>
 
@@ -2500,7 +2533,7 @@ export default function PartnerBrandsPage() {
                 </div>
                 <div>
                   <h3 className="font-black text-lg text-gray-900 leading-snug">
-                    Confirm Resale Stock & Activation
+                    Confirm Payment & Order
                   </h3>
                   <p className="text-xs text-gray-500">
                     Order #{confirmingOrder.po_number} · Authorized by Maker
@@ -2544,7 +2577,7 @@ export default function PartnerBrandsPage() {
               <div className="flex justify-between items-center text-gray-600 pt-1 border-t border-gray-200">
                 <span className="font-semibold">Payment Terms:</span>
                 <span className="font-black text-purple-900 bg-purple-50 px-2 py-0.5 rounded border border-purple-200">
-                  {confirmingOrder.payment_terms === 'CREDIT_14D' ? '14-Day Free Kirana Credit' : 'Instant UPI / Bank'}
+                  {confirmingOrder.payment_terms === 'CREDIT_14D' ? '14-Day Free Kirana Credit' : confirmingOrder.payment_terms === 'CASH' ? 'Cash on Delivery' : 'Instant UPI / Bank'}
                 </span>
               </div>
 
@@ -2560,10 +2593,10 @@ export default function PartnerBrandsPage() {
             <div className="p-3 bg-emerald-50 rounded-2xl border border-emerald-200 text-xs text-emerald-950 space-y-1">
               <div className="font-bold flex items-center gap-1.5 text-emerald-800">
                 <i className="fa-solid fa-circle-check text-emerald-600"></i>
-                <span>Instant Auto-Publish to Store Catalog</span>
+                <span>Stock Activates Upon Delivery</span>
               </div>
               <p className="text-[11px] text-emerald-700 leading-relaxed">
-                Upon confirmation, this product will be <strong>automatically published</strong> in your catalog with real stock. In accordance with platform policy, it is locked to retail consumers only (<code className="text-emerald-800 font-bold">wholesale_price = NULL</code>).
+                Upon payment confirmation, your order will be dispatched by the Brand Manufacturer and stock will be added to your catalog once delivered.
               </p>
             </div>
 
