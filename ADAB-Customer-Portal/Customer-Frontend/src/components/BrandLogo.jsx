@@ -21,10 +21,10 @@ export default function BrandLogo({
     return (
       <span
         className={`inline-flex items-center gap-2 font-extrabold tracking-tight ${
-          variant === 'onDark' ? 'text-white' : 'text-[#064E3B]'
+          variant === 'onDark' ? 'text-white' : 'text-brand-900'
         } ${className}`}
       >
-        <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-[#047857] to-[#10B981] text-sm font-black text-white">
+        <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-brand-800 to-brand-500 text-sm font-black text-white">
           A
         </span>
         {variant !== 'mark' && <span>ADAB</span>}

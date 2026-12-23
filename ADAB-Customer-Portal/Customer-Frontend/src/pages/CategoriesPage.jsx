@@ -4,7 +4,6 @@ import { api } from '../api/api';
 import { getCategoryImage, getCategoryStyle } from '../utils/categoryHelper';
 import {
   AlertCircle,
-  Sparkles,
   ChevronRight,
   ArrowUpRight,
   Layers,
@@ -168,38 +167,36 @@ export default function CategoriesPage({ onNavigate }) {
   const level2Categories = Array.isArray(selectedCategory?.children) ? selectedCategory.children : [];
 
   return (
-    <div className="animate-fade-in pb-4 md:pb-2 space-y-5">
-      {/* Category Explorer Hero Banner */}
-      <div className="app-header rounded-3xl p-5 sm:p-7 text-white relative overflow-hidden shadow-md">
-        <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-white/5 -skew-x-12 pointer-events-none"></div>
-        <div className="absolute -right-8 -bottom-8 w-40 h-40 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
-
-        <div className="relative z-10 max-w-2xl">
-          <div className="inline-flex items-center gap-1.5 glass px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider mb-2 shadow-xs">
-            <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-            <span>Interactive Department Directory</span>
+    <div className="animate-fade-in pb-4 md:pb-2 space-y-4">
+      {/* Compact Category Intro Strip (no duplicate H1 or repeated ETA) */}
+      <div className="hero-mesh-emerald rounded-2xl p-4 sm:p-6 text-white relative overflow-hidden shadow-card">
+        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-brand-300">
+              All Departments
+            </span>
+            <h2 className="text-lg sm:text-2xl font-extrabold tracking-tight leading-tight">
+              Browse by Category
+            </h2>
+            <p className="text-xs sm:text-sm text-brand-100 mt-0.5">
+              {categoriesLoaded
+                ? `${categories.length} departments from verified neighbourhood stores`
+                : 'Loading departments across local stores...'}
+            </p>
           </div>
-          <h1 className="text-xl sm:text-3xl font-black tracking-tight">
-            Shop by Category
-          </h1>
-          <p className="text-xs sm:text-sm text-emerald-100 mt-1 font-medium leading-relaxed">
-            {categoriesLoaded
-              ? `Browse ${categories.length} departments and their subcategories with express 14–45 minute delivery.`
-              : 'Loading departments across local neighbourhood stores with express 14–45 minute delivery.'}
-          </p>
         </div>
       </div>
 
-      {/* Blinkit / Flipkart Style Split View (Works on both mobile and desktop) */}
-      <div className="grid grid-cols-[96px_1fr] sm:grid-cols-[200px_1fr] md:grid-cols-12 gap-3 sm:gap-5 items-start">
+      {/* Split View: fixed mobile rail with zero overflow + desktop sidebar */}
+      <div className="grid grid-cols-[88px_minmax(0,1fr)] sm:grid-cols-[200px_minmax(0,1fr)] md:grid-cols-12 gap-2.5 sm:gap-5 items-start">
         {/* Left Sidebar: Parent Categories */}
         <aside
           aria-label="Parent categories"
-          className="md:col-span-4 lg:col-span-3 bg-white border border-gray-200/80 rounded-2xl sm:rounded-3xl p-1.5 sm:p-3 shadow-xs sticky top-14 min-[900px]:top-28 max-h-[calc(100dvh-136px)] overflow-y-auto"
+          className="md:col-span-4 lg:col-span-3 bg-white border border-slate-200/90 rounded-2xl p-1 sm:p-3 shadow-card sticky top-[104px] min-[900px]:top-[158px] max-h-[calc(100dvh-180px)] overflow-y-auto overflow-x-hidden hide-scroll"
         >
-          <div className="hidden sm:flex px-3 py-2 items-center justify-between border-b border-gray-100 mb-2">
-            <span className="text-xs font-black uppercase tracking-wider text-gray-500 flex items-center gap-1.5">
-              <Layers className="w-3.5 h-3.5 text-emerald-600" />
+          <div className="hidden sm:flex px-3 py-2 items-center justify-between border-b border-slate-100 mb-2">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+              <Layers className="w-3.5 h-3.5 text-brand-700" />
               Categories {categoriesLoaded ? `(${categories.length})` : ''}
             </span>
           </div>
@@ -208,11 +205,11 @@ export default function CategoriesPage({ onNavigate }) {
             {loadingCategories ? (
               <div className="space-y-2 p-1">
                 {[1, 2, 3, 4, 5, 6].map(n => (
-                  <div key={n} className="h-14 sm:h-12 bg-gray-100 rounded-2xl animate-pulse"></div>
+                  <div key={n} className="h-14 sm:h-12 bg-slate-100 rounded-xl animate-pulse"></div>
                 ))}
               </div>
             ) : categoriesError ? (
-              <div className="p-2.5 sm:p-3 bg-red-50 border border-red-200 rounded-2xl text-[11px] sm:text-xs text-red-700 space-y-2">
+              <div className="p-2 sm:p-3 bg-red-50 border border-red-200 rounded-xl text-[10px] sm:text-xs text-red-700 space-y-2">
                 <div className="flex items-center gap-1.5 font-medium">
                   <AlertCircle className="w-4 h-4 shrink-0" />
                   <span>{categoriesError}</span>
@@ -221,7 +218,7 @@ export default function CategoriesPage({ onNavigate }) {
                   type="button"
                   disabled={loadingCategories}
                   onClick={() => fetchCategories(true)}
-                  className="px-2.5 py-1.5 bg-white border border-red-200 rounded-xl font-bold text-red-800 hover:bg-red-100 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                  className="px-2.5 py-1.5 bg-white border border-red-200 rounded-lg font-bold text-red-800 hover:bg-red-100 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
                 >
                   <RefreshCw className={`w-3 h-3 ${loadingCategories ? 'animate-spin' : ''}`} /> Retry
                 </button>
@@ -235,22 +232,22 @@ export default function CategoriesPage({ onNavigate }) {
                     type="button"
                     aria-pressed={isSelected}
                     onClick={() => handleSelectCategory(cat)}
-                    className={`w-full flex flex-col sm:flex-row items-center sm:justify-between gap-1 sm:gap-2.5 px-1.5 py-2.5 sm:px-3 sm:py-2.5 rounded-xl sm:rounded-2xl font-bold text-[10px] sm:text-xs text-center sm:text-left transition-all cursor-pointer border-l-4 ${
+                    className={`w-full overflow-hidden flex flex-col sm:flex-row items-center sm:justify-between gap-1 sm:gap-2.5 px-1 py-2 sm:px-3 sm:py-2.5 rounded-xl font-semibold text-[10px] sm:text-xs text-center sm:text-left transition-all cursor-pointer border-l-[3px] ${
                       isSelected
-                        ? 'bg-emerald-50 text-emerald-900 border-emerald-700 shadow-xs'
-                        : 'border-transparent text-gray-700 hover:bg-gray-100/80 hover:text-gray-900'
+                        ? 'bg-brand-50 text-brand-900 border-brand-700 shadow-2xs'
+                        : 'border-transparent text-slate-700 hover:bg-slate-50 hover:text-slate-900'
                     }`}
                   >
-                    <div className="flex flex-col sm:flex-row items-center gap-1.5 sm:gap-2.5 min-w-0 w-full">
+                    <div className="flex flex-col sm:flex-row items-center gap-1 sm:gap-2.5 min-w-0 w-full">
                       <CategoryThumb
                         cat={cat}
-                        className="w-10 h-10 sm:w-9 sm:h-9"
-                        textClassName="text-lg sm:text-base"
+                        className="w-9 h-9 shrink-0"
+                        textClassName="text-base"
                         rounded="rounded-xl"
                       />
-                      <span className="line-clamp-2 sm:truncate leading-tight">{cat.name}</span>
+                      <span className="w-full line-clamp-2 sm:truncate leading-tight break-words hyphens-auto">{cat.name}</span>
                     </div>
-                    <ChevronRight className={`hidden sm:block w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-emerald-700' : 'text-gray-400'}`} />
+                    <ChevronRight className={`hidden sm:block w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-brand-700' : 'text-slate-400'}`} />
                   </button>
                 );
               })
@@ -286,10 +283,11 @@ export default function CategoriesPage({ onNavigate }) {
                 <button
                   type="button"
                   onClick={() => openCategoryBrowse(selectedCategory)}
-                  className="inline-flex items-center justify-center gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2 rounded-xl sm:rounded-2xl text-xs font-bold transition-colors cursor-pointer self-start sm:self-auto shrink-0 shadow-xs"
+                  className="inline-flex items-center justify-center gap-1.5 bg-brand-700 hover:bg-brand-800 text-white px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer self-start sm:self-auto shrink-0 whitespace-nowrap shadow-xs"
                 >
-                  <span>View All in {selectedCategory.name}</span>
-                  <ArrowUpRight className="w-3.5 h-3.5" />
+                  <span className="sm:hidden">View all</span>
+                  <span className="hidden sm:inline">View All in {selectedCategory.name}</span>
+                  <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
                 </button>
               </div>
 

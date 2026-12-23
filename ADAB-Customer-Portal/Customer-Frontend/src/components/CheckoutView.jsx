@@ -6,6 +6,7 @@ import { openRazorpayCheckout } from '../utils/razorpay';
 import { detectCardBrand, detectCardIssuer } from '../utils/cardDetector';
 import { clearAccountCache } from '../pages/AccountPage';
 
+import Icon from './ui/Icon';
 /**
  * Checkout Screen Component (sec-checkout)
  * Matches unified-customer-portal-demo.html
@@ -1153,7 +1154,7 @@ export default function CheckoutView({
     if (l === 'work' || l === 'office') {
       return (
         <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-blue-100 text-blue-700 border border-blue-200 inline-flex items-center gap-1">
-          <i className="fa-solid fa-briefcase text-[9px]"></i>
+          <Icon name="briefcase" className="text-[9px]" />
           <span>Work</span>
         </span>
       );
@@ -1161,14 +1162,14 @@ export default function CheckoutView({
     if (l === 'other') {
       return (
         <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-purple-100 text-purple-700 border border-purple-200 inline-flex items-center gap-1">
-          <i className="fa-solid fa-location-dot text-[9px]"></i>
+          <Icon name="location-dot" className="text-[9px]" />
           <span>Other</span>
         </span>
       );
     }
     return (
       <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200 inline-flex items-center gap-1">
-        <i className="fa-solid fa-house text-[9px]"></i>
+        <Icon name="house" className="text-[9px]" />
         <span>Home</span>
       </span>
     );
@@ -1178,7 +1179,7 @@ export default function CheckoutView({
     <div id="sec-checkout" className="w-full pb-2 sm:pb-3">
       {errorMessage && (
         <div className="mb-4 p-3.5 bg-red-50 border border-red-200 text-red-700 text-xs rounded-2xl flex items-center gap-2">
-          <i className="fa-solid fa-triangle-exclamation text-base shrink-0"></i>
+          <Icon name="triangle-exclamation" className="text-base shrink-0" />
           <span>{errorMessage}</span>
         </div>
       )}
@@ -1193,7 +1194,7 @@ export default function CheckoutView({
           <div className="bg-white rounded-3xl p-5 border border-gray-100 shadow-sm space-y-3.5">
             <div className="flex justify-between items-center pb-2.5 border-b border-gray-100">
               <div className="font-extrabold text-sm sm:text-base text-gray-900 flex items-center gap-2">
-                <i className="fa-solid fa-location-dot text-brand-coral"></i>
+                <Icon name="location-dot" className="text-brand-coral" />
                 <span>Delivery Destination</span>
               </div>
               {savedAddresses.length > 0 ? (
@@ -1206,7 +1207,7 @@ export default function CheckoutView({
                   className="text-xs font-bold text-emerald-700 hover:text-emerald-900 cursor-pointer flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 transition"
                 >
                   <span>Change Address</span>
-                  <i className="fa-solid fa-chevron-right text-[10px]"></i>
+                  <Icon name="chevron-right" className="text-[10px]" />
                 </button>
               ) : (
                 <button
@@ -1214,7 +1215,7 @@ export default function CheckoutView({
                   onClick={handleOpenAddAddress}
                   className="text-xs font-bold text-brand-green hover:underline cursor-pointer flex items-center gap-1"
                 >
-                  <i className="fa-solid fa-plus text-[10px]"></i>
+                  <Icon name="plus" className="text-[10px]" />
                   <span>Add Address</span>
                 </button>
               )}
@@ -1275,7 +1276,7 @@ export default function CheckoutView({
                     {address.landmark ? `, Near ${address.landmark}` : ''}, {address.city} {address.pincode}
                   </div>
                   <div className="text-xs text-gray-500 mt-1 flex items-center gap-1.5 font-medium">
-                    <i className="fa-solid fa-phone text-[10px] text-gray-400"></i>
+                    <Icon name="phone" className="text-[10px] text-gray-400" />
                     <span>{address.phone}</span>
                   </div>
                 </div>
@@ -1291,7 +1292,7 @@ export default function CheckoutView({
                   onClick={handleOpenAddAddress}
                   className="px-4 py-2 bg-emerald-700 text-white rounded-xl text-xs font-bold hover:bg-emerald-800 transition cursor-pointer inline-flex items-center gap-1.5 shadow-sm"
                 >
-                  <i className="fa-solid fa-plus text-xs"></i>
+                  <Icon name="plus" className="text-xs" />
                   <span>Add Delivery Address</span>
                 </button>
               </div>
@@ -1304,11 +1305,11 @@ export default function CheckoutView({
                   <div className="w-4 h-4 rounded-full border-2 border-emerald-500 border-t-transparent animate-spin shrink-0"></div>
                 ) : serviceability?.is_serviceable ? (
                   <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center text-[10px] shrink-0">
-                    <i className="fa-solid fa-circle-check"></i>
+                    <Icon name="circle-check" />
                   </span>
                 ) : (
                   <span className="w-5 h-5 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center text-[10px] shrink-0">
-                    <i className="fa-solid fa-triangle-exclamation"></i>
+                    <Icon name="triangle-exclamation" />
                   </span>
                 )}
                 <div className="text-xs text-gray-700 flex items-center gap-1.5 flex-wrap">
@@ -1368,13 +1369,11 @@ export default function CheckoutView({
                         : 'bg-amber-50 text-amber-900 border border-amber-200'
                     }`}
                   >
-                    <i
-                      className={`mt-0.5 text-xs ${
+                    <Icon name={`mt-0.5 text-xs ${
                         customPincodeResult.is_serviceable
                           ? 'fa-solid fa-circle-check text-emerald-600'
                           : 'fa-solid fa-triangle-exclamation text-amber-600'
-                      }`}
-                    ></i>
+                      }`} />
                     <div className="flex-1">
                       <div className="font-extrabold">
                         {customPincodeResult.is_serviceable
@@ -1404,14 +1403,14 @@ export default function CheckoutView({
                 </div>
                 {loadingPreview && (
                   <span className="text-xs text-gray-400 flex items-center gap-1 font-normal">
-                    <i className="fa-solid fa-spinner fa-spin text-emerald-600"></i> Calculating fees...
+                    <Icon name="spinner" className="animate-spin text-emerald-600" /> Calculating fees...
                   </span>
                 )}
               </div>
 
               {subtotal >= 499 && (
                 <div className="px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-bold flex items-center gap-2">
-                  <i className="fa-solid fa-gift text-brand-coral"></i>
+                  <Icon name="gift" className="text-brand-coral" />
                   <span>🎉 Free Delivery unlocked! Your order is over ₹499.</span>
                 </div>
               )}
@@ -1420,7 +1419,7 @@ export default function CheckoutView({
               <div className="pt-2 border-t border-gray-100 space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="font-extrabold text-xs sm:text-sm text-gray-900 flex items-center gap-1.5">
-                    <i className="fa-solid fa-calendar-days text-emerald-700"></i>
+                    <Icon name="calendar-days" className="text-emerald-700" />
                     <span>Available Time Slots</span>
                   </div>
                   <div className="flex gap-1 bg-gray-100 p-0.5 rounded-xl text-xs font-bold">
@@ -1479,7 +1478,7 @@ export default function CheckoutView({
                               <div className="font-extrabold text-xs text-gray-900 flex items-center gap-1.5">
                                 <span>{slot.label}</span>
                                 {isSelected && (
-                                  <i className="fa-solid fa-circle-check text-emerald-600 text-xs"></i>
+                                  <Icon name="circle-check" className="text-emerald-600 text-xs" />
                                 )}
                               </div>
                               <div className="text-[10px] text-gray-500 mt-0.5 flex items-center gap-2">
@@ -1512,7 +1511,7 @@ export default function CheckoutView({
 
                 {selectedSlot && (
                   <div className="p-2.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 flex items-center gap-2">
-                    <i className="fa-solid fa-truck-fast text-blue-600"></i>
+                    <Icon name="truck-fast" className="text-blue-600" />
                     <span>
                       Confirmed delivery window: <strong>{selectedSlot.date_label} ({selectedSlot.label})</strong>. Dispatch rider assigned at slot start.
                     </span>
@@ -1532,7 +1531,7 @@ export default function CheckoutView({
                 <span>Payment Method</span>
               </div>
               <span className="text-xs text-purple-700 font-bold flex items-center gap-1">
-                <i className="fa-solid fa-shield-halved"></i>
+                <Icon name="shield-halved" />
                 <span>100% Secure</span>
               </span>
             </div>
@@ -1547,13 +1546,11 @@ export default function CheckoutView({
                 }`}
               >
                 <div className="flex items-start gap-2.5">
-                  <i
-                    className={`fa-solid ${
+                  <Icon name={`fa-solid ${
                       paymentNotice.type === 'warning'
                         ? 'fa-triangle-exclamation text-amber-600'
                         : 'fa-circle-info text-blue-600'
-                    } text-base mt-0.5 shrink-0`}
-                  ></i>
+                    } text-base mt-0.5 shrink-0`} />
                   <div>
                     <div className="font-black">
                       {paymentNotice.type === 'warning' ? 'Payment Not Completed' : 'Payment Status'}
@@ -1568,7 +1565,7 @@ export default function CheckoutView({
                   onClick={() => setPaymentNotice(null)}
                   className="text-gray-400 hover:text-gray-700 text-xs cursor-pointer p-1"
                 >
-                  <i className="fa-solid fa-xmark"></i>
+                  <Icon name="xmark" />
                 </button>
               </div>
             )}
@@ -1586,7 +1583,7 @@ export default function CheckoutView({
                 }`}
               >
                 <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center text-lg shrink-0">
-                  <i className="fa-solid fa-globe"></i>
+                  <Icon name="globe" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="text-gray-900 font-extrabold flex items-center gap-1.5">
@@ -1612,7 +1609,7 @@ export default function CheckoutView({
                 }`}
               >
                 <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-lg shrink-0">
-                  <i className="fa-solid fa-money-bill-wave"></i>
+                  <Icon name="money-bill-wave" />
                 </div>
                 <div>
                   <div className="text-gray-900 font-extrabold">Cash on Delivery</div>
@@ -1640,7 +1637,7 @@ export default function CheckoutView({
                     </div>
                   </div>
                   <div className="flex items-center gap-2 text-[10px] text-gray-600 font-bold bg-gray-50 px-2.5 py-1 rounded-xl border border-gray-200">
-                    <i className="fa-solid fa-shield-halved text-emerald-600"></i>
+                    <Icon name="shield-halved" className="text-emerald-600" />
                     <span>PCI-DSS Level 1 · 256-bit SSL</span>
                   </div>
                 </div>
@@ -1660,7 +1657,7 @@ export default function CheckoutView({
                     <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-base shrink-0 transition ${
                       selectedOnlineChannel === 'upi' ? 'bg-emerald-600 text-white shadow-xs' : 'bg-emerald-50 text-emerald-700'
                     }`}>
-                      <i className="fa-solid fa-qrcode"></i>
+                      <Icon name="qrcode" />
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="text-xs font-black text-gray-900 flex items-center justify-between">
@@ -1672,7 +1669,7 @@ export default function CheckoutView({
                       </div>
                       <div className="mt-2 text-[10px] font-extrabold text-emerald-700 flex items-center gap-1 group-hover:underline">
                         <span>Pay with UPI via Razorpay</span>
-                        <i className="fa-solid fa-arrow-right text-[9px]"></i>
+                        <Icon name="arrow-right" className="text-[9px]" />
                       </div>
                     </div>
                   </button>
@@ -1690,7 +1687,7 @@ export default function CheckoutView({
                     <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-base shrink-0 transition ${
                       selectedOnlineChannel === 'card' ? 'bg-emerald-600 text-white shadow-xs' : 'bg-blue-50 text-blue-700'
                     }`}>
-                      <i className="fa-solid fa-credit-card"></i>
+                      <Icon name="credit-card" />
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="text-xs font-black text-gray-900 flex items-center justify-between">
@@ -1702,7 +1699,7 @@ export default function CheckoutView({
                       </div>
                       <div className="mt-2 text-[10px] font-extrabold text-emerald-700 flex items-center gap-1 group-hover:underline">
                         <span>Pay with Card via Razorpay</span>
-                        <i className="fa-solid fa-arrow-right text-[9px]"></i>
+                        <Icon name="arrow-right" className="text-[9px]" />
                       </div>
                     </div>
                   </button>
@@ -1720,7 +1717,7 @@ export default function CheckoutView({
                     <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-base shrink-0 transition ${
                       selectedOnlineChannel === 'netbanking' ? 'bg-emerald-600 text-white shadow-xs' : 'bg-purple-50 text-purple-700'
                     }`}>
-                      <i className="fa-solid fa-building-columns"></i>
+                      <Icon name="building-columns" />
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="text-xs font-black text-gray-900 flex items-center justify-between">
@@ -1732,7 +1729,7 @@ export default function CheckoutView({
                       </div>
                       <div className="mt-2 text-[10px] font-extrabold text-emerald-700 flex items-center gap-1 group-hover:underline">
                         <span>Pay via NetBanking (Razorpay)</span>
-                        <i className="fa-solid fa-arrow-right text-[9px]"></i>
+                        <Icon name="arrow-right" className="text-[9px]" />
                       </div>
                     </div>
                   </button>
@@ -1750,7 +1747,7 @@ export default function CheckoutView({
                     <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-base shrink-0 transition ${
                       selectedOnlineChannel === 'wallet' ? 'bg-emerald-600 text-white shadow-xs' : 'bg-amber-50 text-amber-700'
                     }`}>
-                      <i className="fa-solid fa-wallet"></i>
+                      <Icon name="wallet" />
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="text-xs font-black text-gray-900 flex items-center justify-between">
@@ -1762,7 +1759,7 @@ export default function CheckoutView({
                       </div>
                       <div className="mt-2 text-[10px] font-extrabold text-emerald-700 flex items-center gap-1 group-hover:underline">
                         <span>Pay with Wallet via Razorpay</span>
-                        <i className="fa-solid fa-arrow-right text-[9px]"></i>
+                        <Icon name="arrow-right" className="text-[9px]" />
                       </div>
                     </div>
                   </button>
@@ -1783,7 +1780,7 @@ export default function CheckoutView({
                               : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                           }`}
                         >
-                          <i className="fa-solid fa-credit-card text-[11px]"></i>
+                          <Icon name="credit-card" className="text-[11px]" />
                           <span>Saved Cards ({savedCards.length})</span>
                         </button>
 
@@ -1796,7 +1793,7 @@ export default function CheckoutView({
                               : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                           }`}
                         >
-                          <i className="fa-solid fa-plus text-[10px]"></i>
+                          <Icon name="plus" className="text-[10px]" />
                           <span>Add New Card</span>
                         </button>
                       </div>
@@ -1808,7 +1805,7 @@ export default function CheckoutView({
                         title="Open official Razorpay modal directly"
                       >
                         <span>Open Razorpay Modal</span>
-                        <i className="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                        <Icon name="arrow-up-right-from-square" className="text-[10px]" />
                       </button>
                     </div>
 
@@ -1820,7 +1817,7 @@ export default function CheckoutView({
                           : 'bg-red-50 text-red-700 border border-red-200'
                       }`}>
                         <div className="flex items-center gap-2">
-                          <i className={cardActionFeedback.type === 'success' ? 'fa-solid fa-circle-check text-emerald-600' : 'fa-solid fa-circle-exclamation text-red-600'}></i>
+                          <Icon name={cardActionFeedback.type === 'success' ? 'circle-check' : 'circle-exclamation'} className={cardActionFeedback.type === 'success' ? 'text-brand-600' : 'text-danger'} />
                           <span>{cardActionFeedback.text}</span>
                         </div>
                         <button
@@ -1839,7 +1836,7 @@ export default function CheckoutView({
                         {savedCards.length === 0 ? (
                           <div className="p-6 rounded-2xl bg-slate-50 border border-dashed border-slate-300 text-center space-y-3">
                             <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto text-lg">
-                              <i className="fa-solid fa-credit-card"></i>
+                              <Icon name="credit-card" />
                             </div>
                             <div>
                               <div className="text-xs font-black text-gray-900">Secure Card Payment via Razorpay</div>
@@ -1853,7 +1850,7 @@ export default function CheckoutView({
                               disabled={loading || paymentProcessing.isOpen}
                               className="mt-1 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition cursor-pointer inline-flex items-center gap-2 disabled:opacity-50"
                             >
-                              <i className="fa-solid fa-lock text-xs"></i>
+                              <Icon name="lock" className="text-xs" />
                               <span>Pay ₹{summary.grand_total || totalPayable} with Card via Razorpay</span>
                             </button>
                           </div>
@@ -1892,15 +1889,15 @@ export default function CheckoutView({
                                       />
                                       <div className="w-10 h-8 rounded-lg bg-gray-100 border border-gray-200 flex items-center justify-center shrink-0">
                                         {isVisa ? (
-                                          <i className="fa-brands fa-cc-visa text-blue-700 text-lg"></i>
+                                          <Icon name="cc-visa" className="text-blue-700 text-lg" />
                                         ) : isMaster ? (
-                                          <i className="fa-brands fa-cc-mastercard text-red-500 text-lg"></i>
+                                          <Icon name="cc-mastercard" className="text-red-500 text-lg" />
                                         ) : isRupay ? (
                                           <span className="text-[10px] font-black text-emerald-700 tracking-tighter">RuPay</span>
                                         ) : isAmex ? (
-                                          <i className="fa-brands fa-cc-amex text-sky-600 text-lg"></i>
+                                          <Icon name="cc-amex" className="text-sky-600 text-lg" />
                                         ) : (
-                                          <i className="fa-solid fa-credit-card text-gray-600 text-base"></i>
+                                          <Icon name="credit-card" className="text-gray-600 text-base" />
                                         )}
                                       </div>
                                       <div className="min-w-0">
@@ -1928,7 +1925,7 @@ export default function CheckoutView({
                                         className="w-7 h-7 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition flex items-center justify-center cursor-pointer"
                                         title="Remove saved card"
                                       >
-                                        <i className="fa-regular fa-trash-can text-xs"></i>
+                                        <Icon name="trash-can" className="text-xs" />
                                       </button>
                                     </div>
                                   </div>
@@ -1959,7 +1956,7 @@ export default function CheckoutView({
                                   disabled={loading || paymentProcessing.isOpen}
                                   className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                                 >
-                                  <i className="fa-solid fa-lock text-[10px]"></i>
+                                  <Icon name="lock" className="text-[10px]" />
                                   <span>Pay ₹{summary.grand_total || totalPayable} with Selected Card</span>
                                 </button>
                               </div>
@@ -1976,7 +1973,7 @@ export default function CheckoutView({
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
                               <div className="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-sm font-black border border-emerald-500/30">
-                                <i className="fa-solid fa-shield-halved"></i>
+                                <Icon name="shield-halved" />
                               </div>
                               <div>
                                 <div className="text-xs font-black tracking-wide uppercase text-white/95">
@@ -1988,19 +1985,19 @@ export default function CheckoutView({
                               </div>
                             </div>
                             <div className="flex items-center gap-1.5 text-lg text-white/70">
-                              <i className="fa-brands fa-cc-visa text-blue-400"></i>
-                              <i className="fa-brands fa-cc-mastercard text-amber-400"></i>
+                              <Icon name="cc-visa" className="text-blue-400" />
+                              <Icon name="cc-mastercard" className="text-amber-400" />
                               <span className="text-[10px] font-black text-emerald-400 px-1 py-0.5 rounded bg-white/10">RuPay</span>
                             </div>
                           </div>
 
                           <div className="p-3.5 rounded-xl bg-white/5 border border-white/10 space-y-2 text-xs text-white/80">
                             <div className="flex items-start gap-2">
-                              <i className="fa-solid fa-circle-check text-emerald-400 text-xs mt-0.5 shrink-0"></i>
+                              <Icon name="circle-check" className="text-emerald-400 text-xs mt-0.5 shrink-0" />
                               <span>Card details are entered directly inside <strong>Razorpay's</strong> encrypted banking modal.</span>
                             </div>
                             <div className="flex items-start gap-2">
-                              <i className="fa-solid fa-circle-check text-emerald-400 text-xs mt-0.5 shrink-0"></i>
+                              <Icon name="circle-check" className="text-emerald-400 text-xs mt-0.5 shrink-0" />
                               <span>Check <strong>"Save card for future payments"</strong> in Razorpay to automatically save your card to your ADAB account.</span>
                             </div>
                           </div>
@@ -2011,7 +2008,7 @@ export default function CheckoutView({
                             disabled={loading || paymentProcessing.isOpen}
                             className="w-full py-3 px-5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-black text-xs sm:text-sm transition shadow-lg flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                           >
-                            <i className="fa-solid fa-lock text-xs"></i>
+                            <Icon name="lock" className="text-xs" />
                             <span>Proceed to Pay ₹{summary.grand_total || totalPayable} with Card on Razorpay</span>
                           </button>
                         </div>
@@ -2024,7 +2021,7 @@ export default function CheckoutView({
                 <div className="p-3 rounded-2xl bg-gradient-to-r from-emerald-50/60 to-blue-50/60 border border-emerald-200/80 text-xs text-gray-700 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
                     <div className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center text-xs shrink-0 font-bold">
-                      <i className="fa-solid fa-lock"></i>
+                      <Icon name="lock" />
                     </div>
                     <div className="text-[11px] leading-tight">
                       <strong className="text-gray-900">Zero Card/Bank Details Stored:</strong> Your sensitive financial details are encrypted and processed directly by Razorpay's certified banking gateway.
@@ -2039,7 +2036,7 @@ export default function CheckoutView({
               <div className="pt-3 border-t border-gray-100 space-y-2 animate-fade-in">
                 <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 text-amber-950 text-xs space-y-1.5">
                   <div className="font-extrabold flex items-center gap-2 text-amber-900 text-sm">
-                    <i className="fa-solid fa-hand-holding-dollar text-base"></i>
+                    <Icon name="hand-holding-dollar" className="text-base" />
                     <span>Pay ₹{totalPayable} at Your Doorstep</span>
                   </div>
                   <div className="text-xs text-amber-800 leading-relaxed">
@@ -2047,10 +2044,10 @@ export default function CheckoutView({
                   </div>
                   <div className="pt-1 flex items-center gap-2 text-[10px] text-amber-700 font-bold">
                     <span className="px-2 py-0.5 rounded-md bg-white border border-amber-200">
-                      <i className="fa-solid fa-shield-halved mr-1 text-emerald-600"></i> Zero Handling Fee
+                      <Icon name="shield-halved" className="mr-1 text-emerald-600" /> Zero Handling Fee
                     </span>
                     <span className="px-2 py-0.5 rounded-md bg-white border border-amber-200">
-                      <i className="fa-solid fa-receipt mr-1 text-blue-600"></i> Instant Digital Receipt
+                      <Icon name="receipt" className="mr-1 text-blue-600" /> Instant Digital Receipt
                     </span>
                   </div>
                 </div>
@@ -2060,7 +2057,7 @@ export default function CheckoutView({
             {/* QA Gateway Simulation Bar (Dev & Test Feature - Placed unobtrusively at footer) */}
             <div className="pt-2 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500">
               <div className="flex items-center gap-1.5 text-gray-600 font-bold text-[11px]">
-                <i className="fa-solid fa-flask text-purple-600 text-xs"></i>
+                <Icon name="flask" className="text-purple-600 text-xs" />
                 <span>Payment Simulation:</span>
               </div>
               <div className="flex items-center gap-3 text-[11px]">
@@ -2141,7 +2138,7 @@ export default function CheckoutView({
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <div className="w-8 h-8 rounded-xl bg-amber-500 text-white flex items-center justify-center text-sm shadow-xs shrink-0">
-                    <i className="fa-solid fa-star"></i>
+                    <Icon name="star" className="fill-current" />
                   </div>
                   <div>
                     <div className="text-xs font-black text-amber-950 flex items-center gap-1.5">
@@ -2170,7 +2167,7 @@ export default function CheckoutView({
                           setAppliedRewardPoints(maxEligiblePoints);
                         }
                       }}
-                      className="w-4 h-4 text-emerald-600 rounded border-gray-300 focus:ring-emerald-500 cursor-pointer accent-[#18753C]"
+                      className="w-4 h-4 text-emerald-600 rounded border-gray-300 focus:ring-emerald-500 cursor-pointer accent-brand-700"
                     />
                     <span className="text-xs font-extrabold text-amber-950">
                       Apply Points
@@ -2251,7 +2248,7 @@ export default function CheckoutView({
               {deliverySpeed === 'same' && selectedSlot && (
                 <div className="bill-row text-[11px] text-blue-800 bg-blue-50/60 p-1.5 rounded-lg">
                   <span className="flex items-center gap-1">
-                    <i className="fa-solid fa-clock text-blue-600"></i>
+                    <Icon name="clock" className="text-blue-600" />
                     <span>Scheduled Slot Window</span>
                   </span>
                   <span className="font-extrabold text-blue-900">
@@ -2262,7 +2259,7 @@ export default function CheckoutView({
               {discount > 0 && (
                 <div className="bill-row text-emerald-700 font-medium">
                   <span className="flex items-center gap-1.5">
-                    <i className="fa-solid fa-tag text-xs text-emerald-600"></i>
+                    <Icon name="tag" className="text-xs text-emerald-600" />
                     <span>Coupon Savings {appliedCouponCode ? `(${appliedCouponCode})` : ''}</span>
                   </span>
                   <span className="font-bold">-₹{discount}</span>
@@ -2275,7 +2272,7 @@ export default function CheckoutView({
                   className="bill-row text-amber-900 bg-amber-50/80 p-1.5 rounded-lg border border-amber-200/60"
                 >
                   <span className="flex items-center gap-1.5">
-                    <i className="fa-solid fa-star text-amber-500 text-xs"></i>
+                    <Icon name="star" className="text-amber-500 text-xs fill-current" />
                     <span>Reward Points Applied (-{effectivePointsToRedeem} pts)</span>
                   </span>
                   <span className="font-extrabold text-amber-800">-₹{rewardPointsDeduction.toFixed(2)}</span>
@@ -2284,7 +2281,7 @@ export default function CheckoutView({
               {walletDeduction > 0 && (
                 <div className="bill-row text-purple-700 bg-purple-50/70 p-1.5 rounded-lg">
                   <span className="flex items-center gap-1.5">
-                    <i className="fa-solid fa-wallet text-purple-600"></i>
+                    <Icon name="wallet" className="text-purple-600" />
                     <span>ADAB Wallet Balance Applied</span>
                   </span>
                   <span className="font-extrabold">-₹{walletDeduction.toFixed(2)}</span>
@@ -2298,7 +2295,7 @@ export default function CheckoutView({
 
             {/* Reward Points Banner */}
             <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
-              <i className="fa-solid fa-star text-amber-500 text-xs shrink-0"></i>
+              <Icon name="star" className="text-amber-500 text-xs shrink-0 fill-current" />
               <span>
                 You will earn <strong className="font-bold">{pointsEarned}</strong> ADAB reward points on this order!
               </span>
@@ -2310,16 +2307,16 @@ export default function CheckoutView({
                 type="button"
                 onClick={() => handlePlaceOrderSubmit()}
                 disabled={loading || items.length === 0 || isSubmittingRef.current || paymentProcessing.isOpen}
-                className="w-full bg-[#18753C] hover:bg-[#156030] text-white text-base font-extrabold py-3.5 px-4 rounded-2xl shadow-lg transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full bg-brand-700 hover:bg-brand-800 text-white text-base font-extrabold py-3.5 px-4 rounded-2xl shadow-lg transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {loading || paymentProcessing.isOpen ? (
                   <>
-                    <i className="fa-solid fa-spinner fa-spin"></i>
+                    <Icon name="spinner" className="animate-spin" />
                     <span>Processing Order...</span>
                   </>
                 ) : (
                   <>
-                    <i className="fa-solid fa-lock text-sm"></i>
+                    <Icon name="lock" className="text-sm" />
                     <span>Place Order · Pay ₹{totalPayable}</span>
                   </>
                 )}
@@ -2337,17 +2334,17 @@ export default function CheckoutView({
             {/* Security Guarantee Strip */}
             <div className="pt-2 border-t border-gray-100 flex items-center justify-center gap-3 text-[10px] text-gray-400 font-semibold">
               <span className="flex items-center gap-1">
-                <i className="fa-solid fa-shield-halved text-emerald-600"></i>
+                <Icon name="shield-halved" className="text-emerald-600" />
                 <span>256-Bit SSL</span>
               </span>
               <span>•</span>
               <span className="flex items-center gap-1">
-                <i className="fa-solid fa-bolt text-amber-500"></i>
+                <Icon name="bolt" className="text-amber-500" />
                 <span>Instant Dispatch</span>
               </span>
               <span>•</span>
               <span className="flex items-center gap-1">
-                <i className="fa-solid fa-certificate text-blue-500"></i>
+                <Icon name="certificate" className="text-blue-500" />
                 <span>100% Genuine</span>
               </span>
             </div>
@@ -2385,7 +2382,7 @@ export default function CheckoutView({
             {/* Top Security & Method Badge */}
             <div className="flex items-center justify-between pb-2 border-b border-gray-100 text-[11px]">
               <span className="font-extrabold text-emerald-800 flex items-center gap-1.5">
-                <i className="fa-solid fa-lock text-xs"></i>
+                <Icon name="lock" className="text-xs" />
                 <span>256-Bit SSL Encrypted</span>
               </span>
               <span className="px-2 py-0.5 rounded-full bg-gray-100 text-gray-700 font-extrabold uppercase text-[10px]">
@@ -2400,7 +2397,7 @@ export default function CheckoutView({
                 <div className="relative w-20 h-20 mx-auto flex items-center justify-center">
                   {paymentProcessing.step === 'paid' ? (
                     <div className="w-20 h-20 rounded-full bg-emerald-500 text-white flex items-center justify-center text-4xl shadow-lg shadow-emerald-200 animate-scale-up">
-                      <i className="fa-solid fa-check"></i>
+                      <Icon name="check" />
                     </div>
                   ) : (
                     <>
@@ -2408,9 +2405,9 @@ export default function CheckoutView({
                       <div className="w-18 h-18 rounded-full border-4 border-emerald-600 border-t-transparent animate-spin flex items-center justify-center"></div>
                       <div className="absolute inset-0 flex items-center justify-center text-emerald-700 text-2xl">
                         {paymentProcessing.step === 'initiating' ? (
-                          <i className="fa-solid fa-bolt"></i>
+                          <Icon name="bolt" />
                         ) : (
-                          <i className="fa-solid fa-shield-halved animate-pulse"></i>
+                          <Icon name="shield-halved" className="animate-pulse" />
                         )}
                       </div>
                     </>
@@ -2439,9 +2436,9 @@ export default function CheckoutView({
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       {paymentProcessing.step === 'initiating' ? (
-                        <i className="fa-solid fa-spinner fa-spin text-emerald-600"></i>
+                        <Icon name="spinner" className="animate-spin text-emerald-600" />
                       ) : (
-                        <i className="fa-solid fa-circle-check text-emerald-600"></i>
+                        <Icon name="circle-check" className="text-emerald-600" />
                       )}
                       <span
                         className={
@@ -2464,11 +2461,11 @@ export default function CheckoutView({
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       {paymentProcessing.step === 'initiating' ? (
-                        <i className="fa-regular fa-circle text-gray-300"></i>
+                        <Icon name="circle" className="text-gray-300" />
                       ) : paymentProcessing.step === 'authorizing' ? (
-                        <i className="fa-solid fa-spinner fa-spin text-emerald-600"></i>
+                        <Icon name="spinner" className="animate-spin text-emerald-600" />
                       ) : (
-                        <i className="fa-solid fa-circle-check text-emerald-600"></i>
+                        <Icon name="circle-check" className="text-emerald-600" />
                       )}
                       <span
                         className={
@@ -2493,9 +2490,9 @@ export default function CheckoutView({
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       {paymentProcessing.step === 'paid' ? (
-                        <i className="fa-solid fa-circle-check text-emerald-600"></i>
+                        <Icon name="circle-check" className="text-emerald-600" />
                       ) : (
-                        <i className="fa-regular fa-circle text-gray-300"></i>
+                        <Icon name="circle" className="text-gray-300" />
                       )}
                       <span
                         className={
@@ -2520,7 +2517,7 @@ export default function CheckoutView({
                     onClick={handleCancelPayment}
                     className="text-xs font-bold text-gray-400 hover:text-red-600 cursor-pointer transition pt-1"
                   >
-                    <i className="fa-solid fa-xmark mr-1"></i> Cancel Payment
+                    <Icon name="xmark" className="mr-1" /> Cancel Payment
                   </button>
                 )}
               </div>
@@ -2531,7 +2528,7 @@ export default function CheckoutView({
               <div className="space-y-4 animate-fade-in">
                 {/* Warning Icon */}
                 <div className="w-16 h-16 rounded-full bg-red-100 text-red-600 flex items-center justify-center text-3xl mx-auto shadow-sm">
-                  <i className="fa-solid fa-triangle-exclamation"></i>
+                  <Icon name="triangle-exclamation" />
                 </div>
 
                 <div className="space-y-1">
@@ -2544,7 +2541,7 @@ export default function CheckoutView({
                 {/* Preserved State Notice */}
                 <div className="p-3 bg-gray-50 border border-gray-100 rounded-2xl text-[11px] text-gray-600 text-left space-y-1">
                   <div className="font-extrabold text-gray-900 flex items-center gap-1.5">
-                    <i className="fa-solid fa-circle-check text-emerald-600"></i>
+                    <Icon name="circle-check" className="text-emerald-600" />
                     <span>Your cart and delivery address are 100% saved!</span>
                   </div>
                   <div>No amount was deducted. You can retry with this method or switch to another option.</div>
@@ -2561,12 +2558,12 @@ export default function CheckoutView({
                   >
                     {paymentProcessing.isRetrying ? (
                       <>
-                        <i className="fa-solid fa-spinner fa-spin"></i>
+                        <Icon name="spinner" className="animate-spin" />
                         <span>Retrying Payment ({paymentProcessing.retryCount + 1})...</span>
                       </>
                     ) : (
                       <>
-                        <i className="fa-solid fa-rotate-right"></i>
+                        <Icon name="rotate-right" />
                         <span>
                           Retry Payment ({getBackendPaymentMethod()})
                           {paymentProcessing.retryCount > 0 ? ` · Try #${paymentProcessing.retryCount + 1}` : ''}
@@ -2582,7 +2579,7 @@ export default function CheckoutView({
                       onClick={handleFallbackToCOD}
                       className="w-full py-2.5 bg-amber-500 hover:bg-amber-600 text-amber-950 font-extrabold text-xs rounded-xl shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
                     >
-                      <i className="fa-solid fa-money-bill-wave"></i>
+                      <Icon name="money-bill-wave" />
                       <span>Pay via Cash on Delivery Instead (Zero Hassle)</span>
                     </button>
                   )}
@@ -2604,7 +2601,7 @@ export default function CheckoutView({
               <div className="space-y-4 animate-fade-in">
                 {/* Cancellation Icon */}
                 <div className="w-16 h-16 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center text-3xl mx-auto shadow-sm">
-                  <i className="fa-solid fa-ban"></i>
+                  <Icon name="ban" />
                 </div>
 
                 <div className="space-y-1">
@@ -2616,7 +2613,7 @@ export default function CheckoutView({
 
                 {/* Assurance Card */}
                 <div className="p-3 bg-emerald-50/70 border border-emerald-200 rounded-2xl text-[11px] text-emerald-900 text-left flex items-start gap-2">
-                  <i className="fa-solid fa-shield-halved text-emerald-600 text-sm mt-0.5 shrink-0"></i>
+                  <Icon name="shield-halved" className="text-emerald-600 text-sm mt-0.5 shrink-0" />
                   <div>
                     <span className="font-extrabold">All items and delivery address preserved:</span>
                     <div className="text-emerald-800 text-[10px] mt-0.5">
@@ -2632,7 +2629,7 @@ export default function CheckoutView({
                     onClick={handleRetryPayment}
                     className="w-full py-3 bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
                   >
-                    <i className="fa-solid fa-play"></i>
+                    <Icon name="play" />
                     <span>Resume &amp; Try Payment Again</span>
                   </button>
 

@@ -59,11 +59,11 @@ describe('Day 5 Frontend Task 3: Help & Customer Support (sec-help, sec-messages
     );
 
     expect(html).toContain('Where is my order?');
-    expect(html).toContain('fa-location-crosshairs');
+    expect(html).toContain('lucide-locate-fixed');
     expect(html).toContain('Return an item');
-    expect(html).toContain('fa-rotate-left');
+    expect(html).toContain('lucide-rotate-ccw');
     expect(html).toContain('Chat with support');
-    expect(html).toContain('fa-headset');
+    expect(html).toContain('lucide-headphones');
   });
 
   it('3. Renders Support Tickets list with status pills, priority badges, and open thread link', () => {

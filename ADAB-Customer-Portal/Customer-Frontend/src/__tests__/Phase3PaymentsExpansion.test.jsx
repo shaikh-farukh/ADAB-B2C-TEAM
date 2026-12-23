@@ -94,6 +94,6 @@ describe('Phase 3 Frontend: Production Payments, Webhook Engine & Saved Instrume
     );
 
     expect(html).toContain('Payment Methods');
-    expect(html).toContain('fa-credit-card');
+    expect(html).toContain('lucide-credit-card');
   });
 });

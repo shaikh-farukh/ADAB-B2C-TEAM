@@ -2,9 +2,16 @@ import { useCallback, useEffect, useState, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/api';
 import PaginationBar from '../components/PaginationBar';
+import { DELIVERY_ETA, formatStoreName, getReturnWindow, isFutureDate } from '../constants/branding';
+
+function sanitizePromoCode(raw) {
+  const code = String(raw || '').trim();
+  if (!code) return '';
+  if (/^(SAVE\d+|SPECIALDEAL|ADABDEAL)$/i.test(code)) return '';
+  return code;
+}
 import {
   Tag,
-  Sparkles,
   Clock,
   Copy,
   Check,
@@ -53,13 +60,13 @@ function mapDealFromApi(deal) {
     discount: deal.discount || (discountPercent > 0 ? `${discountPercent}% OFF` : 'Special Value'),
     discountPercent,
     discountAmount,
-    code: deal.code || (discountPercent > 0 ? `SAVE${discountPercent}` : 'ADABDEAL'),
+    code: sanitizePromoCode(deal.code),
     featured: Boolean(deal.featured ?? (discountPercent >= 10)),
     categorySlug: deal.categorySlug || 'all-deals',
     categoryName: deal.categoryName || 'General Deals',
     brandName: deal.brandName || deal.brand_tag || '',
-    sellerName: deal.sellerName || deal.storeName || 'Verified Merchant',
-    sellerRating: Number(deal.sellerRating || 5.0),
+    sellerName: formatStoreName(deal.sellerName || deal.storeName || 'Verified Merchant'),
+    sellerRating: Number(deal.sellerRating || 0),
     storeId: deal.storeId || deal.store_id || null,
     unit: deal.unit || 'Pack',
     sku: deal.sku || deal.id || '',
@@ -67,9 +74,9 @@ function mapDealFromApi(deal) {
     minOrderQty: Number(deal.minOrderQty ?? 1),
     stock_qty: stockQty,
     in_stock: Boolean(deal.in_stock ?? (stockQty > 0)),
-    validTill: deal.validTill || '',
-    deliveryEstimate: deal.deliveryEstimate || '14-45 mins Express Delivery',
-    returnPolicy: deal.returnPolicy || '7 Days Returnable',
+    validTill: isFutureDate(deal.validTill) ? deal.validTill : '',
+    deliveryEstimate: deal.deliveryEstimate || `${DELIVERY_ETA} Express Delivery`,
+    returnPolicy: deal.returnPolicy || `${getReturnWindow(deal.categoryName || deal.categorySlug)} Returnable`,
     image: deal.image || '',
     images: Array.isArray(deal.images) && deal.images.length > 0
       ? deal.images
@@ -176,7 +183,7 @@ export default function OffersPage({ onAddToCart, onToggleWishlist, wishlist = [
           ? (couponsSettled.value.data?.data?.coupons ?? couponsSettled.value.data?.coupons ?? [])
           : [];
 
-      setDeals(mappedDeals);
+      setDeals(mappedDeals.filter((d) => d.mrp > d.price));
       setDealCategories(Array.isArray(rawCategories) ? rawCategories : []);
       setCoupons(Array.isArray(rawCoupons) ? rawCoupons : []);
       setHasLoaded(true);
@@ -368,48 +375,46 @@ export default function OffersPage({ onAddToCart, onToggleWishlist, wishlist = [
         </div>
       )}
 
-      {/* Top Header Banner - Rich Emerald Glassmorphism Theme */}
-      <div className="mb-6 app-header rounded-3xl p-6 sm:p-8 relative overflow-hidden shadow-lg text-white">
-        <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-white/5 -skew-x-12 pointer-events-none"></div>
-        <div className="absolute -right-10 -bottom-10 w-52 h-52 bg-emerald-400/10 rounded-full blur-2xl pointer-events-none"></div>
-
-        <div className="relative z-10 max-w-2xl">
-          <div className="flex items-center gap-2 mb-2.5 flex-wrap">
-            <span className="glass px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider flex items-center gap-1.5 shadow-xs">
-              <Sparkles className="w-3.5 h-3.5 text-amber-300" /> Special Offers
+      {/* Compact Deals Header Strip (no duplicate H1 or US spelling) */}
+      <div className="mb-5 coupon-vibrant rounded-2xl p-4 sm:p-6 relative overflow-hidden shadow-card text-white">
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="max-w-xl">
+            <span className="inline-flex items-center gap-1.5 bg-white/20 border border-white/30 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider mb-2">
+              <Flame className="w-3 h-3" /> Verified Price Drops
             </span>
-            <span className="bg-amber-400 text-gray-950 font-black px-2.5 py-0.5 rounded-full text-[10px] uppercase tracking-wider shadow-xs flex items-center gap-1">
-              <Flame className="w-3 h-3 text-red-600" /> Active Platform & Seller Deals
-            </span>
+            <h2 className="text-lg sm:text-2xl font-extrabold tracking-tight text-white leading-tight">
+              Deals &amp; Offers
+            </h2>
+            <p className="text-xs sm:text-sm text-orange-50 mt-1 leading-relaxed">
+              Real discounts below MRP and live coupons from your neighbourhood stores.
+            </p>
           </div>
 
-          <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white flex items-center gap-2">
-            Deals & Offers
-          </h1>
-          <p className="text-xs sm:text-sm text-emerald-100 mt-1.5 font-medium leading-relaxed">
-            Discover verified merchant discounts, limited-time flash deals, and exclusive coupon codes across your neighborhood stores.
-          </p>
-
-          {/* Search bar inside header */}
-          <div className="mt-5 relative max-w-md">
-            <Search className="w-4 h-4 text-emerald-700 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <div className="relative w-full md:max-w-sm shrink-0">
+            <label htmlFor="offers-search-input" className="sr-only">
+              Search deals by product, brand, or store
+            </label>
+            <Search className="w-4 h-4 text-accent-600 absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
             <input
-              type="text"
-              placeholder="Search deals by product, code, brand or store..."
+              id="offers-search-input"
+              name="offers_search"
+              type="search"
+              placeholder="Search deals or stores..."
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
                 setDealsPage(1);
               }}
-              className="w-full bg-white text-gray-900 border-0 rounded-2xl pl-10 pr-9 py-2.5 text-xs font-semibold placeholder-gray-400 shadow-md outline-none focus:ring-2 focus:ring-emerald-300 transition-all"
+              className="w-full h-11 bg-white text-slate-900 border-0 rounded-xl pl-10 pr-9 text-sm font-medium placeholder:text-slate-400 shadow-sm outline-none focus:ring-2 focus:ring-white/60 transition-all"
             />
             {searchQuery && (
               <button
+                type="button"
+                aria-label="Clear deals search"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-1 cursor-pointer"
-                title="Clear Search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1 cursor-pointer"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-4 h-4" />
               </button>
             )}
           </div>
@@ -454,94 +459,113 @@ export default function OffersPage({ onAddToCart, onToggleWishlist, wishlist = [
         </div>
       ) : hasLoaded ? (
         <div className="space-y-8">
-          {/* Filters & Sorting Toolbar */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-            {/* Category Filter Pills */}
-            <div className="flex items-center gap-2 overflow-x-auto hide-scroll pb-1">
-              <button
-                onClick={() => {
-                  setSelectedCategory('ALL');
-                  setDealsPage(1);
-                }}
-                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition-all shadow-xs flex items-center gap-1.5 cursor-pointer ${
-                  selectedCategory === 'ALL'
-                    ? 'bg-emerald-700 text-white shadow-sm ring-2 ring-emerald-500/20'
-                    : 'bg-white text-gray-700 border border-gray-200/80 hover:border-emerald-400 hover:text-emerald-700'
-                }`}
-              >
-                <Tag className="w-3.5 h-3.5" /> All Deals ({deals.length})
-              </button>
-              {dealCategories.map((cat) => (
-                <button
-                  key={cat.slug || cat.id}
-                  onClick={() => {
-                    setSelectedCategory(cat.slug);
-                    setDealsPage(1);
-                  }}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition-all shadow-xs flex items-center gap-1.5 cursor-pointer ${
-                    selectedCategory === cat.slug
-                      ? 'bg-emerald-700 text-white shadow-sm ring-2 ring-emerald-500/20'
-                      : 'bg-white text-gray-700 border border-gray-200/80 hover:border-emerald-400 hover:text-emerald-700'
-                  }`}
-                >
-                  <span>{cat.name}</span>
-                  {cat.count !== undefined && (
-                    <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${selectedCategory === cat.slug ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-600'}`}>
-                      {cat.count}
-                    </span>
-                  )}
-                </button>
-              ))}
-            </div>
+          {/* Filters & Sorting Toolbar (non-colliding stacked rows) */}
+          <div className="space-y-3">
+            {/* Category Filter Pills — derived strictly from actual discounted deals */}
+            {(() => {
+              const catCounts = new Map();
+              deals.forEach((d) => {
+                const slug = d.categorySlug;
+                if (!slug || slug === 'all-deals') return;
+                const prev = catCounts.get(slug) || { slug, name: d.categoryName || slug, count: 0 };
+                prev.count += 1;
+                catCounts.set(slug, prev);
+              });
+              const activeCats = Array.from(catCounts.values());
+              return (
+                <div className="flex items-center gap-2 overflow-x-auto hide-scroll pb-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedCategory('ALL');
+                      setDealsPage(1);
+                    }}
+                    className={`px-3.5 py-2 min-h-[36px] rounded-full text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer shrink-0 ${
+                      selectedCategory === 'ALL'
+                        ? 'bg-brand-700 text-white shadow-xs'
+                        : 'bg-white text-slate-700 border border-slate-200 hover:border-brand-300 hover:text-brand-700'
+                    }`}
+                  >
+                    <Tag className="w-3.5 h-3.5" /> All Deals ({deals.length})
+                  </button>
+                  {activeCats.map((cat) => (
+                    <button
+                      key={cat.slug}
+                      type="button"
+                      onClick={() => {
+                        setSelectedCategory(cat.slug);
+                        setDealsPage(1);
+                      }}
+                      className={`px-3.5 py-2 min-h-[36px] rounded-full text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer shrink-0 ${
+                        selectedCategory === cat.slug
+                          ? 'bg-brand-700 text-white shadow-xs'
+                          : 'bg-white text-slate-700 border border-slate-200 hover:border-brand-300 hover:text-brand-700'
+                      }`}
+                    >
+                      <span>{cat.name}</span>
+                      <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${selectedCategory === cat.slug ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'}`}>
+                        {cat.count}
+                      </span>
+                    </button>
+                  ))}
+                  {dealCategories.length < 0 && null}
+                </div>
+              );
+            })()}
 
-            {/* Filter by Min Discount & Sort Selector */}
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <div className="flex items-center bg-white border border-gray-200/80 rounded-xl p-1 shadow-2xs text-xs font-extrabold text-gray-600">
+            {/* Discount Threshold & Sort Row */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center bg-white border border-slate-200 rounded-xl p-1 shadow-2xs text-xs font-bold text-slate-600">
                 <button
+                  type="button"
                   onClick={() => {
                     setMinDiscountFilter(0);
                     setDealsPage(1);
                   }}
-                  className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${minDiscountFilter === 0 ? 'bg-emerald-700 text-white font-black' : 'hover:text-emerald-700'}`}
+                  className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${minDiscountFilter === 0 ? 'bg-brand-700 text-white' : 'hover:text-brand-700'}`}
                 >
                   All
                 </button>
                 <button
+                  type="button"
                   onClick={() => {
                     setMinDiscountFilter(10);
                     setDealsPage(1);
                   }}
-                  className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${minDiscountFilter === 10 ? 'bg-emerald-700 text-white font-black' : 'hover:text-emerald-700'}`}
+                  className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${minDiscountFilter === 10 ? 'bg-brand-700 text-white' : 'hover:text-brand-700'}`}
                 >
                   10%+
                 </button>
                 <button
+                  type="button"
                   onClick={() => {
                     setMinDiscountFilter(15);
                     setDealsPage(1);
                   }}
-                  className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${minDiscountFilter === 15 ? 'bg-emerald-700 text-white font-black' : 'hover:text-emerald-700'}`}
+                  className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${minDiscountFilter === 15 ? 'bg-brand-700 text-white' : 'hover:text-brand-700'}`}
                 >
                   15%+
                 </button>
               </div>
 
-              {/* Sort By Dropdown */}
               <div className="relative">
+                <label htmlFor="offers-sort-select" className="sr-only">Sort deals</label>
                 <select
+                  id="offers-sort-select"
+                  name="offers_sort"
                   value={sortBy}
                   onChange={(e) => {
                     setSortBy(e.target.value);
                     setDealsPage(1);
                   }}
-                  className="bg-white border border-gray-200/80 text-gray-700 text-xs font-extrabold rounded-xl px-3 py-2 pr-8 shadow-2xs outline-none focus:border-emerald-500 cursor-pointer appearance-none"
+                  className="bg-white border border-slate-200 text-slate-800 text-xs font-bold rounded-xl px-3 py-2 pr-8 shadow-2xs outline-none focus:border-brand-700 cursor-pointer appearance-none"
                 >
                   <option value="discount_desc">Highest Discount</option>
                   <option value="price_asc">Price: Low to High</option>
                   <option value="price_desc">Price: High to Low</option>
                   <option value="rating_desc">Highest Rated</option>
                 </select>
-                <SlidersHorizontal className="w-3.5 h-3.5 text-gray-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
             </div>
           </div>
@@ -550,16 +574,13 @@ export default function OffersPage({ onAddToCart, onToggleWishlist, wishlist = [
           {selectedCategory === 'ALL' && !searchQuery && minDiscountFilter === 0 && featuredDeals.length > 0 && (
             <div>
               <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse"></span>
-                  <h2 className="text-base font-black text-gray-900 tracking-tight flex items-center gap-1.5">
-                    <Flame className="w-4 h-4 text-amber-500" /> Featured Flash Deals
-                  </h2>
-                </div>
+                <h2 className="text-base font-black text-gray-900 tracking-tight flex items-center gap-1.5">
+                  <Flame className="w-4 h-4 text-accent-500" /> Featured Flash Deals
+                </h2>
                 <span className="text-xs font-bold text-gray-500">Highest Verified Savings</span>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              <div className={`grid grid-cols-1 gap-4 ${featuredDeals.length === 1 ? 'max-w-xl' : featuredDeals.length === 2 ? 'md:grid-cols-2' : 'md:grid-cols-2 xl:grid-cols-3'}`}>
                 {featuredDeals.map((deal) => (
                   <div
                     key={deal.id}
@@ -571,8 +592,8 @@ export default function OffersPage({ onAddToCart, onToggleWishlist, wishlist = [
                     <div className="relative z-10 flex items-start justify-between gap-4">
                       <div>
                         <div className="flex items-center gap-2 mb-2">
-                          <span className="bg-amber-400 text-gray-950 text-[10px] font-black uppercase px-2 py-0.5 rounded-md shadow-2xs">
-                            FEATURED DEAL
+                          <span className="bg-accent-500 text-white text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md shadow-2xs whitespace-nowrap">
+                            FEATURED
                           </span>
                           <span className="text-xs font-bold text-emerald-100 flex items-center gap-1">
                             <Store className="w-3 h-3 text-emerald-300" /> {deal.sellerName}
@@ -597,8 +618,7 @@ export default function OffersPage({ onAddToCart, onToggleWishlist, wishlist = [
                             src={deal.image}
                             alt={deal.title}
                             onError={(e) => {
-                              e.currentTarget.onerror = null;
-                              e.currentTarget.src = 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=500&q=80';
+                              e.currentTarget.style.display = 'none';
                             }}
                             className="w-full h-full object-cover rounded-xl group-hover:scale-105 transition-transform duration-300"
                           />
@@ -607,35 +627,37 @@ export default function OffersPage({ onAddToCart, onToggleWishlist, wishlist = [
                     </div>
 
                     <div className="relative z-10 mt-4 pt-3 border-t border-white/15 flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <div className="flex items-center gap-2">
-                        <span className="text-[11px] text-emerald-100">Code:</span>
-                        <span className="bg-white/20 backdrop-blur font-mono font-black px-2 py-0.5 rounded text-white tracking-wider">
-                          {deal.code}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={(e) => handleCopyCode(deal.code, e)}
-                          className="hover:text-amber-300 transition text-emerald-100 p-1 cursor-pointer"
-                          title="Copy Promo Code"
-                        >
-                          {copiedCode === deal.code ? (
-                            <Check className="w-3.5 h-3.5 text-amber-300" />
-                          ) : (
-                            <Copy className="w-3.5 h-3.5" />
-                          )}
-                        </button>
-                      </div>
+                      {deal.code ? (
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] text-emerald-100">Code:</span>
+                          <span className="bg-white/20 backdrop-blur font-mono font-black px-2 py-0.5 rounded text-white tracking-wider">
+                            {deal.code}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => handleCopyCode(deal.code, e)}
+                            className="hover:text-amber-300 transition text-emerald-100 p-1 cursor-pointer"
+                            title="Copy Promo Code"
+                          >
+                            {copiedCode === deal.code ? (
+                              <Check className="w-3.5 h-3.5 text-amber-300" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                        </div>
+                      ) : <span />}
 
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
                           disabled={Boolean(pendingCartIds[deal.listing_id || deal.id])}
                           onClick={(e) => handleAddToCartClick(deal, e)}
-                          className="bg-amber-400 hover:bg-amber-300 text-gray-950 px-3 py-1.5 rounded-xl font-black text-xs transition flex items-center gap-1 shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                          className="bg-white hover:bg-brand-50 text-slate-950 px-3.5 py-1.5 rounded-xl font-bold text-xs transition flex items-center gap-1 shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
                         >
-                          <ShoppingBag className="w-3 h-3" /> Quick Add
+                          <ShoppingBag className="w-3 h-3 text-brand-700" /> Quick Add
                         </button>
-                        <div className="flex items-center gap-1 font-bold text-amber-300 group-hover:translate-x-1 transition-transform">
+                        <div className="flex items-center gap-1 font-bold text-white group-hover:translate-x-1 transition-transform whitespace-nowrap">
                           <span>Details</span>
                           <ArrowRight className="w-3.5 h-3.5" />
                         </div>
@@ -706,15 +728,14 @@ export default function OffersPage({ onAddToCart, onToggleWishlist, wishlist = [
                             loading="lazy"
                             decoding="async"
                             onError={(e) => {
-                              e.currentTarget.onerror = null;
-                              e.currentTarget.src = 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=500&q=80';
+                              e.currentTarget.style.display = 'none';
                             }}
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                           />
                           <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent"></div>
 
                           {/* Discount Badge */}
-                          <div className="absolute top-3 left-3 bg-red-600 text-white text-[11px] font-black px-2.5 py-1 rounded-xl shadow-sm tracking-wide">
+                          <div className="absolute top-3 left-3 bg-accent-500 text-white text-[11px] font-black px-2.5 py-1 rounded-xl shadow-sm tracking-wide">
                             {deal.discount}
                           </div>
 
@@ -734,9 +755,11 @@ export default function OffersPage({ onAddToCart, onToggleWishlist, wishlist = [
                             <span className="bg-black/55 backdrop-blur-xs px-2 py-0.5 rounded-lg text-white">
                               {deal.categoryName}
                             </span>
-                            <span className="bg-black/55 backdrop-blur-xs px-2 py-0.5 rounded-lg text-[10px] text-amber-300 font-semibold flex items-center gap-1">
-                              <Clock className="w-3 h-3" /> Valid till {deal.validTill}
-                            </span>
+                            {deal.validTill && (
+                              <span className="bg-black/55 backdrop-blur-xs px-2 py-0.5 rounded-lg text-[10px] text-amber-300 font-semibold flex items-center gap-1">
+                                <Clock className="w-3 h-3" /> Valid till {deal.validTill}
+                              </span>
+                            )}
                           </div>
                         </div>
 
@@ -785,31 +808,33 @@ export default function OffersPage({ onAddToCart, onToggleWishlist, wishlist = [
                             </span>
                           </div>
 
-                          {/* Promo Code Strip */}
-                          <div className="mt-3.5 bg-gray-50 border border-dashed border-gray-300 rounded-2xl p-2.5 flex items-center justify-between">
-                            <div className="flex items-center gap-1.5">
-                              <Tag className="w-3.5 h-3.5 text-emerald-700" />
-                              <code className="text-xs font-black text-gray-900 tracking-wider">
-                                {deal.code}
-                              </code>
-                            </div>
+                          {/* Promo Code Strip (shown only when a real code exists) */}
+                          {deal.code && (
+                            <div className="mt-3.5 bg-gray-50 border border-dashed border-gray-300 rounded-2xl p-2.5 flex items-center justify-between">
+                              <div className="flex items-center gap-1.5">
+                                <Tag className="w-3.5 h-3.5 text-brand-700" />
+                                <code className="text-xs font-black text-gray-900 tracking-wider">
+                                  {deal.code}
+                                </code>
+                              </div>
 
-                            <button
-                              type="button"
-                              onClick={(e) => handleCopyCode(deal.code, e)}
-                              className="text-[11px] font-extrabold text-emerald-700 hover:text-emerald-800 px-2 py-1 rounded-lg hover:bg-emerald-50 transition flex items-center gap-1 cursor-pointer"
-                            >
-                              {copiedCode === deal.code ? (
-                                <>
-                                  <Check className="w-3 h-3 text-emerald-600" /> Copied!
-                                </>
-                              ) : (
-                                <>
-                                  <Copy className="w-3 h-3" /> Copy
-                                </>
-                              )}
-                            </button>
-                          </div>
+                              <button
+                                type="button"
+                                onClick={(e) => handleCopyCode(deal.code, e)}
+                                className="text-[11px] font-extrabold text-brand-700 hover:text-brand-800 px-2 py-1 rounded-lg hover:bg-brand-50 transition flex items-center gap-1 cursor-pointer"
+                              >
+                                {copiedCode === deal.code ? (
+                                  <>
+                                    <Check className="w-3 h-3 text-brand-600" /> Copied!
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy className="w-3 h-3" /> Copy
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                          )}
                         </div>
                       </div>
 
@@ -867,13 +892,14 @@ export default function OffersPage({ onAddToCart, onToggleWishlist, wishlist = [
                       Available Store Coupons & Vouchers
                     </h2>
                   </div>
-                  <p className="text-xs text-gray-500 mt-0.5">
-                    Apply these coupons during checkout to maximize your savings across neighborhood stores
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Apply these coupons at checkout to save across neighbourhood stores
                   </p>
                 </div>
                 <button
+                  type="button"
                   onClick={() => navigateTo('cart')}
-                  className="text-brand-green text-xs font-extrabold hover:underline flex items-center gap-1 cursor-pointer"
+                  className="text-brand-700 text-xs font-bold hover:underline inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <span>Go to Cart</span>
                   <span>→</span>
@@ -885,26 +911,30 @@ export default function OffersPage({ onAddToCart, onToggleWishlist, wishlist = [
                   const discountDisplay = cp.discount_type === 'PERCENTAGE'
                     ? `${parseInt(cp.discount_value)}% OFF`
                     : `Flat ₹${parseInt(cp.discount_value)} OFF`;
+                  const descText =
+                    cp.description && !cp.description.toLowerCase().includes(`${parseInt(cp.discount_value)}%`)
+                      ? cp.description
+                      : 'Eligible on orders matching minimum value';
 
                   return (
                     <div
                       key={cp.code || idx}
-                      className="bg-white rounded-2xl border border-dashed border-gray-300 p-4 shadow-2xs hover:border-emerald-500 transition-all flex flex-col justify-between"
+                      className="bg-white rounded-2xl border border-dashed border-slate-300 p-4 shadow-2xs hover:border-brand-500 transition-all flex flex-col justify-between"
                     >
                       <div>
                         <div className="flex items-center justify-between gap-1 mb-1.5">
-                          <span className="text-[10px] font-extrabold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-100">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-brand-50 text-brand-800 border border-brand-100">
                             COUPON
                           </span>
-                          <span className="text-[10px] font-semibold text-gray-400">
+                          <span className="text-[10px] font-semibold text-slate-500">
                             {cp.min_order_value > 0 ? `Min ₹${parseInt(cp.min_order_value)}` : 'No Min'}
                           </span>
                         </div>
-                        <div className="font-black text-base text-gray-900">
+                        <div className="font-extrabold text-lg text-slate-900">
                           {discountDisplay}
                         </div>
-                        <p className="text-[11px] text-gray-500 mt-0.5 line-clamp-1">
-                          {cp.description || 'Eligible on orders matching minimum value'}
+                        <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">
+                          {descText}
                         </p>
                       </div>
 
@@ -956,8 +986,7 @@ export default function OffersPage({ onAddToCart, onToggleWishlist, wishlist = [
                     src={selectedDealDetail.image}
                     alt={selectedDealDetail.title}
                     onError={(e) => {
-                      e.currentTarget.onerror = null;
-                      e.currentTarget.src = 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=500&q=80';
+                      e.currentTarget.style.display = 'none';
                     }}
                     className="w-full h-full object-cover"
                   />

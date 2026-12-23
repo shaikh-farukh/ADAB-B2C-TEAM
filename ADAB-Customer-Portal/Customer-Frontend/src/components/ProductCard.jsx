@@ -1,206 +1,229 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Heart, Store, Trash2 } from 'lucide-react';
+import { formatStoreName } from '../constants/branding';
+import Badge from './ui/Badge';
+import PriceTag from './ui/PriceTag';
+import ProductPlaceholder from './ui/ProductPlaceholder';
+import QuantityStepper from './ui/QuantityStepper';
+import RatingStars from './ui/RatingStars';
 
-export default function ProductCard({ 
-  product, 
-  onAddToCart, 
-  onToggleWishlist, 
+/**
+ * Single shared ProductCard used across Home, Browse, Search, Wishlist, Brand, and Offers.
+ * - Neutral branded placeholder on missing/broken image (zero Unsplash fallbacks).
+ * - Honest rating display (hidden when review count is 0).
+ * - Subtle single-line grey "Source:" attribution when product is resold.
+ */
+export default function ProductCard({
+  product,
+  onAddToCart,
+  onIncrement,
+  onDecrement,
+  quantity = 0,
+  onToggleWishlist,
   onRemove,
-  wishlist, 
+  wishlist,
+  badge = null,
   actionButtonText = 'ADD',
-  customClassName = ''
+  onNavigate,
+  customClassName = '',
 }) {
-  const navigate = useNavigate();
-  const discount = product.mrp > product.price ? Math.round(((product.mrp - product.price) / product.mrp) * 100) : (product.discount || 0);
-  const savings = product.mrp > product.price ? Math.round(product.mrp - product.price) : 0;
-  const isOutOfStock = product.stock_qty !== undefined && product.stock_qty <= 0;
-  const isLowStock = product.stock_qty !== undefined && product.stock_qty > 0 && product.stock_qty <= 10;
+  const routerNavigate = useNavigate();
+  const [failedImageUrl, setFailedImageUrl] = useState(null);
+
+  const go = (path) => {
+    if (onNavigate) {
+      onNavigate(path.replace(/^\//, ''));
+    } else {
+      routerNavigate(path.startsWith('/') ? path : `/${path}`);
+    }
+  };
+
+  const imageUrl = product?.image || product?.image_url || '';
+  const showImage = Boolean(imageUrl) && failedImageUrl !== imageUrl;
+  const price = Number(product?.price) || 0;
+  const mrp = Number(product?.mrp) || 0;
+  const discount =
+    mrp > price
+      ? Math.round(((mrp - price) / mrp) * 100)
+      : Number(product?.discount) > 0 && mrp > price
+      ? Number(product.discount)
+      : 0;
+  const isOutOfStock = product?.stock_qty !== undefined && product.stock_qty <= 0;
+  const isLowStock =
+    product?.stock_qty !== undefined && product.stock_qty > 0 && product.stock_qty <= 10;
+  const isWishlisted = Boolean(wishlist?.includes(product?.id));
+  const reviewCount = Number(product?.reviews ?? product?.review_count ?? 0);
+  const storeId = product?.store_id || product?.storeId;
+  const displaySeller = formatStoreName(product?.sellerName || 'Verified Shop');
 
   return (
-    <div className={`bg-white rounded-2xl border border-gray-200/80 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)] overflow-hidden group hover:border-[#18753C]/40 hover:shadow-md transition-all duration-200 flex flex-col justify-between ${customClassName}`}>
-      <div 
-        onClick={() => navigate(`/product/${product.id}`)}
-        className="relative aspect-[4/3] bg-[#F8FAFC] flex items-center justify-center p-2.5 sm:p-3 cursor-pointer overflow-hidden"
+    <article
+      className={`bg-white rounded-2xl border border-slate-200/80 shadow-card overflow-hidden group hover:border-brand-300 hover:shadow-card-hover hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between h-full ${customClassName}`}
+    >
+      {/* Image Stage (fixed 4:3 aspect ratio to prevent layout shift) */}
+      <div
+        onClick={() => go(`/product/${product.id}`)}
+        className="relative aspect-[4/3] bg-linear-to-b from-slate-50 to-white flex items-center justify-center p-3 cursor-pointer overflow-hidden border-b border-slate-100/80"
       >
-        <img 
-          src={product.image || 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=500&q=80'} 
-          alt={product.name} 
-          loading="lazy"
-          decoding="async"
-          onError={(e) => {
-            e.currentTarget.onerror = null;
-            e.currentTarget.src = 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=500&q=80';
-          }}
-          className={`w-full h-full object-contain mix-blend-multiply group-hover:scale-105 transition-transform duration-300 ${isOutOfStock ? 'opacity-40 grayscale' : ''}`}
-        />
+        {showImage ? (
+          <img
+            src={imageUrl}
+            alt={product.name}
+            loading="lazy"
+            decoding="async"
+            onError={() => setFailedImageUrl(imageUrl)}
+            className={`w-full h-full object-contain mix-blend-multiply group-hover:scale-105 transition-transform duration-300 ${
+              isOutOfStock ? 'opacity-40 grayscale' : ''
+            }`}
+          />
+        ) : (
+          <ProductPlaceholder
+            label={product.name}
+            compact
+            className="rounded-xl"
+          />
+        )}
+
+        {/* Top-left single clean status/discount badge */}
         {isOutOfStock ? (
-          <div className="absolute top-2 left-2 bg-gray-900 text-white text-[9px] sm:text-[10px] font-black px-2 py-0.5 rounded shadow-sm tracking-wide z-10">
-            OUT OF STOCK
-          </div>
+          <Badge tone="dark" className="absolute top-2 left-2 z-10 text-[10px]">
+            Out of stock
+          </Badge>
         ) : discount > 0 ? (
-          <div className="absolute top-2 left-2 bg-[#F26E21] text-white text-[9px] sm:text-[10px] font-extrabold px-2 py-0.5 rounded shadow-sm tracking-wide z-10">
+          <Badge tone="accent" className="absolute top-2 left-2 z-10 text-[10px] font-bold">
             {discount}% OFF
-          </div>
+          </Badge>
+        ) : badge ? (
+          <Badge tone="brand" className="absolute top-2 left-2 z-10 text-[10px] font-bold">
+            {badge}
+          </Badge>
         ) : null}
-        
-        {/* Wishlist Heart Icon */}
-        <button 
+
+        {/* Wishlist toggle button */}
+        <button
           type="button"
-          aria-label={wishlist?.includes(product.id) ? 'Remove from wishlist' : 'Add to wishlist'}
+          aria-label={isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
           onClick={(e) => {
             e.stopPropagation();
             if (onToggleWishlist) onToggleWishlist(product.id);
           }}
-          className="absolute top-2 right-2 w-7 h-7 sm:w-8 sm:h-8 bg-white/90 backdrop-blur border border-gray-100 rounded-full flex items-center justify-center text-gray-400 hover:text-red-500 hover:bg-white shadow-xs z-10 transition-colors cursor-pointer"
+          className="absolute top-2 right-2 w-8 h-8 bg-white/95 backdrop-blur-xs border border-slate-200/80 rounded-full flex items-center justify-center text-slate-400 hover:text-danger hover:bg-white shadow-2xs z-10 transition-colors cursor-pointer"
         >
-          <i className={`fa-regular fa-heart text-xs sm:text-[13px] ${wishlist?.includes(product.id) ? 'fa-solid text-red-500' : ''}`}></i>
+          <Heart
+            className={`w-4 h-4 ${isWishlisted ? 'fill-red-500 text-red-500' : ''}`}
+            aria-hidden="true"
+          />
         </button>
       </div>
+
+      {/* Content */}
       <div className="p-2.5 sm:p-3.5 flex flex-col justify-between flex-1">
-        <div>
-          <div className="flex flex-wrap items-center gap-1 mb-1.5">
-            <span 
+        <div className="min-w-0">
+          {/* Seller row */}
+          <div className="mb-1 min-w-0">
+            <button
+              type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                if (product.store_id || product.storeId) {
-                  navigate(`/stores?store_id=${product.store_id || product.storeId}`);
-                }
+                if (storeId) go(`/stores?store_id=${storeId}`);
               }}
-              className={`bg-[#E8F5E9] text-[#18753C] text-[9.5px] sm:text-[10px] font-extrabold px-1.5 sm:px-2 py-0.5 rounded inline-flex items-center gap-1 uppercase tracking-wider max-w-full ${(product.store_id || product.storeId) ? 'hover:bg-emerald-200 transition-colors cursor-pointer' : ''}`}
-              title={`Sold by ${product.sellerName || 'Verified Shop'}`}
+              title={`Sold by ${displaySeller}`}
+              className={`inline-flex items-center gap-1 text-[11px] font-semibold text-brand-700 max-w-full min-w-0 ${
+                storeId ? 'hover:underline cursor-pointer' : 'cursor-default'
+              }`}
             >
-              <i className="fa-solid fa-store text-[9px] text-emerald-600 shrink-0"></i>
-              <span className="truncate">{product.sellerName || 'Verified Shop'}</span>
-            </span>
+              <Store className="w-3 h-3 shrink-0 text-brand-600" aria-hidden="true" />
+              <span className="truncate">{displaySeller}</span>
+            </button>
 
-            {product.originalSellerName && (
-              <span 
+            {product?.originalSellerName && (
+              <div
                 onClick={(e) => {
                   e.stopPropagation();
                   if (product.originalStoreId) {
-                    navigate(`/stores?store_id=${product.originalStoreId}`);
+                    go(`/stores?store_id=${product.originalStoreId}`);
                   }
                 }}
-                className={`bg-amber-50 text-amber-800 border border-amber-200/80 text-[9.5px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded inline-flex items-center gap-1 tracking-tight max-w-full ${product.originalStoreId ? 'hover:bg-amber-100 transition-colors cursor-pointer' : ''}`}
-                title={`Original Manufacturer / Sourced from: ${product.originalSellerName}`}
+                title={`Source: ${formatStoreName(product.originalSellerName)}`}
+                className={`text-[10px] text-slate-500 truncate capitalize leading-tight mt-0.5 ${
+                  product.originalStoreId ? 'hover:text-slate-700 cursor-pointer' : ''
+                }`}
               >
-                <i className="fa-solid fa-industry text-[9px] text-amber-600 shrink-0"></i>
-                <span className="truncate">Source: {product.originalSellerName}</span>
-              </span>
+                Source: {product.originalSellerName}
+              </div>
             )}
           </div>
-          <div 
-            onClick={() => navigate(`/product/${product.id}`)}
-            className="font-bold text-xs sm:text-[13.5px] leading-snug line-clamp-2 min-h-[2.2rem] text-[#111827] cursor-pointer hover:text-[#18753C] mb-1.5 capitalize"
+
+          {/* Title */}
+          <h3
+            onClick={() => go(`/product/${product.id}`)}
+            className="font-semibold text-xs sm:text-sm leading-snug line-clamp-2 min-h-[2.4rem] text-slate-900 cursor-pointer hover:text-brand-700 transition-colors capitalize"
           >
             {product.name}
-          </div>
-          
-          {/* Rating & Low Stock Badge */}
-          <div className="flex flex-wrap items-center justify-between gap-1">
-            <div className="flex items-center gap-1 bg-amber-50/80 border border-amber-200/60 px-1.5 py-0.5 rounded-md text-[11px]">
-              <i className="fa-solid fa-star text-[#F26E21] text-[9px]"></i>
-              <span className="font-bold text-[#111827]">{product.rating ? parseFloat(product.rating).toFixed(1) : '4.5'}</span>
-              <span className="text-gray-400">({product.reviews || 0})</span>
+          </h3>
+
+          {/* Honest rating & low-stock indicator */}
+          {(reviewCount > 0 || isLowStock) && (
+            <div className="flex items-center justify-between gap-1.5 mt-1.5 min-h-[20px]">
+              <RatingStars rating={product.rating} count={reviewCount} />
+              {isLowStock && (
+                <span className="text-[10px] font-semibold text-warning whitespace-nowrap">
+                  Only {product.stock_qty} left
+                </span>
+              )}
             </div>
-            {isLowStock && (
-              <span className="text-[9px] sm:text-[10px] font-extrabold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
-                Only {product.stock_qty} left
-              </span>
-            )}
-          </div>
+          )}
         </div>
 
         {onRemove ? (
-          <>
-            {/* Price Row */}
-            <div className="flex items-baseline justify-between gap-1.5 mt-2.5 pt-2 border-t border-gray-100">
-              <div className="flex items-baseline gap-1.5 min-w-0">
-                <span className="font-black text-sm sm:text-base text-[#111827]">₹{product.price}</span>
-                {product.mrp > product.price && (
-                  <span className="text-[11px] text-gray-400 line-through">₹{product.mrp}</span>
-                )}
-              </div>
-              {savings > 0 && (
-                <span className="text-[9.5px] font-black text-[#18753C] shrink-0">Save ₹{savings}</span>
-              )}
-            </div>
-
-            {/* Action Buttons Row */}
-            <div className="mt-2 flex items-center gap-1.5">
-              <button 
+          <div className="mt-2.5 pt-2.5 border-t border-slate-100 space-y-2">
+            <PriceTag price={price} mrp={mrp} showSavings size="sm" />
+            <div className="flex items-center gap-1.5">
+              <button
                 type="button"
                 aria-label={`Remove ${product.name}`}
                 onClick={(e) => {
                   e.stopPropagation();
                   onRemove(product.id);
                 }}
-                className="border border-red-200 text-red-600 bg-red-50/60 hover:bg-red-500 hover:text-white py-1.5 px-2.5 rounded-xl font-bold text-[11px] transition-colors cursor-pointer flex items-center justify-center gap-1 shadow-2xs shrink-0 whitespace-nowrap"
+                className="min-h-[36px] border border-red-200 text-danger bg-red-50/60 hover:bg-danger hover:text-white py-1.5 px-2.5 rounded-xl font-semibold text-xs transition-colors cursor-pointer inline-flex items-center justify-center gap-1 shrink-0 whitespace-nowrap"
                 title="Remove"
               >
-                <i className="fa-regular fa-trash-can text-[11px]"></i>
+                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                 <span className="hidden min-[440px]:inline">Remove</span>
               </button>
-              {isOutOfStock ? (
-                <button 
-                  type="button"
-                  disabled
-                  className="flex-1 border border-gray-200 text-gray-400 bg-gray-100 py-1.5 px-2.5 rounded-xl font-extrabold text-[11px] tracking-wide cursor-not-allowed text-center whitespace-nowrap"
-                >
-                  OUT OF STOCK
-                </button>
-              ) : (
-                <button 
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (onAddToCart) onAddToCart(product.id, product.name);
-                  }}
-                  className="flex-1 border-2 border-[#18753C] text-[#18753C] bg-white hover:bg-[#18753C] hover:text-white py-1.5 px-2.5 rounded-xl font-extrabold text-[11px] tracking-wide transition-colors cursor-pointer text-center shadow-2xs whitespace-nowrap"
-                >
-                  {actionButtonText}
-                </button>
-              )}
-            </div>
-          </>
-        ) : (
-          /* Live E-Commerce Bottom Row: Price on Left + Compact ADD on Right */
-          <div className="mt-2.5 pt-2 border-t border-gray-100 flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <div className="flex items-baseline gap-1 sm:gap-1.5">
-                <span className="font-black text-sm sm:text-base text-[#111827]">₹{product.price}</span>
-                {product.mrp > product.price && (
-                  <span className="text-[10px] sm:text-[11px] text-gray-400 line-through">₹{product.mrp}</span>
-                )}
-              </div>
-              {savings > 0 && (
-                <div className="text-[9px] font-black text-[#18753C]">Save ₹{savings}</div>
-              )}
-            </div>
-
-            {isOutOfStock ? (
-              <button 
-                type="button"
-                disabled
-                className="px-2.5 py-1.5 rounded-xl bg-gray-100 text-gray-400 font-black text-[11px] cursor-not-allowed shrink-0 whitespace-nowrap"
-              >
-                OUT
-              </button>
-            ) : (
-              <button 
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
+              <QuantityStepper
+                quantity={quantity}
+                disabled={isOutOfStock}
+                addLabel={isOutOfStock ? 'OUT' : actionButtonText}
+                itemName={product.name}
+                onAdd={() => {
                   if (onAddToCart) onAddToCart(product.id, product.name);
                 }}
-                className="px-3 sm:px-3.5 py-1.5 rounded-xl border-2 border-[#18753C] text-[#18753C] bg-white hover:bg-[#18753C] hover:text-white active:scale-95 font-black text-[11px] sm:text-xs transition-all cursor-pointer shrink-0 whitespace-nowrap inline-flex items-center gap-1 shadow-2xs"
-              >
-                {actionButtonText === 'ADD' && <i className="fa-solid fa-plus text-[9px]"></i>}
-                <span>{actionButtonText}</span>
-              </button>
-            )}
+                onIncrement={() => onIncrement && onIncrement(product.id)}
+                onDecrement={() => onDecrement && onDecrement(product.id)}
+                className="flex-1"
+              />
+            </div>
+          </div>
+        ) : (
+          <div className="mt-2.5 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+            <PriceTag price={price} mrp={mrp} showSavings size="sm" />
+            <QuantityStepper
+              quantity={quantity}
+              disabled={isOutOfStock}
+              addLabel={actionButtonText}
+              itemName={product.name}
+              onAdd={() => {
+                if (onAddToCart) onAddToCart(product.id, product.name);
+              }}
+              onIncrement={() => onIncrement && onIncrement(product.id)}
+              onDecrement={() => onDecrement && onDecrement(product.id)}
+            />
           </div>
         )}
       </div>
-    </div>
+    </article>
   );
 }

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { ReviewAPI } from '../services/api';
 
+import Icon from './ui/Icon';
 /**
  * Verified Customer Reviews View (sec-reviews)
  * Features:
@@ -374,21 +375,24 @@ export default function ReviewsView({
       {/* 1. Header & Navigation */}
       <div className="bg-white rounded-2xl p-4 border border-gray-100 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={onBack || (() => onNavigate && onNavigate('account'))}
-            className="w-9 h-9 rounded-xl bg-gray-50 hover:bg-gray-100 text-gray-700 flex items-center justify-center transition cursor-pointer border border-gray-200"
-            title="Back to Account"
-          >
-            <i className="fa-solid fa-arrow-left text-xs"></i>
-          </button>
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="w-9 h-9 rounded-xl bg-gray-50 hover:bg-gray-100 text-gray-700 flex items-center justify-center transition cursor-pointer border border-gray-200"
+              title="Back to Account"
+              aria-label="Back to Account"
+            >
+              <Icon name="arrow-left" className="text-xs" />
+            </button>
+          )}
           <div>
             <div className="flex items-center gap-2">
               <h2 className="text-base font-extrabold text-gray-900 tracking-tight">
                 Verified Customer Reviews
               </h2>
               <span className="bg-emerald-50 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full border border-emerald-200 flex items-center gap-1">
-                <i className="fa-solid fa-circle-check text-[9px] text-emerald-600"></i>
+                <Icon name="circle-check" className="text-[9px] text-emerald-600" />
                 Verified Purchases
               </span>
             </div>
@@ -409,7 +413,7 @@ export default function ReviewsView({
                 : 'text-gray-600 hover:text-gray-900'
             }`}
           >
-            <i className="fa-solid fa-clock-rotate-left text-amber-500 text-[11px]"></i>
+            <Icon name="clock-rotate-left" className="text-amber-500 text-[11px]" />
             <span>Pending Reviews</span>
             {pendingItems.length > 0 && (
               <span className="bg-amber-100 text-amber-900 text-[10px] font-extrabold px-1.5 py-0.2 rounded-full">
@@ -427,7 +431,7 @@ export default function ReviewsView({
                 : 'text-gray-600 hover:text-gray-900'
             }`}
           >
-            <i className="fa-solid fa-star text-amber-400 text-[11px]"></i>
+            <Icon name="star" className="text-amber-400 text-[11px] fill-current" />
             <span>My Reviews</span>
             {myReviews.length > 0 && (
               <span className="bg-emerald-100 text-emerald-800 text-[10px] font-extrabold px-1.5 py-0.2 rounded-full">
@@ -441,7 +445,7 @@ export default function ReviewsView({
       {/* 2. Loading State */}
       {loading && (
         <div className="bg-white rounded-2xl p-8 border border-gray-100 text-center space-y-2">
-          <i className="fa-solid fa-spinner fa-spin text-2xl text-emerald-600"></i>
+          <Icon name="spinner" className="animate-spin text-2xl text-emerald-600" />
           <p className="text-xs text-gray-500">Loading your verified reviews...</p>
         </div>
       )}
@@ -454,7 +458,7 @@ export default function ReviewsView({
           {pendingItems.length === 0 ? (
             <div className="bg-white rounded-2xl p-8 border border-gray-100 text-center space-y-3">
               <div className="w-14 h-14 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center text-2xl mx-auto">
-                <i className="fa-solid fa-circle-check"></i>
+                <Icon name="circle-check" />
               </div>
               <h3 className="font-extrabold text-sm text-gray-900">All Caught Up!</h3>
               <p className="text-xs text-gray-500 max-w-sm mx-auto">
@@ -471,7 +475,7 @@ export default function ReviewsView({
                 <button
                   type="button"
                   onClick={() => onNavigate && onNavigate('orders')}
-                  className="px-4 py-2 bg-[#18753C] hover:bg-[#156030] text-white text-xs font-bold rounded-xl transition cursor-pointer"
+                  className="px-4 py-2 bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold rounded-xl transition cursor-pointer"
                 >
                   View Orders
                 </button>
@@ -482,7 +486,7 @@ export default function ReviewsView({
               <div className="bg-amber-50/70 border border-amber-200/80 rounded-2xl p-3.5 flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center text-sm">
-                    <i className="fa-solid fa-comment-dots"></i>
+                    <Icon name="comment-dots" />
                   </div>
                   <div>
                     <h4 className="font-bold text-xs text-amber-950">
@@ -541,7 +545,7 @@ export default function ReviewsView({
                         {/* Product Title */}
                         <div className="bg-gray-50 p-2.5 rounded-xl border border-gray-100 flex items-center gap-2.5">
                           <div className="w-10 h-10 rounded-lg bg-emerald-100/60 text-emerald-800 flex items-center justify-center text-sm font-bold shrink-0">
-                            <i className="fa-solid fa-box-open"></i>
+                            <Icon name="box-open" />
                           </div>
                           <div className="flex-1 min-w-0">
                             <h5 className="font-bold text-xs text-gray-900 truncate">
@@ -566,7 +570,7 @@ export default function ReviewsView({
                               className="text-gray-300 hover:text-amber-400 text-lg transition-colors p-0.5 cursor-pointer"
                               title={`Rate ${star} star${star > 1 ? 's' : ''}`}
                             >
-                              <i className="fa-solid fa-star"></i>
+                              <Icon name="star" className="fill-current" />
                             </button>
                           ))}
                         </div>
@@ -574,9 +578,9 @@ export default function ReviewsView({
                         <button
                           type="button"
                           onClick={() => openCreateModal(item, 5)}
-                          className="px-3.5 py-1.5 rounded-xl bg-[#18753C] hover:bg-[#156030] text-white font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer shadow-xs self-stretch sm:self-auto"
+                          className="px-3.5 py-1.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer shadow-xs self-stretch sm:self-auto"
                         >
-                          <i className="fa-solid fa-pen text-[10px]"></i>
+                          <Icon name="pen" className="text-[10px]" />
                           <span>Write Review</span>
                         </button>
                       </div>
@@ -597,7 +601,7 @@ export default function ReviewsView({
           {myReviews.length === 0 ? (
             <div className="bg-white rounded-2xl p-8 border border-gray-100 text-center space-y-3">
               <div className="w-14 h-14 bg-gray-100 text-gray-400 rounded-full flex items-center justify-center text-2xl mx-auto">
-                <i className="fa-regular fa-star"></i>
+                <Icon name="star" />
               </div>
               <h3 className="font-extrabold text-sm text-gray-900">No Reviews Submitted Yet</h3>
               <p className="text-xs text-gray-500 max-w-sm mx-auto">
@@ -607,7 +611,7 @@ export default function ReviewsView({
                 <button
                   type="button"
                   onClick={() => setActiveTab('pending')}
-                  className="px-4 py-2 bg-[#18753C] hover:bg-[#156030] text-white text-xs font-bold rounded-xl transition cursor-pointer"
+                  className="px-4 py-2 bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold rounded-xl transition cursor-pointer"
                 >
                   Review Pending Purchases ({pendingItems.length})
                 </button>
@@ -655,7 +659,7 @@ export default function ReviewsView({
                         onClick={() => openEditModal(rev)}
                         className="px-3 py-1 bg-gray-50 hover:bg-gray-100 border border-gray-200 text-gray-700 text-xs font-bold rounded-lg transition flex items-center gap-1.5 cursor-pointer"
                       >
-                        <i className="fa-solid fa-pen-to-square text-[10px]"></i>
+                        <Icon name="pen-to-square" className="text-[10px]" />
                         <span>Edit Review</span>
                       </button>
                       <button
@@ -664,7 +668,7 @@ export default function ReviewsView({
                         className="px-2.5 py-1 bg-red-50 hover:bg-red-100 border border-red-200 text-red-600 text-xs font-bold rounded-lg transition flex items-center gap-1 cursor-pointer"
                         title="Delete this review"
                       >
-                        <i className="fa-regular fa-trash-can text-[10px]"></i>
+                        <Icon name="trash-can" className="text-[10px]" />
                         <span>Delete</span>
                       </button>
                     </div>
@@ -675,12 +679,9 @@ export default function ReviewsView({
                     <div className="flex items-center gap-2">
                       <div className="flex items-center text-amber-400 text-sm">
                         {[1, 2, 3, 4, 5].map((star) => (
-                          <i
-                            key={star}
-                            className={`fa-solid fa-star ${
+                          <Icon name={`fa-solid fa-star ${
                               star <= rating ? 'text-amber-400' : 'text-gray-200'
-                            }`}
-                          ></i>
+                            }`} key={star} />
                         ))}
                       </div>
                       <span className="text-xs font-extrabold text-gray-900">{`${rating}.0 / 5.0`}</span>
@@ -700,7 +701,7 @@ export default function ReviewsView({
                   {rev.media && rev.media.length > 0 && (
                     <div className="space-y-1.5 pt-1">
                       <span className="text-[11px] font-bold text-gray-600 flex items-center gap-1">
-                        <i className="fa-solid fa-camera text-gray-400 text-xs"></i>
+                        <Icon name="camera" className="text-gray-400 text-xs" />
                         Attached Photos &amp; Evidence ({rev.media.length})
                       </span>
                       <div className="flex flex-wrap gap-2">
@@ -722,7 +723,7 @@ export default function ReviewsView({
                                 }}
                               />
                               <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white text-xs transition">
-                                <i className="fa-solid fa-magnifying-glass-plus"></i>
+                                <Icon name="magnifying-glass-plus" />
                               </div>
                             </button>
                           );
@@ -736,7 +737,7 @@ export default function ReviewsView({
                     <div className="mt-2 bg-emerald-50/70 border border-emerald-200/80 rounded-xl p-3 space-y-1.5">
                       <div className="flex items-center justify-between text-xs font-bold text-emerald-950">
                         <div className="flex items-center gap-1.5">
-                          <i className="fa-solid fa-reply text-emerald-700 text-xs"></i>
+                          <Icon name="reply" className="text-emerald-700 text-xs" />
                           <span>
                             {`Store Response from ${
                               rev.replies?.[0]?.store_name || rev.store_name || 'Seller'
@@ -780,7 +781,7 @@ export default function ReviewsView({
                                 : 'bg-gray-50 hover:bg-gray-100 border-gray-200 text-gray-600'
                             }`}
                           >
-                            <i className={`fa-${isVoted ? 'solid' : 'regular'} fa-thumbs-up text-[11px] ${isVoted ? 'text-emerald-600' : 'text-gray-400'}`}></i>
+                            <Icon name={`fa-${isVoted ? 'solid' : 'regular'} fa-thumbs-up text-[11px] ${isVoted ? 'text-emerald-600' : 'text-gray-400'}`} />
                             <span>Helpful</span>
                             {helpfulInfo.count > 0 && (
                               <span className="font-mono text-[11px] font-extrabold bg-white px-1.5 py-0.2 rounded border border-gray-200">
@@ -804,7 +805,7 @@ export default function ReviewsView({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-in fade-in duration-200">
           <div className="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-gray-100 space-y-4">
             <div className="w-12 h-12 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center text-xl mx-auto shadow-xs">
-              <i className="fa-solid fa-trash-can"></i>
+              <Icon name="trash-can" />
             </div>
             <div className="text-center space-y-1">
               <h3 className="font-black text-sm text-gray-900">Delete this review?</h3>
@@ -829,7 +830,7 @@ export default function ReviewsView({
               >
                 {isDeleting ? (
                   <>
-                    <i className="fa-solid fa-spinner fa-spin text-xs"></i>
+                    <Icon name="spinner" className="animate-spin text-xs" />
                     <span>Deleting...</span>
                   </>
                 ) : (
@@ -850,8 +851,8 @@ export default function ReviewsView({
             {/* Modal Header */}
             <div className="flex items-center justify-between pb-3 border-b border-gray-100">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#18753C] flex items-center justify-center text-sm font-bold">
-                  <i className="fa-solid fa-star"></i>
+                <div className="w-8 h-8 rounded-xl bg-emerald-50 text-brand-700 flex items-center justify-center text-sm font-bold">
+                  <Icon name="star" className="fill-current" />
                 </div>
                 <div>
                   <h3 className="font-extrabold text-sm text-gray-900">
@@ -867,7 +868,7 @@ export default function ReviewsView({
                 onClick={closeModal}
                 className="w-8 h-8 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 flex items-center justify-center transition cursor-pointer"
               >
-                <i className="fa-solid fa-xmark text-sm"></i>
+                <Icon name="xmark" className="text-sm" />
               </button>
             </div>
 
@@ -892,7 +893,7 @@ export default function ReviewsView({
             {/* Error Message Alert */}
             {errorMessage && (
               <div className="bg-red-50 border border-red-200 text-red-700 text-xs p-3 rounded-xl flex items-center gap-2">
-                <i className="fa-solid fa-triangle-exclamation text-red-500"></i>
+                <Icon name="triangle-exclamation" className="text-red-500" />
                 <span>{errorMessage}</span>
               </div>
             )}
@@ -916,11 +917,9 @@ export default function ReviewsView({
                         onClick={() => setFormRating(star)}
                         className="text-2xl transition-transform hover:scale-110 p-1 cursor-pointer focus:outline-none"
                       >
-                        <i
-                          className={`fa-solid fa-star ${
+                        <Icon name={`fa-solid fa-star ${
                             isFilled ? 'text-amber-400' : 'text-gray-300'
-                          }`}
-                        ></i>
+                          }`} />
                       </button>
                     );
                   })}
@@ -973,7 +972,7 @@ export default function ReviewsView({
                     Add Photos &amp; Unboxing Evidence (Optional)
                   </label>
                   <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                    <i className="fa-solid fa-cloud mr-1"></i>
+                    <Icon name="cloud" className="mr-1" />
                     Cloudinary CDN
                   </span>
                 </div>
@@ -995,18 +994,18 @@ export default function ReviewsView({
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={isProcessingFile}
-                    className="flex items-center justify-center gap-2 px-3.5 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-[#18753C] border border-emerald-300 rounded-xl text-xs font-bold transition cursor-pointer shrink-0 shadow-xs"
+                    className="flex items-center justify-center gap-2 px-3.5 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-brand-700 border border-emerald-300 rounded-xl text-xs font-bold transition cursor-pointer shrink-0 shadow-xs"
                     title="Upload product image from computer, phone gallery, or camera to Cloudinary"
                     id="btn-upload-device-photo"
                   >
                     {isProcessingFile ? (
                       <>
-                        <i className="fa-solid fa-cloud-arrow-up fa-bounce text-xs"></i>
+                        <Icon name="cloud-arrow-up" className="text-xs" />
                         <span>Uploading to Cloudinary...</span>
                       </>
                     ) : (
                       <>
-                        <i className="fa-solid fa-camera text-xs"></i>
+                        <Icon name="camera" className="text-xs" />
                         <span>Upload Photo from Device</span>
                       </>
                     )}
@@ -1078,16 +1077,16 @@ export default function ReviewsView({
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="flex-1 py-2.5 rounded-xl bg-[#18753C] hover:bg-[#156030] text-white font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer shadow-xs disabled:opacity-50"
+                  className="flex-1 py-2.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer shadow-xs disabled:opacity-50"
                 >
                   {isSubmitting ? (
                     <>
-                      <i className="fa-solid fa-spinner fa-spin text-xs"></i>
+                      <Icon name="spinner" className="animate-spin text-xs" />
                       <span>Submitting...</span>
                     </>
                   ) : (
                     <>
-                      <i className="fa-solid fa-check text-xs"></i>
+                      <Icon name="check" className="text-xs" />
                       <span>{editingReview ? 'Save Changes' : 'Submit Verified Review'}</span>
                     </>
                   )}
@@ -1120,7 +1119,7 @@ export default function ReviewsView({
               onClick={() => setLightboxImage(null)}
               className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/60 text-white flex items-center justify-center text-sm hover:bg-black/80 transition cursor-pointer z-10"
             >
-              <i className="fa-solid fa-xmark"></i>
+              <Icon name="xmark" />
             </button>
             <img
               src={lightboxImage}

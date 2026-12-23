@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { ReturnAPI, OrderAPI } from '../services/api';
 
+import Icon from './ui/Icon';
 /**
  * 4-Stage Return Lifecycle Milestones:
  * REQUESTED → APPROVED → PICKUP_SCHEDULED → REFUNDED
@@ -460,42 +461,42 @@ export default function ReturnsView({
       case 'REQUESTED':
         return (
           <span className="text-[10px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 shadow-2xs">
-            <i className="fa-solid fa-clock text-[9px]"></i>
+            <Icon name="clock" className="text-[9px]" />
             <span>Requested</span>
           </span>
         );
       case 'APPROVED':
         return (
           <span className="text-[10px] font-extrabold bg-blue-100 text-blue-800 border border-blue-300 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 shadow-2xs">
-            <i className="fa-solid fa-check text-[9px]"></i>
+            <Icon name="check" className="text-[9px]" />
             <span>Approved</span>
           </span>
         );
       case 'PICKUP_SCHEDULED':
         return (
           <span className="text-[10px] font-extrabold bg-purple-100 text-purple-800 border border-purple-300 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 shadow-2xs">
-            <i className="fa-solid fa-truck-ramp-box text-[9px]"></i>
+            <Icon name="truck-ramp-box" className="text-[9px]" />
             <span>Pickup Scheduled</span>
           </span>
         );
       case 'ITEM_PICKED':
         return (
           <span className="text-[10px] font-extrabold bg-purple-100 text-purple-800 border border-purple-300 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 shadow-2xs">
-            <i className="fa-solid fa-box text-[9px]"></i>
+            <Icon name="box" className="text-[9px]" />
             <span>Item Picked</span>
           </span>
         );
       case 'REFUNDED':
         return (
           <span className="text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 shadow-2xs">
-            <i className="fa-solid fa-circle-check text-[9px]"></i>
+            <Icon name="circle-check" className="text-[9px]" />
             <span>Refunded</span>
           </span>
         );
       case 'COMPLETED':
         return (
           <span className="text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 shadow-2xs">
-            <i className="fa-solid fa-circle-check text-[9px]"></i>
+            <Icon name="circle-check" className="text-[9px]" />
             <span>Completed</span>
           </span>
         );
@@ -503,7 +504,7 @@ export default function ReturnsView({
       default:
         return (
           <span className="text-[10px] font-extrabold bg-rose-100 text-rose-800 border border-rose-300 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 shadow-2xs">
-            <i className="fa-solid fa-ban text-[9px]"></i>
+            <Icon name="ban" className="text-[9px]" />
             <span>{s === 'REJECTED' ? 'Rejected / Cancelled' : s}</span>
           </span>
         );
@@ -517,14 +518,14 @@ export default function ReturnsView({
       case 'PROCESSED':
         return (
           <span className="text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">
-            <i className="fa-solid fa-check-double text-[9px]"></i>
+            <Icon name="check-double" className="text-[9px]" />
             <span>Refunded ₹{parseFloat(amount || 0).toFixed(2)}</span>
           </span>
         );
       case 'INITIATED':
         return (
           <span className="text-[10px] font-extrabold bg-blue-100 text-blue-800 border border-blue-300 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">
-            <i className="fa-solid fa-spinner fa-spin text-[9px]"></i>
+            <Icon name="spinner" className="animate-spin text-[9px]" />
             <span>Refund Initiated (₹{parseFloat(amount || 0).toFixed(2)})</span>
           </span>
         );
@@ -532,7 +533,7 @@ export default function ReturnsView({
       default:
         return (
           <span className="text-[10px] font-extrabold bg-rose-100 text-rose-700 border border-rose-300 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">
-            <i className="fa-solid fa-triangle-exclamation text-[9px]"></i>
+            <Icon name="triangle-exclamation" className="text-[9px]" />
             <span>Refund Failed</span>
           </span>
         );
@@ -545,7 +546,7 @@ export default function ReturnsView({
     if (currentStepIndex < 0) {
       return (
         <div className="mt-2.5 p-2 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 flex items-center gap-2">
-          <i className="fa-solid fa-circle-xmark"></i>
+          <Icon name="circle-xmark" />
           <span>Return request was rejected or cancelled</span>
         </div>
       );
@@ -595,9 +596,9 @@ export default function ReturnsView({
                   }`}
                 >
                   {isCompleted ? (
-                    <i className="fa-solid fa-check text-[10px]"></i>
+                    <Icon name="check" className="text-[10px]" />
                   ) : (
-                    <i className={`fa-solid ${step.icon} text-[10px]`}></i>
+                    <Icon name={`fa-solid ${step.icon} text-[10px]`} />
                   )}
                 </div>
                 <span
@@ -627,11 +628,11 @@ export default function ReturnsView({
               className="w-8 h-8 rounded-full bg-white border border-gray-200 text-gray-600 hover:text-black flex items-center justify-center cursor-pointer shadow-xs transition"
               title="Back"
             >
-              <i className="fa-solid fa-arrow-left text-xs"></i>
+              <Icon name="arrow-left" className="text-xs" />
             </button>
           )}
           <div>
-            <h2 className="text-xl font-extrabold text-[#0F172A]">Returns &amp; Replacements</h2>
+            <h2 className="text-xl font-extrabold text-slate-900">Returns &amp; Replacements</h2>
             <p className="text-xs text-gray-500">Track return requests, pickup slots, and refund status</p>
           </div>
         </div>
@@ -642,7 +643,7 @@ export default function ReturnsView({
           onClick={handleOpenNewReturnModal}
           className="green-btn !py-2.5 !px-4 !text-xs !w-auto cursor-pointer flex items-center gap-1.5 shrink-0"
         >
-          <i className="fa-solid fa-plus text-xs"></i>
+          <Icon name="plus" className="text-xs" />
           <span>New return request</span>
         </button>
       </div>
@@ -685,7 +686,7 @@ export default function ReturnsView({
           {returnsList.length === 0 ? (
             <div className="bg-white border border-gray-100 rounded-2xl p-8 text-center space-y-3 shadow-xs">
               <div className="w-14 h-14 bg-gray-50 text-gray-400 rounded-full flex items-center justify-center text-xl mx-auto">
-                <i className="fa-solid fa-rotate-left"></i>
+                <Icon name="rotate-left" />
               </div>
               <h3 className="font-extrabold text-sm text-gray-800">No Return Requests</h3>
               <p className="text-xs text-gray-500 max-w-sm mx-auto">
@@ -757,7 +758,7 @@ export default function ReturnsView({
                   <div className="mt-3 p-2.5 bg-white/80 rounded-xl border border-gray-100 flex items-center justify-between flex-wrap gap-2 text-xs">
                     <div className="flex items-center gap-2">
                       <div className="w-6 h-6 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center text-xs">
-                        <i className="fa-solid fa-wallet"></i>
+                        <Icon name="wallet" />
                       </div>
                       <div>
                         <div className="font-bold text-gray-900 flex items-center gap-1.5">
@@ -792,7 +793,7 @@ export default function ReturnsView({
                   {ret.pickup_scheduled_date && status !== 'CANCELLED' && status !== 'REJECTED' && (
                     <div className="mt-2.5 p-2 bg-emerald-50/80 rounded-xl border border-emerald-200/90 text-xs flex items-center justify-between flex-wrap gap-1.5 text-emerald-950">
                       <div className="flex items-center gap-2">
-                        <i className="fa-solid fa-truck-ramp-box text-emerald-600"></i>
+                        <Icon name="truck-ramp-box" className="text-emerald-600" />
                         <span>
                           <strong>Pickup Appointment:</strong>{' '}
                           {new Date(ret.pickup_scheduled_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}{' '}
@@ -810,7 +811,7 @@ export default function ReturnsView({
                   {/* Return details & Phase 5 Action Bar */}
                   <div className="text-xs text-gray-600 mt-2.5 flex items-center justify-between border-t border-gray-100/60 pt-2 flex-wrap gap-2">
                     <div className="flex items-center gap-1.5">
-                      <i className="fa-solid fa-truck-ramp-box text-gray-400"></i>
+                      <Icon name="truck-ramp-box" className="text-gray-400" />
                       <span>
                         {status === 'REQUESTED'
                           ? 'Pickup in 48 hrs'
@@ -835,7 +836,7 @@ export default function ReturnsView({
                           onClick={() => setPreviewPhotoUrl(ret.evidence_url)}
                           className="px-2 py-1 text-[11px] text-brand-green font-bold bg-emerald-50 border border-emerald-200 rounded-lg hover:bg-emerald-100 flex items-center gap-1 cursor-pointer"
                         >
-                          <i className="fa-regular fa-image"></i>
+                          <Icon name="image" />
                           <span>Evidence</span>
                         </button>
                       )}
@@ -847,7 +848,7 @@ export default function ReturnsView({
                         className="px-2.5 py-1 text-[11px] text-gray-700 font-bold bg-gray-50 border border-gray-200 rounded-lg hover:bg-gray-100 flex items-center gap-1 cursor-pointer transition shadow-2xs"
                         title="Print Courier Shipping Label with barcode"
                       >
-                        <i className="fa-solid fa-barcode text-gray-600"></i>
+                        <Icon name="barcode" className="text-gray-600" />
                         <span>Label</span>
                       </button>
 
@@ -858,7 +859,7 @@ export default function ReturnsView({
                           onClick={() => handleOpenPickupModal(ret)}
                           className="px-2.5 py-1 text-[11px] text-emerald-800 font-bold bg-emerald-50 border border-emerald-300 rounded-lg hover:bg-emerald-100 flex items-center gap-1 cursor-pointer transition shadow-2xs"
                         >
-                          <i className="fa-solid fa-calendar-days text-emerald-700"></i>
+                          <Icon name="calendar-days" className="text-emerald-700" />
                           <span>{ret.pickup_scheduled_date ? 'Reschedule' : 'Pickup'}</span>
                         </button>
                       )}
@@ -869,7 +870,7 @@ export default function ReturnsView({
                         onClick={() => handleOpenTimelineModal(ret.id)}
                         className="px-2.5 py-1 text-[11px] text-gray-800 font-bold bg-gray-100 hover:bg-gray-200 rounded-lg flex items-center gap-1 cursor-pointer transition"
                       >
-                        <i className="fa-solid fa-clock-rotate-left text-gray-600"></i>
+                        <Icon name="clock-rotate-left" className="text-gray-600" />
                         <span>Timeline</span>
                       </button>
 
@@ -880,7 +881,7 @@ export default function ReturnsView({
                           onClick={() => handleOpenCancelModal(ret)}
                           className="px-2.5 py-1 text-[11px] text-rose-700 font-bold bg-rose-50 border border-rose-200 rounded-lg hover:bg-rose-100 flex items-center gap-1 cursor-pointer transition"
                         >
-                          <i className="fa-solid fa-ban text-rose-600"></i>
+                          <Icon name="ban" className="text-rose-600" />
                           <span>Cancel</span>
                         </button>
                       )}
@@ -904,7 +905,7 @@ export default function ReturnsView({
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 rounded-xl bg-white/10 flex items-center justify-center text-emerald-300">
-                    <i className="fa-solid fa-file-invoice-dollar text-sm"></i>
+                    <Icon name="file-invoice-dollar" className="text-sm" />
                   </div>
                   <div>
                     <h4 className="font-extrabold text-sm text-white">Consolidated Refund Statement</h4>
@@ -946,7 +947,7 @@ export default function ReturnsView({
 
           {refundsList.length === 0 ? (
             <div className="bg-white border border-gray-100 rounded-2xl p-8 text-center space-y-2 shadow-xs">
-              <i className="fa-solid fa-hand-holding-dollar text-3xl text-gray-400"></i>
+              <Icon name="hand-holding-dollar" className="text-3xl text-gray-400" />
               <div className="font-bold text-sm text-gray-800">No Refunds on Record</div>
               <p className="text-xs text-gray-500">
                 Refunds from returned orders or cancelled items will appear here automatically with instant tracking.
@@ -1003,7 +1004,7 @@ export default function ReturnsView({
 
                   <div className="text-xs text-gray-500 flex justify-between items-center border-t border-gray-50 pt-2 flex-wrap gap-2">
                     <span className="flex items-center gap-1.5">
-                      <i className="fa-solid fa-circle-info text-gray-400 text-[10px]"></i>
+                      <Icon name="circle-info" className="text-gray-400 text-[10px]" />
                       {status === 'PROCESSED'
                         ? 'Credited to your account'
                         : status === 'INITIATED'
@@ -1016,7 +1017,7 @@ export default function ReturnsView({
                       {/* Phase 5 API 42: Raise Dispute Button */}
                       {ref.dispute_status === 'UNDER_REVIEW' ? (
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1">
-                          <i className="fa-solid fa-triangle-exclamation text-amber-600"></i>
+                          <Icon name="triangle-exclamation" className="text-amber-600" />
                           <span>Dispute Under Review</span>
                         </span>
                       ) : (
@@ -1025,7 +1026,7 @@ export default function ReturnsView({
                           onClick={() => handleOpenDisputeModal(ref)}
                           className="text-[11px] font-bold text-gray-700 hover:text-amber-800 bg-gray-50 hover:bg-amber-50 border border-gray-200 hover:border-amber-200 px-2 py-1 rounded-lg transition cursor-pointer flex items-center gap-1"
                         >
-                          <i className="fa-regular fa-flag text-gray-500"></i>
+                          <Icon name="flag" className="text-gray-500" />
                           <span>Need Help / Dispute</span>
                         </button>
                       )}
@@ -1053,7 +1054,7 @@ export default function ReturnsView({
           <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto space-y-4 animate-scaleIn">
             <div className="flex items-center justify-between border-b pb-3 border-gray-100">
               <div className="flex items-center gap-2">
-                <i className="fa-solid fa-rotate-left text-brand-green text-lg"></i>
+                <Icon name="rotate-left" className="text-brand-green text-lg" />
                 <h3 className="font-extrabold text-base text-gray-900">Request Return / Replacement</h3>
               </div>
               <button
@@ -1061,7 +1062,7 @@ export default function ReturnsView({
                 onClick={() => setIsNewReturnModalOpen(false)}
                 className="w-8 h-8 rounded-full bg-gray-100 text-gray-500 hover:text-gray-800 flex items-center justify-center cursor-pointer"
               >
-                <i className="fa-solid fa-xmark text-sm"></i>
+                <Icon name="xmark" className="text-sm" />
               </button>
             </div>
 
@@ -1087,7 +1088,7 @@ export default function ReturnsView({
               {/* Phase 5 API 36: Live Return Policy & Window Eligibility Banner */}
               {isLoadingEligibility ? (
                 <div className="p-3 bg-gray-50 border border-gray-200 rounded-2xl flex items-center gap-2 text-xs text-gray-500 animate-pulse">
-                  <i className="fa-solid fa-spinner fa-spin text-emerald-600"></i>
+                  <Icon name="spinner" className="animate-spin text-emerald-600" />
                   <span>Evaluating 7-day category return policy & hygiene guidelines...</span>
                 </div>
               ) : eligibilityData ? (
@@ -1100,13 +1101,11 @@ export default function ReturnsView({
                 >
                   <div className="flex items-center justify-between font-extrabold">
                     <span className="flex items-center gap-1.5">
-                      <i
-                        className={`fa-solid ${
+                      <Icon name={`fa-solid ${
                           eligibilityData.is_order_eligible
                             ? 'fa-shield-halved text-emerald-600'
                             : 'fa-triangle-exclamation text-rose-600'
-                        }`}
-                      ></i>
+                        }`} />
                       <span>
                         {eligibilityData.is_order_eligible
                           ? `Eligible for Return (${eligibilityData.days_remaining} days remaining)`
@@ -1304,10 +1303,10 @@ export default function ReturnsView({
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="flex items-center justify-center gap-2 px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-[#18753C] border border-emerald-300 rounded-xl text-xs font-bold transition cursor-pointer shrink-0 shadow-xs"
+                    className="flex items-center justify-center gap-2 px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-brand-700 border border-emerald-300 rounded-xl text-xs font-bold transition cursor-pointer shrink-0 shadow-xs"
                     title="Upload photo from device / camera"
                   >
-                    <i className="fa-solid fa-camera text-xs"></i>
+                    <Icon name="camera" className="text-xs" />
                     <span>Upload Photo</span>
                   </button>
 
@@ -1326,7 +1325,7 @@ export default function ReturnsView({
                         className="px-2.5 py-1 text-xs text-gray-400 hover:text-red-500 cursor-pointer"
                         title="Clear photo"
                       >
-                        <i className="fa-solid fa-xmark"></i>
+                        <Icon name="xmark" />
                       </button>
                     )}
                   </div>
@@ -1360,7 +1359,7 @@ export default function ReturnsView({
                 >
                   {submittingReturn ? (
                     <>
-                      <i className="fa-solid fa-spinner fa-spin text-sm"></i>
+                      <Icon name="spinner" className="animate-spin text-sm" />
                       <span>Submitting Return Request...</span>
                     </>
                   ) : (
@@ -1386,7 +1385,7 @@ export default function ReturnsView({
                 onClick={() => setPreviewPhotoUrl(null)}
                 className="text-gray-500 hover:text-black cursor-pointer"
               >
-                <i className="fa-solid fa-xmark text-sm"></i>
+                <Icon name="xmark" className="text-sm" />
               </button>
             </div>
             <img
@@ -1416,7 +1415,7 @@ export default function ReturnsView({
                 onClick={() => setSelectedReturnDetail(null)}
                 className="w-8 h-8 rounded-full bg-gray-100 text-gray-500 hover:text-gray-800 flex items-center justify-center cursor-pointer"
               >
-                <i className="fa-solid fa-xmark text-sm"></i>
+                <Icon name="xmark" className="text-sm" />
               </button>
             </div>
 
@@ -1494,7 +1493,7 @@ export default function ReturnsView({
           <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto space-y-4 animate-scaleIn">
             <div className="flex justify-between items-center border-b pb-3 border-gray-100">
               <div className="flex items-center gap-2">
-                <i className="fa-solid fa-barcode text-brand-green text-xl"></i>
+                <Icon name="barcode" className="text-brand-green text-xl" />
                 <div>
                   <h3 className="font-extrabold text-sm text-gray-900">Return Shipping Label</h3>
                   <span className="text-[10px] text-gray-400 font-mono">AWB: {labelModalData.tracking_number}</span>
@@ -1505,7 +1504,7 @@ export default function ReturnsView({
                 onClick={() => setLabelModalData(null)}
                 className="w-8 h-8 rounded-full bg-gray-100 text-gray-500 hover:text-gray-800 flex items-center justify-center cursor-pointer"
               >
-                <i className="fa-solid fa-xmark text-sm"></i>
+                <Icon name="xmark" className="text-sm" />
               </button>
             </div>
 
@@ -1580,9 +1579,9 @@ export default function ReturnsView({
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="flex-1 py-3 bg-[#18753C] hover:bg-[#156030] text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer shadow-sm"
+                className="flex-1 py-3 bg-brand-700 hover:bg-brand-800 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer shadow-sm"
               >
-                <i className="fa-solid fa-print"></i>
+                <Icon name="print" />
                 <span>Print Shipping Label</span>
               </button>
               <button
@@ -1605,7 +1604,7 @@ export default function ReturnsView({
           <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-scaleIn">
             <div className="flex justify-between items-center border-b pb-3 border-gray-100">
               <div className="flex items-center gap-2">
-                <i className="fa-solid fa-calendar-check text-brand-green text-lg"></i>
+                <Icon name="calendar-check" className="text-brand-green text-lg" />
                 <div>
                   <h3 className="font-extrabold text-sm text-gray-900">Schedule Doorstep Pickup</h3>
                   <span className="text-[10px] text-gray-500">Free pickup by reverse logistics courier agent</span>
@@ -1616,7 +1615,7 @@ export default function ReturnsView({
                 onClick={() => setPickupModalReturn(null)}
                 className="w-8 h-8 rounded-full bg-gray-100 text-gray-500 hover:text-gray-800 flex items-center justify-center cursor-pointer"
               >
-                <i className="fa-solid fa-xmark text-sm"></i>
+                <Icon name="xmark" className="text-sm" />
               </button>
             </div>
 
@@ -1651,7 +1650,7 @@ export default function ReturnsView({
               {/* Assigned Agent Guarantee Notice */}
               <div className="p-3 bg-emerald-50 rounded-2xl border border-emerald-200/80 space-y-1 text-[11px] text-emerald-950">
                 <div className="font-bold flex items-center gap-1.5">
-                  <i className="fa-solid fa-circle-check text-emerald-600"></i>
+                  <Icon name="circle-check" className="text-emerald-600" />
                   <span>Doorstep Inspection & Handover</span>
                 </div>
                 <p className="text-gray-600">
@@ -1666,11 +1665,11 @@ export default function ReturnsView({
                 type="button"
                 disabled={isSchedulingPickup}
                 onClick={handleConfirmPickup}
-                className="flex-1 py-3 bg-[#18753C] hover:bg-[#156030] text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                className="flex-1 py-3 bg-brand-700 hover:bg-brand-800 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 {isSchedulingPickup ? (
                   <>
-                    <i className="fa-solid fa-spinner fa-spin"></i>
+                    <Icon name="spinner" className="animate-spin" />
                     <span>Booking Courier Agent...</span>
                   </>
                 ) : (
@@ -1697,7 +1696,7 @@ export default function ReturnsView({
           <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-scaleIn">
             <div className="flex justify-between items-center border-b pb-3 border-gray-100">
               <div className="flex items-center gap-2 text-rose-600">
-                <i className="fa-solid fa-triangle-exclamation text-xl"></i>
+                <Icon name="triangle-exclamation" className="text-xl" />
                 <h3 className="font-extrabold text-sm text-gray-900">Cancel Return Request?</h3>
               </div>
               <button
@@ -1705,7 +1704,7 @@ export default function ReturnsView({
                 onClick={() => setCancelModalReturn(null)}
                 className="w-8 h-8 rounded-full bg-gray-100 text-gray-500 hover:text-gray-800 flex items-center justify-center cursor-pointer"
               >
-                <i className="fa-solid fa-xmark text-sm"></i>
+                <Icon name="xmark" className="text-sm" />
               </button>
             </div>
 
@@ -1738,7 +1737,7 @@ export default function ReturnsView({
               >
                 {isCancellingReturn ? (
                   <>
-                    <i className="fa-solid fa-spinner fa-spin"></i>
+                    <Icon name="spinner" className="animate-spin" />
                     <span>Cancelling Return...</span>
                   </>
                 ) : (
@@ -1765,7 +1764,7 @@ export default function ReturnsView({
           <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl max-h-[85vh] overflow-y-auto space-y-4 animate-scaleIn">
             <div className="flex justify-between items-center border-b pb-3 border-gray-100">
               <div className="flex items-center gap-2">
-                <i className="fa-solid fa-timeline text-brand-green text-lg"></i>
+                <Icon name="timeline" className="text-brand-green text-lg" />
                 <div>
                   <h3 className="font-extrabold text-sm text-gray-900">
                     Return Journey · Order #{timelineModalData.order_number || 'N/A'}
@@ -1780,7 +1779,7 @@ export default function ReturnsView({
                 onClick={() => setTimelineModalData(null)}
                 className="w-8 h-8 rounded-full bg-gray-100 text-gray-500 hover:text-gray-800 flex items-center justify-center cursor-pointer"
               >
-                <i className="fa-solid fa-xmark text-sm"></i>
+                <Icon name="xmark" className="text-sm" />
               </button>
             </div>
 
@@ -1799,7 +1798,7 @@ export default function ReturnsView({
                           : 'bg-gray-200 text-gray-400'
                       }`}
                     >
-                      {m.is_completed && <i className="fa-solid fa-check text-[8px]"></i>}
+                      {m.is_completed && <Icon name="check" className="text-[8px]" />}
                     </div>
                     <div className="flex items-center justify-between">
                       <span className={`font-bold ${m.is_completed ? 'text-gray-900' : 'text-gray-400'}`}>
@@ -1846,7 +1845,7 @@ export default function ReturnsView({
           <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-scaleIn">
             <div className="flex justify-between items-center border-b pb-3 border-gray-100">
               <div className="flex items-center gap-2 text-amber-600">
-                <i className="fa-solid fa-flag text-lg"></i>
+                <Icon name="flag" className="text-lg" />
                 <div>
                   <h3 className="font-extrabold text-sm text-gray-900">Raise Refund Dispute</h3>
                   <span className="text-[10px] text-gray-500">
@@ -1859,7 +1858,7 @@ export default function ReturnsView({
                 onClick={() => setDisputeModalRefund(null)}
                 className="w-8 h-8 rounded-full bg-gray-100 text-gray-500 hover:text-gray-800 flex items-center justify-center cursor-pointer"
               >
-                <i className="fa-solid fa-xmark text-sm"></i>
+                <Icon name="xmark" className="text-sm" />
               </button>
             </div>
 
@@ -1901,7 +1900,7 @@ export default function ReturnsView({
 
               {/* Priority SLA badge */}
               <div className="p-2.5 bg-emerald-50 rounded-xl border border-emerald-200/80 text-[11px] text-emerald-950 flex items-center gap-2">
-                <i className="fa-solid fa-shield-check text-emerald-600"></i>
+                <Icon name="shield-check" className="text-emerald-600" />
                 <span><strong>24-Hour Resolution SLA:</strong> A dedicated senior supervisor will review and respond within 24 hours.</span>
               </div>
             </div>
@@ -1915,7 +1914,7 @@ export default function ReturnsView({
               >
                 {isSubmittingDispute ? (
                   <>
-                    <i className="fa-solid fa-spinner fa-spin"></i>
+                    <Icon name="spinner" className="animate-spin" />
                     <span>Submitting Priority Ticket...</span>
                   </>
                 ) : (

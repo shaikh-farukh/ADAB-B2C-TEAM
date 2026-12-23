@@ -1,5 +1,6 @@
 import { Component } from 'react';
 
+import Icon from './ui/Icon';
 /**
  * Universal Error Boundary for ADAB Customer Portal
  * Prevents blank white screens by catching unhandled runtime exceptions in the component tree
@@ -32,7 +33,7 @@ export default class ErrorBoundary extends Component {
       return (
         <div className="w-full max-w-lg mx-auto my-12 p-6 bg-white rounded-3xl border border-red-200 shadow-md text-center space-y-4 animate-fade-in">
           <div className="w-14 h-14 rounded-full bg-red-50 text-red-600 flex items-center justify-center mx-auto text-2xl">
-            <i className="fa-solid fa-triangle-exclamation"></i>
+            <Icon name="triangle-exclamation" />
           </div>
           <div>
             <h2 className="text-base font-extrabold text-gray-900">

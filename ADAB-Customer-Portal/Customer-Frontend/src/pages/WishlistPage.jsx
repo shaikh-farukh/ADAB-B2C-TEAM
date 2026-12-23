@@ -5,6 +5,7 @@ import PaginationBar from '../components/PaginationBar';
 import { api } from '../api/api';
 import { Heart, RefreshCw, ShoppingBag, ArrowRight } from 'lucide-react';
 
+import Icon from '../components/ui/Icon';
 let cachedWishlistProducts = {};
 const WISHLIST_PAGE_SIZE = 12;
 
@@ -199,7 +200,7 @@ export default function WishlistPage({ onAddToCart, onToggleWishlist, onMoveToCa
       ) : error ? (
         <div className="bg-red-50 border border-red-200 rounded-2xl p-4 flex items-center justify-between text-xs text-red-700">
           <div className="flex items-center gap-2">
-            <i className="fa-solid fa-triangle-exclamation text-red-500"></i>
+            <Icon name="triangle-exclamation" className="text-red-500" />
             <span>{error}</span>
           </div>
           <button

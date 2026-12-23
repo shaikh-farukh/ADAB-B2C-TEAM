@@ -169,16 +169,9 @@ describe('Day 4 Frontend Task 3: Customer Notification Inbox (sec-notifications)
       </MemoryRouter>
     );
 
-    // Desktop Header unread badge
-    expect(html).toContain('class="site-btn"');
-    expect(html).toContain('site-badge');
-
-    // Mobile Header unread badge
-    expect(html).toContain('bg-brand-coral');
-
-    // Bottom Navigation Bar unread badge counter
+    // Bottom Navigation Bar unread badge counter on the Account tab (header simplified in Phase 2)
     expect(html).toContain('id="navNotifBadge"');
-    expect(html).toContain('You');
+    expect(html).toContain('Account');
   });
 
   it('6. Renders Notification Inbox route when activeTab is notifications', () => {

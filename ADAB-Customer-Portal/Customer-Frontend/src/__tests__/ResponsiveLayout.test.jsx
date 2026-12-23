@@ -51,7 +51,7 @@ describe('Responsive Layout & Dynamic Viewport Containment', () => {
     expect(indexCss).toMatch(/\.site-link\s*\{[^}]*white-space:\s*nowrap/);
   });
 
-  it('3. Renders full-width App Header (#appHeader) and root container with no overflow clipping escape', () => {
+  it('3. Renders full-width sticky SiteHeader (#siteNav) and root container with no overflow clipping escape', () => {
     const html = renderToString(
       <MemoryRouter>
         <App />
@@ -61,23 +61,22 @@ describe('Responsive Layout & Dynamic Viewport Containment', () => {
     // Root wrapper has full width and overflow containment
     expect(html).toContain('w-full max-w-full overflow-x-clip');
 
-    // App header has full-width classes
-    expect(html).toContain('id="appHeader"');
-    expect(html).toContain('w-full max-w-full');
+    // Extracted sticky header shell
+    expect(html).toContain('id="siteNav"');
+    expect(html).toContain('sticky top-0');
   });
 
-  it('4. Provides responsive text hiding and truncation on action buttons', () => {
+  it('4. Provides responsive text hiding and truncation on header action labels', () => {
     const html = renderToString(
       <MemoryRouter>
         <App />
       </MemoryRouter>
     );
 
-    // Search action button text hides on compact desktop views
-    expect(html).toContain('class="hidden min-[1440px]:inline">Search</span>');
-
-    // Signup button hides text on compact desktop views
-    expect(html).toContain('class="hidden lg:inline">Sign Up</span>');
+    // Wishlist text hides below xl so desktop 1024-1280px never clips
+    expect(html).toContain('hidden xl:inline">Wishlist</span>');
+    // Mobile bottom nav uses 5 equal columns to prevent clipping at 360px/390px
+    expect(html).toContain('grid-cols-5');
   });
 
   it('5. Ensures .page container scales fluidly at 100% width across breakpoints without side whitespace', () => {
@@ -98,7 +97,7 @@ describe('Responsive Layout & Dynamic Viewport Containment', () => {
   it('7. Prevents bottom-nav/floating-cart overlap and aligns subpage-header sticky offsets', () => {
     expect(indexCss).toMatch(/\.bottom-nav\s*\{[^}]*width:\s*100%/);
     expect(indexCss).toContain('.float-cart.float-cart--above-pdp');
-    expect(indexCss).toMatch(/@media\s*\(min-width:\s*1440px\)\s*\{[\s\S]*?\.subpage-header\s*\{[^}]*top:\s*68px/);
+    expect(indexCss).toMatch(/@media\s*\(min-width:\s*1440px\)\s*\{[\s\S]*?\.subpage-header\s*\{[^}]*top:\s*109px/);
 
     const html = renderToString(
       <MemoryRouter>
@@ -120,12 +119,12 @@ describe('Responsive Layout & Dynamic Viewport Containment', () => {
     expect(pdpSrc).toContain('md:col-span-2');
   });
 
-  it('9. Keeps mobile hero compact with horizontal popular chips and unobstructed banner arrows', () => {
+  it('9. Keeps extracted header compact without duplicate hero wrapper and preserves unobstructed banner arrows', () => {
     const appSrc = fs.readFileSync(path.resolve(import.meta.dirname, '../App.jsx'), 'utf-8');
     const homeSrc = fs.readFileSync(path.resolve(import.meta.dirname, '../pages/HomePage.jsx'), 'utf-8');
 
-    expect(appSrc).toContain('overflow-x-auto hide-scroll flex-nowrap sm:flex-wrap');
-    expect(appSrc).toContain('rounded-b-[24px] min-[900px]:rounded-none');
+    expect(appSrc).toContain('<SiteHeader');
+    expect(appSrc).not.toContain('hasAutoPromptedLoginRef');
     expect(homeSrc).toContain('hidden sm:flex absolute left-3');
     expect(homeSrc).toContain('hidden sm:flex absolute right-3');
   });

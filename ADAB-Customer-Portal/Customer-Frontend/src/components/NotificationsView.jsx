@@ -2,6 +2,7 @@ import { useCallback, useState, useEffect, useMemo, useRef } from 'react';
 import { CustomerAPI } from '../services/api';
 import PaginationBar from './PaginationBar';
 
+import Icon from './ui/Icon';
 const NOTIFS_PAGE_SIZE = 15;
 
 /**
@@ -290,7 +291,7 @@ export default function NotificationsView({
               className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 flex items-center justify-center cursor-pointer transition"
               aria-label="Back"
             >
-              <i className="fa-solid fa-arrow-left text-xs"></i>
+              <Icon name="arrow-left" className="text-xs" />
             </button>
           )}
           <div>
@@ -321,7 +322,7 @@ export default function NotificationsView({
               onClick={onCloseSlideOut}
               className="w-8 h-8 rounded-full bg-gray-100 text-gray-500 hover:text-gray-900 flex items-center justify-center cursor-pointer"
             >
-              <i className="fa-solid fa-xmark text-sm"></i>
+              <Icon name="xmark" className="text-sm" />
             </button>
           )}
 
@@ -333,7 +334,7 @@ export default function NotificationsView({
             onClick={handleMarkAllRead}
             className="px-3.5 py-2 bg-gray-100 hover:bg-emerald-50 hover:text-emerald-800 text-gray-700 font-extrabold text-xs rounded-xl flex items-center gap-1.5 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs"
           >
-            <i className={`fa-solid ${markingAll ? 'fa-spinner fa-spin' : 'fa-check-double'} text-xs text-brand-green`}></i>
+            <Icon name={`fa-solid ${markingAll ? 'fa-spinner fa-spin' : 'fa-check-double'} text-xs text-brand-green`} />
             <span>Mark All as Read</span>
           </button>
         </div>
@@ -361,11 +362,11 @@ export default function NotificationsView({
               }}
               className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap flex items-center gap-1.5 transition cursor-pointer shrink-0 ${
                 isActive
-                  ? 'bg-[#18753C] text-white shadow-xs'
+                  ? 'bg-brand-700 text-white shadow-xs'
                   : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
               }`}
             >
-              <i className={`fa-solid ${filter.icon} text-[10px]`}></i>
+              <Icon name={`fa-solid ${filter.icon} text-[10px]`} />
               <span>{filter.label}</span>
             </button>
           );
@@ -387,7 +388,7 @@ export default function NotificationsView({
       ) : filteredNotifications.length === 0 ? (
         <div className="bg-white border border-gray-200 rounded-3xl p-8 text-center space-y-3">
           <div className="w-16 h-16 bg-green-50 text-brand-green rounded-full flex items-center justify-center text-2xl mx-auto">
-            <i className="fa-solid fa-bell-slash"></i>
+            <Icon name="bell-slash" />
           </div>
           <h3 className="font-extrabold text-base text-gray-900">No Notifications</h3>
           <p className="text-xs text-gray-500 max-w-sm mx-auto">
@@ -424,7 +425,7 @@ export default function NotificationsView({
                   <div
                     className={`w-9 h-9 rounded-xl flex items-center justify-center text-sm shrink-0 shadow-2xs ${visuals.badgeBg}`}
                   >
-                    <i className={`fa-solid ${visuals.icon}`}></i>
+                    <Icon name={`fa-solid ${visuals.icon}`} />
                   </div>
 
                   {/* Body Content */}
@@ -448,7 +449,7 @@ export default function NotificationsView({
                     {/* Metadata Footer */}
                     <div className="mt-2.5 flex items-center justify-between gap-2 pt-1 border-t border-black/5 text-[11px]">
                       <span className="text-gray-500 font-medium flex items-center gap-1">
-                        <i className="fa-regular fa-clock text-[9px]"></i>
+                        <Icon name="clock" className="text-[9px]" />
                         <span>{visuals.tag}</span>
                       </span>
 
@@ -470,7 +471,7 @@ export default function NotificationsView({
                               ? 'Live Tracking'
                               : 'Open'}
                           </span>
-                          <i className="fa-solid fa-arrow-right text-[9px]"></i>
+                          <Icon name="arrow-right" className="text-[9px]" />
                         </button>
 
                         {/* Individual Mark as Read toggle button */}
@@ -485,7 +486,7 @@ export default function NotificationsView({
                           }`}
                           title={isUnread ? 'Mark as read' : 'Mark as unread'}
                         >
-                          <i className={`fa-solid ${isUnread ? 'fa-check' : 'fa-envelope-open'} text-[9px]`}></i>
+                          <Icon name={`fa-solid ${isUnread ? 'fa-check' : 'fa-envelope-open'} text-[9px]`} />
                           <span>{isUnread ? 'Mark as read' : 'Read'}</span>
                         </button>
                       </div>

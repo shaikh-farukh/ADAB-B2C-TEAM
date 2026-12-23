@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState, useEffect, useRef } from 'react';
 import { OrderAPI } from '../services/api';
 import { printInvoiceDocument, downloadTaxInvoicePdf } from '../utils/printInvoice';
 
+import Icon from './ui/Icon';
 /**
  * Order Detail & Live Shipment Tracking View (sec-track)
  * Replicates project arch/unified-customer-portal-demo.html:
@@ -300,7 +301,7 @@ export default function OrderStatusView({
           destMarkerRef.current.setLatLng([destLat, destLng]);
           const dynamicDestIcon = L.divIcon({
             className: 'custom-map-pin',
-            html: `<div style="background:#0F172A;color:white;padding:5px 10px;border-radius:14px;font-size:11px;font-weight:800;box-shadow:0 3px 8px rgba(0,0,0,0.4);display:flex;align-items:center;gap:5px;border:2px solid white;white-space:nowrap;z-index:300;"><i class="fa-solid ${buildingNameRaw ? 'fa-building' : 'fa-location-dot'}" style="color:#F87171"></i><span>${destLabel}</span></div>`,
+            html: `<div style="background:#0F172A;color:white;padding:5px 10px;border-radius:14px;font-size:11px;font-weight:800;box-shadow:0 3px 8px rgba(0,0,0,0.4);display:flex;align-items:center;gap:5px;border:2px solid white;white-space:nowrap;z-index:300;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#F87171" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg><span>${destLabel}</span></div>`,
             iconSize: [Math.max(130, destLabel.length * 8 + 40), 30],
             iconAnchor: [Math.max(65, Math.round((destLabel.length * 8 + 40) / 2)), 15]
           });
@@ -371,7 +372,7 @@ export default function OrderStatusView({
         // 1. Store Origin Pin (Prominent Green Badge)
         const storeIcon = L.divIcon({
           className: 'custom-map-pin',
-          html: `<div style="background:#15803D;color:white;padding:5px 10px;border-radius:14px;font-size:11px;font-weight:800;box-shadow:0 3px 8px rgba(0,0,0,0.35);display:flex;align-items:center;gap:5px;border:2px solid white;white-space:nowrap;z-index:200;"><i class="fa-solid fa-store"></i><span>Shop: ${curStoreName}</span></div>`,
+          html: `<div style="background:#15803D;color:white;padding:5px 10px;border-radius:14px;font-size:11px;font-weight:800;box-shadow:0 3px 8px rgba(0,0,0,0.35);display:flex;align-items:center;gap:5px;border:2px solid white;white-space:nowrap;z-index:200;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/></svg><span>Shop: ${curStoreName}</span></div>`,
           iconSize: [150, 30],
           iconAnchor: [75, 15]
         });
@@ -382,7 +383,7 @@ export default function OrderStatusView({
         // 2. Rider Motorcycle Pin (Vibrant Orange Badge)
         const riderIcon = L.divIcon({
           className: 'custom-map-pin',
-          html: `<div style="background:#F97316;color:white;padding:5px 10px;border-radius:14px;font-size:11px;font-weight:800;box-shadow:0 3px 8px rgba(249,115,22,0.4);display:flex;align-items:center;gap:5px;border:2px solid white;white-space:nowrap;z-index:100;"><i class="fa-solid fa-motorcycle"></i><span>${currentStatus === 'DELIVERED' ? `Delivered by ${curRiderName}` : curRiderName}</span></div>`,
+          html: `<div style="background:#EA580C;color:white;padding:5px 10px;border-radius:14px;font-size:11px;font-weight:800;box-shadow:0 3px 8px rgba(234,88,12,0.4);display:flex;align-items:center;gap:5px;border:2px solid white;white-space:nowrap;z-index:100;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg><span>${currentStatus === 'DELIVERED' ? `Delivered by ${curRiderName}` : curRiderName}</span></div>`,
           iconSize: [150, 30],
           iconAnchor: [75, 15]
         });
@@ -394,7 +395,7 @@ export default function OrderStatusView({
         const destLabel = buildingNameRaw ? buildingNameRaw.slice(0, 24) : 'My Location';
         const destIcon = L.divIcon({
           className: 'custom-map-pin',
-          html: `<div style="background:#0F172A;color:white;padding:5px 10px;border-radius:14px;font-size:11px;font-weight:800;box-shadow:0 3px 8px rgba(0,0,0,0.4);display:flex;align-items:center;gap:5px;border:2px solid white;white-space:nowrap;z-index:300;"><i class="fa-solid ${buildingNameRaw ? 'fa-building' : 'fa-location-dot'}" style="color:#F87171"></i><span>${destLabel}</span></div>`,
+          html: `<div style="background:#0F172A;color:white;padding:5px 10px;border-radius:14px;font-size:11px;font-weight:800;box-shadow:0 3px 8px rgba(0,0,0,0.4);display:flex;align-items:center;gap:5px;border:2px solid white;white-space:nowrap;z-index:300;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#F87171" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg><span>${destLabel}</span></div>`,
           iconSize: [Math.max(130, destLabel.length * 8 + 40), 30],
           iconAnchor: [Math.max(65, Math.round((destLabel.length * 8 + 40) / 2)), 15]
         });
@@ -486,7 +487,7 @@ export default function OrderStatusView({
       <section id="sec-track" className="w-full max-w-xl mx-auto py-12 px-4 space-y-4">
         <div className="bg-white border border-gray-200 rounded-3xl p-8 text-center space-y-3 shadow-xs">
           <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center text-gray-400 mx-auto text-2xl">
-            <i className="fa-solid fa-receipt"></i>
+            <Icon name="receipt" />
           </div>
           <h3 className="font-extrabold text-base text-gray-900">No Order Selected</h3>
           <p className="text-xs text-gray-500">
@@ -495,7 +496,7 @@ export default function OrderStatusView({
           <button
             type="button"
             onClick={onBackToOrders}
-            className="px-5 py-2.5 bg-[#18753C] text-white font-bold text-xs rounded-xl hover:bg-[#156030] transition cursor-pointer"
+            className="px-5 py-2.5 bg-brand-700 text-white font-bold text-xs rounded-xl hover:bg-brand-800 transition cursor-pointer"
           >
             ← View Orders
           </button>
@@ -840,7 +841,7 @@ export default function OrderStatusView({
                 className="text-[10px] font-bold text-emerald-700 hover:text-emerald-900 inline-flex items-center gap-1 cursor-pointer bg-white px-2 py-0.5 rounded-full border border-emerald-200 transition shadow-2xs"
                 title="Refresh Live Telemetry"
               >
-                <i className={`fa-solid fa-arrows-rotate ${isRefreshing ? 'fa-spin' : ''}`}></i>
+                <Icon name={`fa-solid fa-arrows-rotate ${isRefreshing ? 'fa-spin' : ''}`} />
                 <span>{isRefreshing ? 'Syncing...' : 'Live GPS'}</span>
               </button>
             </div>
@@ -851,7 +852,7 @@ export default function OrderStatusView({
         {deliveryEta && (
           <div className="shrink-0 inline-flex flex-wrap items-center justify-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-white/90 text-emerald-900 border border-emerald-200 shadow-xs">
             <span className="flex items-center gap-1.5">
-              <i className="fa-solid fa-shield-halved text-emerald-700"></i>
+              <Icon name="shield-halved" className="text-emerald-700" />
               <span>{deliveryEta.delivery_promise}</span>
             </span>
             <span className="text-emerald-700">·</span>
@@ -880,18 +881,18 @@ export default function OrderStatusView({
             <div className="absolute inset-0 bg-gradient-to-br from-green-50/70 to-emerald-100/60 p-4 flex flex-col justify-between pointer-events-none z-0">
               <div className="flex justify-between items-start">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/90 rounded-full text-[10px] font-extrabold text-emerald-800 shadow-xs">
-                  <i className="fa-solid fa-store text-emerald-700"></i>
+                  <Icon name="store" className="text-emerald-700" />
                   <span>{storeName}</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-orange-500 text-white rounded-full text-[10px] font-extrabold shadow-xs animate-pulse">
-                  <i className="fa-solid fa-motorcycle"></i>
+                  <Icon name="motorcycle" />
                   <span>{`${riderName} · Live GPS`}</span>
                 </span>
               </div>
 
               <div className="flex items-center justify-between text-xs text-gray-700 font-bold bg-white/90 backdrop-blur-xs p-2.5 rounded-xl border border-white/60 shadow-xs">
                 <span className="flex items-center gap-1.5">
-                  <i className="fa-solid fa-location-dot text-brand-coral text-sm"></i>
+                  <Icon name="location-dot" className="text-brand-coral text-sm" />
                   <span className="truncate max-w-[200px]">{fullAddressLine}</span>
                 </span>
                 <span className="text-emerald-700 font-extrabold text-[11px] shrink-0">
@@ -923,7 +924,7 @@ export default function OrderStatusView({
                 onClick={() => showToast(`Calling rider ${riderName} (${riderPhone})...`)}
                 className="green-btn"
               >
-                <i className="fa-solid fa-phone text-xs"></i>
+                <Icon name="phone" className="text-xs" />
                 <span>Call rider</span>
                 <span className="sr-only">{` · Call Rider ${riderName}`}</span>
               </button>
@@ -966,7 +967,7 @@ export default function OrderStatusView({
                           : 'bg-white border-2 border-gray-300 text-gray-400'
                       }`}
                     >
-                      <i className={`fa-solid ${isCompleted && idx < 3 ? 'fa-check text-[10px]' : `${step.icon} text-[10px]`}`}></i>
+                      <Icon name={`fa-solid ${isCompleted && idx < 3 ? 'fa-check text-[10px]' : `${step.icon} text-[10px]`} `} />
                     </div>
 
                     <span
@@ -1007,7 +1008,7 @@ export default function OrderStatusView({
             <div className="pb-2.5 border-b border-gray-100">
               <div className="flex items-center justify-between mb-1">
                 <span className="font-extrabold text-xs text-gray-900 flex items-center gap-1.5">
-                  <i className="fa-solid fa-location-dot text-brand-coral text-xs"></i>
+                  <Icon name="location-dot" className="text-brand-coral text-xs" />
                   <span>Delivery Destination</span>
                 </span>
                 <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
@@ -1034,7 +1035,7 @@ export default function OrderStatusView({
             <div className="space-y-1.5">
               <div className="font-extrabold text-xs text-gray-900 flex items-center justify-between pb-1 border-b border-gray-100">
                 <span className="flex items-center gap-1.5">
-                  <i className="fa-solid fa-boxes-packing text-brand-green text-xs"></i>
+                  <Icon name="boxes-packing" className="text-brand-green text-xs" />
                   <span>Ordered Items · Multi-Seller Order Breakdown</span>
                 </span>
                 <span className="text-[10px] text-gray-500 font-bold">{`${itemsCount} items`}</span>
@@ -1045,7 +1046,7 @@ export default function OrderStatusView({
                   <div key={sellerGroup.store_id || sIdx} className="pt-1.5 first:pt-0">
                     <div className="flex items-center justify-between text-[11px] font-bold text-gray-700 mb-1">
                       <span className="flex items-center gap-1">
-                        <span className="w-4 h-4 rounded bg-[#18753C] text-white flex items-center justify-center text-[9px] font-black">
+                        <span className="w-4 h-4 rounded bg-brand-700 text-white flex items-center justify-center text-[9px] font-black">
                           {sellerGroup.store_name.slice(0, 1).toUpperCase()}
                         </span>
                         <span>{sellerGroup.store_name}</span>
@@ -1114,7 +1115,7 @@ export default function OrderStatusView({
                 onClick={handleViewTaxInvoice}
                 className="w-full py-2.5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-900 font-bold text-xs rounded-xl flex items-center justify-center gap-2 transition cursor-pointer shadow-2xs disabled:opacity-50"
               >
-                <i className={`fa-solid ${loadingInvoice ? 'fa-spinner fa-spin' : 'fa-file-invoice'} text-emerald-700`}></i>
+                <Icon name={`fa-solid ${loadingInvoice ? 'fa-spinner fa-spin' : 'fa-file-invoice'} text-emerald-700`} />
                 <span>{loadingInvoice ? 'Fetching Tax Invoice...' : 'Download / View Tax Invoice'}</span>
                 <span className="sr-only"> · Download Order Receipt</span>
               </button>
@@ -1126,7 +1127,7 @@ export default function OrderStatusView({
                   onClick={handleOpenReorderModal}
                   className="py-2 bg-gray-50 hover:bg-gray-100 border border-gray-200 text-gray-800 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition cursor-pointer"
                 >
-                  <i className={`fa-solid ${validatingReorder ? 'fa-spinner fa-spin' : 'fa-repeat'} text-gray-600`}></i>
+                  <Icon name={`fa-solid ${validatingReorder ? 'fa-spinner fa-spin' : 'fa-repeat'} text-gray-600`} />
                   <span>{validatingReorder ? 'Checking...' : 'Reorder Items'}</span>
                 </button>
 
@@ -1137,7 +1138,7 @@ export default function OrderStatusView({
                     onClick={handleOpenCancelModal}
                     className="py-2 bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition cursor-pointer"
                   >
-                    <i className={`fa-solid ${loadingCancelPreview ? 'fa-spinner fa-spin' : 'fa-ban'} text-red-600`}></i>
+                    <Icon name={`fa-solid ${loadingCancelPreview ? 'fa-spinner fa-spin' : 'fa-ban'} text-red-600`} />
                     <span>{loadingCancelPreview ? 'Loading...' : 'Cancel Order'}</span>
                   </button>
                 ) : statusUpper === 'DELIVERED' && onRequestReturn ? (
@@ -1146,7 +1147,7 @@ export default function OrderStatusView({
                     onClick={() => onRequestReturn(order)}
                     className="py-2 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition cursor-pointer"
                   >
-                    <i className="fa-solid fa-rotate-left text-amber-700"></i>
+                    <Icon name="rotate-left" className="text-amber-700" />
                     <span>Request Return / Replacement</span>
                   </button>
                 ) : (
@@ -1160,7 +1161,7 @@ export default function OrderStatusView({
               {shipmentsList?.length > 0 && (
                 <div className="pt-1 flex items-center justify-between text-[11px] bg-gray-50 px-2.5 py-1.5 rounded-lg border border-gray-100">
                   <span className="text-gray-600 font-medium truncate">
-                    <i className="fa-solid fa-truck-fast text-brand-green mr-1.5"></i>
+                    <Icon name="truck-fast" className="text-brand-green mr-1.5" />
                     AWB: {shipmentsList[0].tracking_number}
                   </span>
                   <button
@@ -1172,17 +1173,6 @@ export default function OrderStatusView({
                   </button>
                 </div>
               )}
-
-              {/* Back to Orders CTA */}
-              <div className="pt-0.5 text-center">
-                <button
-                  type="button"
-                  onClick={onBackToOrders}
-                  className="text-xs font-bold text-gray-500 hover:text-gray-800 transition py-1 cursor-pointer"
-                >
-                  ← Back to Orders
-                </button>
-              </div>
             </div>
           </div>
         </div>
@@ -1196,7 +1186,7 @@ export default function OrderStatusView({
           <div className="tax-invoice-modal-card bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto space-y-4 animate-scaleIn">
             <div className="flex items-center justify-between border-b pb-3 border-gray-100 no-print">
               <div className="flex items-center gap-2">
-                <i className="fa-solid fa-receipt text-brand-green text-lg"></i>
+                <Icon name="receipt" className="text-brand-green text-lg" />
                 <h3 className="font-extrabold text-base text-gray-900">Tax Invoice</h3>
               </div>
               <button
@@ -1204,7 +1194,7 @@ export default function OrderStatusView({
                 onClick={() => setIsInvoiceModalOpen(false)}
                 className="w-8 h-8 rounded-full bg-gray-100 text-gray-500 hover:text-gray-800 flex items-center justify-center cursor-pointer"
               >
-                <i className="fa-solid fa-xmark text-sm"></i>
+                <Icon name="xmark" className="text-sm" />
               </button>
             </div>
 
@@ -1321,9 +1311,9 @@ export default function OrderStatusView({
                   });
                   showToast('🖨️ Opening print dialogue for structured bill');
                 }}
-                className="flex-1 py-2.5 rounded-xl bg-[#18753C] hover:bg-[#156030] text-white font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer shadow-xs"
+                className="flex-1 py-2.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer shadow-xs"
               >
-                <i className="fa-solid fa-print"></i>
+                <Icon name="print" />
                 <span>Print Bill</span>
               </button>
               <button
@@ -1331,7 +1321,7 @@ export default function OrderStatusView({
                 onClick={handleDownloadInvoiceFile}
                 className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer shadow-xs"
               >
-                <i className="fa-solid fa-download"></i>
+                <Icon name="download" />
                 <span>Download File</span>
               </button>
               <button
@@ -1355,7 +1345,7 @@ export default function OrderStatusView({
             <div className="flex items-center justify-between border-b pb-3 border-gray-100">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-full bg-red-100 text-red-600 flex items-center justify-center text-sm font-bold">
-                  <i className="fa-solid fa-ban"></i>
+                  <Icon name="ban" />
                 </div>
                 <h3 className="font-extrabold text-base text-gray-900">Cancel Order #{orderNum}</h3>
               </div>
@@ -1364,19 +1354,19 @@ export default function OrderStatusView({
                 onClick={() => setIsCancelModalOpen(false)}
                 className="w-8 h-8 rounded-full bg-gray-100 text-gray-500 hover:text-gray-800 flex items-center justify-center cursor-pointer"
               >
-                <i className="fa-solid fa-xmark text-sm"></i>
+                <Icon name="xmark" className="text-sm" />
               </button>
             </div>
 
             {loadingCancelPreview ? (
               <div className="py-8 text-center text-xs text-gray-500 space-y-2">
-                <i className="fa-solid fa-spinner fa-spin text-xl text-emerald-700"></i>
+                <Icon name="spinner" className="animate-spin text-xl text-emerald-700" />
                 <p>Calculating refund amount and cancellation feasibility...</p>
               </div>
             ) : cancelPreviewData && !cancelPreviewData.can_cancel ? (
               <div className="p-4 bg-amber-50 rounded-2xl border border-amber-200 space-y-2 text-xs text-amber-900">
                 <div className="font-extrabold flex items-center gap-1.5">
-                  <i className="fa-solid fa-circle-exclamation text-amber-700"></i>
+                  <Icon name="circle-exclamation" className="text-amber-700" />
                   <span>Cancellation Not Eligible</span>
                 </div>
                 <p>{cancelPreviewData.reason}</p>
@@ -1461,7 +1451,7 @@ export default function OrderStatusView({
                   >
                     {confirmingCancel ? (
                       <>
-                        <i className="fa-solid fa-spinner fa-spin"></i>
+                        <Icon name="spinner" className="animate-spin" />
                         <span>Processing...</span>
                       </>
                     ) : (
@@ -1483,7 +1473,7 @@ export default function OrderStatusView({
           <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-scaleIn max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b pb-3 border-gray-100">
               <div className="flex items-center gap-2">
-                <i className="fa-solid fa-repeat text-emerald-700 text-base"></i>
+                <Icon name="repeat" className="text-emerald-700 text-base" />
                 <h3 className="font-extrabold text-base text-gray-900">Reorder Stock Validation</h3>
               </div>
               <button
@@ -1491,7 +1481,7 @@ export default function OrderStatusView({
                 onClick={() => setIsReorderModalOpen(false)}
                 className="w-8 h-8 rounded-full bg-gray-100 text-gray-500 hover:text-gray-800 flex items-center justify-center cursor-pointer"
               >
-                <i className="fa-solid fa-xmark text-sm"></i>
+                <Icon name="xmark" className="text-sm" />
               </button>
             </div>
 
@@ -1556,11 +1546,11 @@ export default function OrderStatusView({
                   type="button"
                   disabled={executingReorder || (reorderValidation.available_items?.length === 0)}
                   onClick={handleDirectReorder}
-                  className="flex-1 py-2.5 rounded-xl bg-[#18753C] hover:bg-[#156030] text-white font-bold text-xs transition cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5 shadow-xs"
+                  className="flex-1 py-2.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-bold text-xs transition cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5 shadow-xs"
                 >
                   {executingReorder ? (
                     <>
-                      <i className="fa-solid fa-spinner fa-spin"></i>
+                      <Icon name="spinner" className="animate-spin" />
                       <span>Adding to Cart...</span>
                     </>
                   ) : (
@@ -1581,7 +1571,7 @@ export default function OrderStatusView({
           <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-scaleIn max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b pb-3 border-gray-100">
               <div className="flex items-center gap-2">
-                <i className="fa-solid fa-box-open text-brand-green text-lg"></i>
+                <Icon name="box-open" className="text-brand-green text-lg" />
                 <div>
                   <h3 className="font-extrabold text-base text-gray-900">Courier Package Tracking</h3>
                   <div className="text-[11px] text-gray-500 font-mono">
@@ -1594,7 +1584,7 @@ export default function OrderStatusView({
                 onClick={() => setActiveShipmentModal(null)}
                 className="w-8 h-8 rounded-full bg-gray-100 text-gray-500 hover:text-gray-800 flex items-center justify-center cursor-pointer"
               >
-                <i className="fa-solid fa-xmark text-sm"></i>
+                <Icon name="xmark" className="text-sm" />
               </button>
             </div>
 
@@ -1628,7 +1618,7 @@ export default function OrderStatusView({
                     className="font-extrabold text-emerald-800 hover:text-emerald-950 underline flex items-center gap-1"
                   >
                     <span>Open Tracking</span>
-                    <i className="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                    <Icon name="arrow-up-right-from-square" className="text-[10px]" />
                   </a>
                 </div>
               )}

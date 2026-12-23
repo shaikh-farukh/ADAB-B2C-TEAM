@@ -8,6 +8,7 @@
  */
 import BrandLogo from './BrandLogo';
 
+import Icon from './ui/Icon';
 export default function GuestAuthGate({
   title = 'Sign in to continue',
   subtitle = 'Please log in or create a free account to access this feature.',
@@ -27,8 +28,8 @@ export default function GuestAuthGate({
         <BrandLogo imgClassName="h-9 w-auto" className="mb-3" />
         {/* Heading & Subtitle */}
         <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight leading-tight mb-1.5 flex items-center justify-center gap-2">
-          <span className="w-8 h-8 rounded-xl bg-emerald-50 text-[#18753C] inline-flex items-center justify-center text-sm shrink-0">
-            <i className={`fa-solid ${icon}`}></i>
+          <span className="w-8 h-8 rounded-xl bg-emerald-50 text-brand-700 inline-flex items-center justify-center text-sm shrink-0">
+            <Icon name={`fa-solid ${icon}`} />
           </span>
           <span>{title}</span>
         </h2>
@@ -44,8 +45,8 @@ export default function GuestAuthGate({
             </span>
             {features.map((feat, idx) => (
               <div key={idx} className="flex items-center gap-2.5 text-xs text-slate-700">
-                <div className="w-5 h-5 rounded-full bg-emerald-100/70 text-[#18753C] flex items-center justify-center text-[10px] shrink-0 font-bold">
-                  <i className={`fa-solid ${feat.icon}`}></i>
+                <div className="w-5 h-5 rounded-full bg-emerald-100/70 text-brand-700 flex items-center justify-center text-[10px] shrink-0 font-bold">
+                  <Icon name={`fa-solid ${feat.icon}`} />
                 </div>
                 <span>{feat.text}</span>
               </div>
@@ -58,9 +59,9 @@ export default function GuestAuthGate({
           <button
             type="button"
             onClick={onLogin}
-            className="w-full py-3 px-4 bg-[#18753C] hover:bg-[#156030] text-white font-bold text-sm rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full py-3 px-4 bg-brand-700 hover:bg-brand-800 text-white font-bold text-sm rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer"
           >
-            <i className="fa-solid fa-arrow-right-to-bracket text-xs"></i>
+            <Icon name="arrow-right-to-bracket" className="text-xs" />
             <span>Log in to your account</span>
           </button>
 
@@ -69,7 +70,7 @@ export default function GuestAuthGate({
             onClick={onSignUp}
             className="w-full py-3 px-4 bg-white border border-slate-200 hover:border-slate-300 text-slate-700 hover:text-slate-900 font-bold text-sm rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-2xs"
           >
-            <i className="fa-solid fa-user-plus text-xs text-slate-500"></i>
+            <Icon name="user-plus" className="text-xs text-slate-500" />
             <span>Create new account</span>
           </button>
 
@@ -77,10 +78,10 @@ export default function GuestAuthGate({
             <button
               type="button"
               onClick={onContinueBrowsing}
-              className="pt-2 text-xs font-semibold text-slate-500 hover:text-[#18753C] transition-colors flex items-center justify-center gap-1.5 mx-auto cursor-pointer"
+              className="pt-2 text-xs font-semibold text-slate-500 hover:text-brand-700 transition-colors flex items-center justify-center gap-1.5 mx-auto cursor-pointer"
             >
               <span>Continue browsing as guest</span>
-              <i className="fa-solid fa-arrow-right text-[10px]"></i>
+              <Icon name="arrow-right" className="text-[10px]" />
             </button>
           )}
         </div>

@@ -1,6 +1,7 @@
 import { useCallback, useState, useEffect, useRef } from 'react';
 import { SupportAPI, OrderAPI } from '../services/api';
 
+import Icon from './ui/Icon';
 /**
  * Help & Customer Support View (sec-help, sec-messages)
  * Features:
@@ -366,14 +367,17 @@ export default function HelpSupportView({
           {/* Header */}
           <div className="bg-white rounded-2xl p-4 border border-gray-100 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={onBack || (() => onNavigate && onNavigate('account'))}
-                className="w-9 h-9 rounded-xl bg-gray-50 hover:bg-gray-100 text-gray-700 flex items-center justify-center transition cursor-pointer border border-gray-200"
-                title="Back to Account"
-              >
-                <i className="fa-solid fa-arrow-left text-xs"></i>
-              </button>
+              {onBack && (
+                <button
+                  type="button"
+                  onClick={onBack}
+                  className="w-9 h-9 rounded-xl bg-gray-50 hover:bg-gray-100 text-gray-700 flex items-center justify-center transition cursor-pointer border border-gray-200"
+                  title="Back to Account"
+                  aria-label="Back to Account"
+                >
+                  <Icon name="arrow-left" className="text-xs" />
+                </button>
+              )}
               <div>
                 <h2 className="text-base font-extrabold text-gray-900 tracking-tight">
                   Help &amp; Customer Support
@@ -389,7 +393,7 @@ export default function HelpSupportView({
               onClick={() => setIsCreateModalOpen(true)}
               className="green-btn !w-full sm:!w-auto self-start sm:self-auto text-xs px-4 py-2 shrink-0"
             >
-              <i className="fa-solid fa-plus mr-1.5"></i>
+              <Icon name="plus" className="mr-1.5" />
               <span>New Support Ticket</span>
             </button>
           </div>
@@ -403,13 +407,13 @@ export default function HelpSupportView({
               className="w-full text-left bg-white border border-gray-100 hover:border-blue-200 hover:bg-blue-50/20 rounded-2xl p-4 transition cursor-pointer shadow-xs flex items-center gap-3.5 group"
             >
               <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl shrink-0 group-hover:scale-105 transition-transform">
-                <i className="fa-solid fa-location-crosshairs"></i>
+                <Icon name="location-crosshairs" />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="font-bold text-sm text-gray-900">Where is my order?</div>
                 <div className="text-xs text-gray-500 mt-0.5 truncate">Live track delivery &amp; rider ETA</div>
               </div>
-              <i className="fa-solid fa-chevron-right text-gray-300 text-xs"></i>
+              <Icon name="chevron-right" className="text-gray-300 text-xs" />
             </button>
 
             {/* Card 2: Return an item */}
@@ -419,13 +423,13 @@ export default function HelpSupportView({
               className="w-full text-left bg-white border border-gray-100 hover:border-orange-200 hover:bg-orange-50/20 rounded-2xl p-4 transition cursor-pointer shadow-xs flex items-center gap-3.5 group"
             >
               <div className="w-12 h-12 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center text-xl shrink-0 group-hover:scale-105 transition-transform">
-                <i className="fa-solid fa-rotate-left"></i>
+                <Icon name="rotate-left" />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="font-bold text-sm text-gray-900">Return an item</div>
                 <div className="text-xs text-gray-500 mt-0.5 truncate">Return request &amp; pickup slots</div>
               </div>
-              <i className="fa-solid fa-chevron-right text-gray-300 text-xs"></i>
+              <Icon name="chevron-right" className="text-gray-300 text-xs" />
             </button>
 
             {/* Card 3: Chat with support */}
@@ -434,14 +438,14 @@ export default function HelpSupportView({
               onClick={() => setIsCreateModalOpen(true)}
               className="w-full text-left bg-white border border-gray-100 hover:border-emerald-200 hover:bg-emerald-50/20 rounded-2xl p-4 transition cursor-pointer shadow-xs flex items-center gap-3.5 group"
             >
-              <div className="w-12 h-12 rounded-xl bg-emerald-50 text-[#18753C] flex items-center justify-center text-xl shrink-0 group-hover:scale-105 transition-transform">
-                <i className="fa-solid fa-headset"></i>
+              <div className="w-12 h-12 rounded-xl bg-emerald-50 text-brand-700 flex items-center justify-center text-xl shrink-0 group-hover:scale-105 transition-transform">
+                <Icon name="headset" />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="font-bold text-sm text-gray-900">Chat with support</div>
                 <div className="text-xs text-gray-500 mt-0.5 truncate">Connect with our support team</div>
               </div>
-              <i className="fa-solid fa-chevron-right text-gray-300 text-xs"></i>
+              <Icon name="chevron-right" className="text-gray-300 text-xs" />
             </button>
           </div>
 
@@ -463,7 +467,7 @@ export default function HelpSupportView({
                     onClick={() => setStatusFilter(st)}
                     className={`px-2.5 py-1 rounded-lg font-bold transition whitespace-nowrap cursor-pointer ${
                       statusFilter === st
-                        ? 'bg-[#18753C] text-white shadow-xs'
+                        ? 'bg-brand-700 text-white shadow-xs'
                         : 'bg-gray-100 text-gray-600 hover:text-gray-900'
                     }`}
                   >
@@ -475,13 +479,13 @@ export default function HelpSupportView({
 
             {loading ? (
               <div className="py-8 text-center text-gray-400 space-y-2">
-                <i className="fa-solid fa-spinner fa-spin text-xl text-emerald-600"></i>
+                <Icon name="spinner" className="animate-spin text-xl text-emerald-600" />
                 <p className="text-xs">Loading support tickets...</p>
               </div>
             ) : tickets.length === 0 ? (
               <div className="py-8 text-center space-y-2">
                 <div className="w-12 h-12 bg-gray-100 text-gray-400 rounded-full flex items-center justify-center text-lg mx-auto">
-                  <i className="fa-regular fa-comments"></i>
+                  <Icon name="comments" />
                 </div>
                 <div className="font-bold text-xs text-gray-800">No support tickets found</div>
                 <p className="text-[11px] text-gray-500 max-w-sm mx-auto">
@@ -490,7 +494,7 @@ export default function HelpSupportView({
                 <button
                   type="button"
                   onClick={() => setIsCreateModalOpen(true)}
-                  className="mt-2 px-4 py-2 bg-[#18753C] text-white font-bold text-xs rounded-xl hover:bg-[#156030] transition cursor-pointer"
+                  className="mt-2 px-4 py-2 bg-brand-700 text-white font-bold text-xs rounded-xl hover:bg-brand-800 transition cursor-pointer"
                 >
                   Create Your First Ticket
                 </button>
@@ -534,7 +538,7 @@ export default function HelpSupportView({
                     <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
                       <span className="text-xs font-bold text-brand-green flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
                         <span>Open Thread</span>
-                        <i className="fa-solid fa-chevron-right text-[10px]"></i>
+                        <Icon name="chevron-right" className="text-[10px]" />
                       </span>
                     </div>
                   </div>
@@ -547,7 +551,7 @@ export default function HelpSupportView({
           <div id="sec-faqs" className="bg-white rounded-2xl p-4 border border-gray-100 shadow-xs space-y-3">
             <div className="flex items-center justify-between pb-1">
               <h3 className="font-extrabold text-sm text-gray-900 flex items-center gap-2">
-                <i className="fa-solid fa-circle-question text-emerald-600"></i>
+                <Icon name="circle-question" className="text-emerald-600" />
                 <span>Frequently Asked Questions</span>
               </h3>
               <span className="text-[11px] text-gray-400">Quick Answers</span>
@@ -562,7 +566,7 @@ export default function HelpSupportView({
                 placeholder="Search FAQs (delivery, refunds, rewards, kirana)..."
                 className="w-full px-3.5 py-2 pl-9 rounded-xl border border-gray-200 text-xs outline-none focus:border-brand-green bg-white shadow-xs transition"
               />
-              <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
+              <Icon name="magnifying-glass" className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs" />
             </div>
 
             {/* Accordion FAQ Items */}
@@ -574,7 +578,7 @@ export default function HelpSupportView({
                 >
                   <summary className="font-bold text-gray-900 flex items-center justify-between list-none">
                     <span>{faq.q}</span>
-                    <i className="fa-solid fa-chevron-down text-gray-400 group-open:rotate-180 transition-transform text-[10px]"></i>
+                    <Icon name="chevron-down" className="text-gray-400 group-open:rotate-180 transition-transform text-[10px]" />
                   </summary>
                   <p className="text-gray-600 mt-2 leading-relaxed pl-1 pt-1 border-t border-gray-100">
                     {faq.a}
@@ -600,7 +604,7 @@ export default function HelpSupportView({
                 className="w-9 h-9 rounded-xl bg-gray-50 hover:bg-gray-100 text-gray-700 flex items-center justify-center transition cursor-pointer border border-gray-200"
                 title="Back to Tickets"
               >
-                <i className="fa-solid fa-arrow-left text-xs"></i>
+                <Icon name="arrow-left" className="text-xs" />
               </button>
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
@@ -633,7 +637,7 @@ export default function HelpSupportView({
                   onClick={() => handleUpdateTicketStatus('RESOLVED')}
                   className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-bold rounded-xl transition cursor-pointer flex items-center gap-1.5"
                 >
-                  <i className="fa-solid fa-check text-xs"></i>
+                  <Icon name="check" className="text-xs" />
                   <span>Mark Resolved</span>
                 </button>
               )}
@@ -655,7 +659,7 @@ export default function HelpSupportView({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-xs font-bold shrink-0 shadow-2xs">
-                    <i className="fa-solid fa-headset"></i>
+                    <Icon name="headset" />
                   </div>
                   <div>
                     <div className="font-extrabold text-gray-900 flex items-center gap-2 flex-wrap">
@@ -681,15 +685,13 @@ export default function HelpSupportView({
                         : 'bg-blue-50 text-blue-800 border-blue-200'
                     }`}
                   >
-                    <i
-                      className={`fa-solid ${
+                    <Icon name={`fa-solid ${
                         ['RESOLVED', 'CLOSED'].includes(ticketSlaData.status)
                           ? 'fa-circle-check text-emerald-600'
                           : ticketSlaData.sla.is_sla_breached
                           ? 'fa-triangle-exclamation text-red-600'
                           : 'fa-clock text-blue-600'
-                      }`}
-                    ></i>
+                      }`} />
                     <span>{ticketSlaData.sla.time_remaining_formatted}</span>
                   </span>
                 </div>
@@ -708,11 +710,9 @@ export default function HelpSupportView({
                       }`}
                     >
                       <div className="flex items-center gap-1">
-                        <i
-                          className={`fa-solid ${
+                        <Icon name={`fa-solid ${
                             stg.completed ? 'fa-check text-emerald-600' : 'fa-circle text-gray-300'
-                          } text-[9px]`}
-                        ></i>
+                          } text-[9px]`} />
                         <span className="truncate">{stg.label}</span>
                       </div>
                     </div>
@@ -728,7 +728,7 @@ export default function HelpSupportView({
             {(activeTicket?.order_number || activeTicket?.order?.order_number) && (
               <div className="p-3 bg-emerald-50/60 border-b border-emerald-100 text-xs flex items-center justify-between text-emerald-950 font-semibold">
                 <div className="flex items-center gap-2">
-                  <i className="fa-solid fa-receipt text-emerald-700"></i>
+                  <Icon name="receipt" className="text-emerald-700" />
                   <span>{`Linked Order: #${activeTicket.order_number || activeTicket.order?.order_number}`}</span>
                   {(activeTicket.order_status || activeTicket.order?.order_status) && (
                     <span className="bg-white/80 px-2 py-0.2 rounded text-[10px] font-bold uppercase">
@@ -748,12 +748,12 @@ export default function HelpSupportView({
             <div className="p-4 space-y-3 min-h-[300px] max-h-[500px] overflow-y-auto bg-gray-50/40">
               {loadingChat ? (
                 <div className="py-12 text-center text-gray-400 space-y-2">
-                  <i className="fa-solid fa-spinner fa-spin text-xl text-emerald-600"></i>
+                  <Icon name="spinner" className="animate-spin text-xl text-emerald-600" />
                   <p className="text-xs">Loading conversation history...</p>
                 </div>
               ) : !activeTicket?.messages || activeTicket.messages.length === 0 ? (
                 <div className="py-12 text-center text-gray-400 space-y-2">
-                  <i className="fa-regular fa-comment-dots text-2xl"></i>
+                  <Icon name="comment-dots" className="text-2xl" />
                   <p className="text-xs">No messages in this ticket yet. Send a message below.</p>
                 </div>
               ) : (
@@ -771,7 +771,7 @@ export default function HelpSupportView({
                     >
                       {/* Sender Name & Role */}
                       <span className="text-[10px] text-gray-400 px-1 font-semibold flex items-center gap-1">
-                        {!isCustomer && <i className="fa-solid fa-headset text-emerald-600 text-[9px]"></i>}
+                        {!isCustomer && <Icon name="headset" className="text-emerald-600 text-[9px]" />}
                         <span>{msg.sender_name || (isCustomer ? 'You' : 'Support Agent')}</span>
                         <span>•</span>
                         <span>{formatTime(msg.created_at)}</span>
@@ -781,7 +781,7 @@ export default function HelpSupportView({
                       <div
                         className={`rounded-2xl p-3 text-xs leading-relaxed max-w-[85%] sm:max-w-[75%] shadow-xs ${
                           isCustomer
-                            ? 'bg-[#18753C] text-white rounded-br-xs'
+                            ? 'bg-brand-700 text-white rounded-br-xs'
                             : 'bg-white border border-gray-200 text-gray-900 rounded-bl-xs'
                         }`}
                       >
@@ -798,7 +798,7 @@ export default function HelpSupportView({
                                 isCustomer ? 'text-green-100 hover:text-white' : 'text-blue-600 hover:text-blue-800'
                               }`}
                             >
-                              <i className="fa-solid fa-paperclip text-[10px]"></i>
+                              <Icon name="paperclip" className="text-[10px]" />
                               <span>View Attached Document / Photo</span>
                             </a>
                           </div>
@@ -815,7 +815,7 @@ export default function HelpSupportView({
             <div className="p-3 bg-white border-t border-gray-100 space-y-2">
               {activeTicket?.status === 'CLOSED' ? (
                 <div className="bg-gray-50 border border-gray-200 rounded-xl p-3 text-center text-xs text-gray-500">
-                  <i className="fa-solid fa-lock mr-1.5 text-gray-400"></i>
+                  <Icon name="lock" className="mr-1.5 text-gray-400" />
                   This ticket is marked closed. To ask another question, please open a new ticket.
                 </div>
               ) : (
@@ -850,7 +850,7 @@ export default function HelpSupportView({
                       }`}
                       title="Attach image link"
                     >
-                      <i className="fa-solid fa-paperclip"></i>
+                      <Icon name="paperclip" />
                     </button>
 
                     <input
@@ -864,14 +864,14 @@ export default function HelpSupportView({
                     <button
                       type="submit"
                       disabled={isSendingReply || !replyText.trim()}
-                      className="bg-[#18753C] hover:bg-[#156030] text-white px-4 py-2 rounded-xl font-bold text-xs flex items-center gap-1.5 transition cursor-pointer shadow-xs disabled:opacity-50"
+                      className="bg-brand-700 hover:bg-brand-800 text-white px-4 py-2 rounded-xl font-bold text-xs flex items-center gap-1.5 transition cursor-pointer shadow-xs disabled:opacity-50"
                     >
                       {isSendingReply ? (
-                        <i className="fa-solid fa-spinner fa-spin text-xs"></i>
+                        <Icon name="spinner" className="animate-spin text-xs" />
                       ) : (
                         <>
                           <span>Send</span>
-                          <i className="fa-solid fa-paper-plane text-[10px]"></i>
+                          <Icon name="paper-plane" className="text-[10px]" />
                         </>
                       )}
                     </button>
@@ -893,7 +893,7 @@ export default function HelpSupportView({
             <div className="flex items-center justify-between pb-3 border-b border-gray-100">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center text-sm font-bold">
-                  <i className="fa-solid fa-headset"></i>
+                  <Icon name="headset" />
                 </div>
                 <div>
                   <h3 className="font-extrabold text-sm text-gray-900">
@@ -909,14 +909,14 @@ export default function HelpSupportView({
                 onClick={() => setIsCreateModalOpen(false)}
                 className="w-8 h-8 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 flex items-center justify-center transition cursor-pointer"
               >
-                <i className="fa-solid fa-xmark text-sm"></i>
+                <Icon name="xmark" className="text-sm" />
               </button>
             </div>
 
             {/* Error Banner */}
             {modalError && (
               <div className="bg-red-50 border border-red-200 text-red-700 text-xs p-3 rounded-xl flex items-center gap-2">
-                <i className="fa-solid fa-triangle-exclamation text-red-500"></i>
+                <Icon name="triangle-exclamation" className="text-red-500" />
                 <span>{modalError}</span>
               </div>
             )}
@@ -974,7 +974,7 @@ export default function HelpSupportView({
                       onClick={() => setNewPriority(p)}
                       className={`py-1.5 text-xs font-bold rounded-lg border transition cursor-pointer text-center ${
                         newPriority === p
-                          ? 'bg-[#18753C] border-[#18753C] text-white shadow-xs'
+                          ? 'bg-brand-700 border-brand-700 text-white shadow-xs'
                           : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'
                       }`}
                     >
@@ -1033,16 +1033,16 @@ export default function HelpSupportView({
                 <button
                   type="submit"
                   disabled={isCreatingTicket}
-                  className="flex-1 py-2.5 rounded-xl bg-[#18753C] hover:bg-[#156030] text-white font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer shadow-xs disabled:opacity-50"
+                  className="flex-1 py-2.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer shadow-xs disabled:opacity-50"
                 >
                   {isCreatingTicket ? (
                     <>
-                      <i className="fa-solid fa-spinner fa-spin text-xs"></i>
+                      <Icon name="spinner" className="animate-spin text-xs" />
                       <span>Submitting Ticket...</span>
                     </>
                   ) : (
                     <>
-                      <i className="fa-solid fa-paper-plane text-xs"></i>
+                      <Icon name="paper-plane" className="text-xs" />
                       <span>Create Ticket</span>
                     </>
                   )}

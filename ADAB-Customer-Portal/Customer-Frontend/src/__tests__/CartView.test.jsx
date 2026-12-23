@@ -14,7 +14,7 @@ describe('Day 2 Frontend Task 1: Shopping Cart UI (sec-cart)', () => {
     expect(html).toContain('id="sec-cart"');
     expect(html).toContain('id="cartEmpty"');
     expect(html).toContain('Your basket is empty');
-    expect(html).toContain('fa-basket-shopping');
+    expect(html).toContain('lucide-shopping-basket');
     expect(html).toContain('Start Shopping');
   });
 
@@ -31,7 +31,7 @@ describe('Day 2 Frontend Task 1: Shopping Cart UI (sec-cart)', () => {
     expect(html).toContain('id="cartFull"');
     expect(html).toContain('Neighborhood Shop Direct');
     expect(html).toContain('Orders are packed fresh and dispatched straight from local stores.');
-    expect(html).toContain('fa-shield-halved');
+    expect(html).toContain('lucide-shield-check');
     expect(html).toContain('100% Genuine');
   });
 
@@ -188,7 +188,7 @@ describe('Day 2 Frontend Task 2: Coupon Application Flow', () => {
     expect(html).toContain('id="couponInput"');
     expect(html).toContain('placeholder="Enter coupon (e.g. DIWALI50, NAVRATRI)"');
     expect(html).toContain('Apply');
-    expect(html).toContain('fa-ticket');
+    expect(html).toContain('lucide-ticket');
   });
 
   it('9. Renders Applied Coupon Celebration Banner with coupon chip, savings text, and Remove action', () => {
@@ -231,7 +231,7 @@ describe('Day 2 Frontend Task 2: Coupon Application Flow', () => {
     );
 
     expect(html).toContain('Available Offers &amp; Coupons') || expect(html).toContain('Available Offers & Coupons');
-    expect(html).toContain('fa-gift');
+    expect(html).toContain('lucide-gift');
   });
 });
 

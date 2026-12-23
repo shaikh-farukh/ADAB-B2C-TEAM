@@ -115,15 +115,7 @@ describe('Day 6 Frontend Task 4: Live Notification Inbox & Badge Counters (#sec-
       </MemoryRouter>
     );
 
-    // Desktop header notification button & badge
-    expect(html).toContain('id="desktopNotificationBtn"');
-    expect(html).toContain('data-testid="desktop-notification-btn"');
-
-    // Mobile header notification button & badge
-    expect(html).toContain('id="mobileNotificationBtn"');
-    expect(html).toContain('data-testid="mobile-notification-btn"');
-
-    // Bottom navigation account button & badge
+    // Header was simplified in Phase 2; unread badge lives on the Account tab in BottomNav
     expect(html).toContain('id="navNotifBadge"');
     expect(html).toContain('data-testid="bottom-nav-notif-badge"');
   });

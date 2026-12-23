@@ -24,7 +24,7 @@ describe('Store and Approval Filter Tests', () => {
     expect(html).toContain('Shabbir Grocery Shop');
     expect(html).toContain('OPEN NOW');
     expect(html).toContain('All Shops');
-    expect(html).toContain('Showing approved items from Shabbir Grocery Shop');
+    expect(html).toContain('Products from Shabbir Grocery Shop');
   });
 
   it('2. BrowsePage sidebar includes Shops filter section to toggle between stores and all shops', () => {
@@ -69,6 +69,6 @@ describe('Store and Approval Filter Tests', () => {
     );
 
     expect(html).toContain('Live in your zone');
-    expect(html).toContain('OPEN NOW');
+    expect(html).toContain('Nearby Verified Stores');
   });
 });

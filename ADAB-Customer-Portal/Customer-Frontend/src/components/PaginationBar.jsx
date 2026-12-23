@@ -93,7 +93,7 @@ export default function PaginationBar({
                 aria-current={entry === safePage ? 'page' : undefined}
                 className={`min-w-[32px] h-8 px-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
                   entry === safePage
-                    ? 'bg-[#18753C] text-white shadow-xs'
+                    ? 'bg-brand-700 text-white shadow-xs'
                     : 'bg-white border border-gray-200 text-gray-700 hover:bg-emerald-50 hover:border-emerald-300'
                 }`}
               >

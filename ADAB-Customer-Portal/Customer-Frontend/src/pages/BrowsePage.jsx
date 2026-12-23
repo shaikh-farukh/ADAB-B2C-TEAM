@@ -4,7 +4,9 @@ import { api } from '../api/api';
 import ProductCard from '../components/ProductCard';
 import PaginationBar from '../components/PaginationBar';
 import { AlertCircle, Filter, RefreshCw, Store, SlidersHorizontal, X } from 'lucide-react';
+import { formatStoreName } from '../constants/branding';
 
+import Icon from '../components/ui/Icon';
 let browseFiltersCache = null;
 
 export default function BrowsePage({
@@ -448,6 +450,9 @@ export default function BrowsePage({
         </div>
         <div className="relative">
           <select
+            id="browse-shop-filter"
+            name="shop_filter"
+            aria-label="Filter by local shop"
             value={storeId || ''}
             onChange={(e) => {
               const id = e.target.value;
@@ -457,19 +462,19 @@ export default function BrowsePage({
                 if (found) handleSelectStore(found);
               }
             }}
-            className="w-full h-[34px] px-2.5 pr-7 bg-gray-50 hover:bg-white border border-gray-200 rounded-xl text-xs font-semibold text-gray-800 outline-none focus:border-brand-green transition cursor-pointer appearance-none shadow-2xs"
+            className="w-full h-[36px] px-2.5 pr-7 bg-slate-50 hover:bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 outline-none focus:border-brand-700 transition cursor-pointer appearance-none shadow-2xs"
           >
             <option value="">All Local Shops ({storesList.length})</option>
             {storesList.map(s => (
-              <option key={s.id} value={s.id}>{s.name}</option>
+              <option key={s.id} value={s.id}>{formatStoreName(s.name)}</option>
             ))}
           </select>
-          <i className="fa-solid fa-chevron-down absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-[10px] pointer-events-none"></i>
+          <Icon name="chevron-down" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-[10px] pointer-events-none" />
         </div>
         {currentStore && (
-          <div className="mt-1 flex items-center justify-between px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-100 text-[10px] font-medium">
-            <span className="truncate">{currentStore.name}</span>
-            <button type="button" onClick={clearStoreFilter} className="ml-1 text-emerald-600 hover:text-red-500 font-bold cursor-pointer">✕</button>
+          <div className="mt-1 flex items-center justify-between px-2 py-0.5 rounded-lg bg-brand-50 text-brand-800 border border-brand-100 text-[10px] font-medium">
+            <span className="truncate">{formatStoreName(currentStore.name)}</span>
+            <button type="button" onClick={clearStoreFilter} aria-label="Clear shop filter" className="ml-1 text-brand-700 hover:text-danger font-bold cursor-pointer">✕</button>
           </div>
         )}
       </div>
@@ -532,7 +537,7 @@ export default function BrowsePage({
                 <label key={cat.id || catName} className="flex items-center gap-2 text-xs cursor-pointer select-none py-0.5 hover:text-brand-green transition">
                   <input
                     type="checkbox"
-                    className="rounded text-brand-green focus:ring-brand-green w-3.5 h-3.5 accent-[#18753C]"
+                    className="rounded text-brand-green focus:ring-brand-green w-3.5 h-3.5 accent-brand-700"
                     checked={isChecked}
                     onChange={() => toggleCategoryName(catName)}
                   />
@@ -568,7 +573,7 @@ export default function BrowsePage({
                 <label key={idx} className="flex items-center gap-2 text-xs cursor-pointer select-none py-0.5 hover:text-brand-green transition">
                   <input
                     type="checkbox"
-                    className="rounded text-brand-green focus:ring-brand-green w-3.5 h-3.5 accent-[#18753C]"
+                    className="rounded text-brand-green focus:ring-brand-green w-3.5 h-3.5 accent-brand-700"
                     checked={isChecked}
                     onChange={() => updateFilter('brand', isChecked ? '' : bName)}
                   />
@@ -634,19 +639,25 @@ export default function BrowsePage({
         )}
         <div className="flex items-center gap-2">
           <input
+            id="browse-min-price"
+            name="min_price"
+            aria-label="Minimum price"
             type="number"
             placeholder="Min"
             value={minPrice}
             onChange={(e) => updateFilter('minPrice', e.target.value)}
-            className="w-full h-[32px] border border-gray-200 rounded-lg px-2 text-xs bg-gray-50 focus:bg-white focus:border-brand-green outline-none"
+            className="w-full h-[34px] border border-slate-200 rounded-lg px-2 text-xs bg-slate-50 focus:bg-white focus:border-brand-700 outline-none"
           />
-          <span className="text-gray-400 font-bold text-xs">-</span>
+          <span className="text-slate-400 font-bold text-xs">-</span>
           <input
+            id="browse-max-price"
+            name="max_price"
+            aria-label="Maximum price"
             type="number"
             placeholder="Max"
             value={maxPrice}
             onChange={(e) => updateFilter('maxPrice', e.target.value)}
-            className="w-full h-[32px] border border-gray-200 rounded-lg px-2 text-xs bg-gray-50 focus:bg-white focus:border-brand-green outline-none"
+            className="w-full h-[34px] border border-slate-200 rounded-lg px-2 text-xs bg-slate-50 focus:bg-white focus:border-brand-700 outline-none"
           />
         </div>
       </div>
@@ -692,7 +703,7 @@ export default function BrowsePage({
             type="checkbox"
             checked={inStockOnly}
             onChange={(e) => updateFilter('inStockOnly', e.target.checked ? 'true' : '')}
-            className="rounded text-brand-green focus:ring-brand-green w-3.5 h-3.5 accent-[#18753C]"
+            className="rounded text-brand-green focus:ring-brand-green w-3.5 h-3.5 accent-brand-700"
           />
           <span>In Stock Items Only</span>
         </label>
@@ -761,13 +772,7 @@ export default function BrowsePage({
 
           {/* Selected Shop Hero Banner (if store is selected) */}
           {(currentStore || storeId) && (
-            <div
-              className="rounded-2xl shop-hero text-white p-4 sm:p-5 shadow-sm relative overflow-hidden"
-              style={{
-                background: 'linear-gradient(135deg, #064E3B 0%, #047857 50%, #059669 100%)',
-                color: '#ffffff'
-              }}
-            >
+            <div className="rounded-2xl shop-hero bg-linear-to-br from-brand-900 via-brand-800 to-brand-700 text-white p-4 sm:p-5 shadow-sm relative overflow-hidden">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 relative z-10">
                 <div className="flex items-center gap-3.5">
                   <div
@@ -786,7 +791,7 @@ export default function BrowsePage({
                       <span
                         className="text-[9px] font-extrabold px-2 py-0.5 rounded-full flex items-center gap-1 shadow-xs"
                         style={{
-                          background: '#10B981',
+                          background: '#15803D',
                           color: '#ffffff',
                           border: '1px solid #34D399',
                           letterSpacing: '0.02em'
@@ -805,7 +810,7 @@ export default function BrowsePage({
                           WebkitBackdropFilter: 'blur(4px)'
                         }}
                       >
-                        <i className="fa-solid fa-star text-amber-300 text-[10px]"></i>
+                        <Icon name="star" className="text-amber-300 text-[10px] fill-current" />
                         <span>{currentStore?.rating || '4.8'} Verified Shop</span>
                       </span>
                     </div>
@@ -813,7 +818,7 @@ export default function BrowsePage({
                       {currentStore?.name || storeName || 'Partner Store'}
                     </h2>
                     <p className="text-[11px] mt-0.5 font-medium flex items-center gap-1.5" style={{ color: '#D1FAE5' }}>
-                      <i className="fa-solid fa-location-dot text-emerald-300 text-[10px]"></i>
+                      <Icon name="location-dot" className="text-emerald-300 text-[10px]" />
                       <span>{currentStore?.area || currentStore?.address_line || 'Local Merchant'} · {currentStore?.distance || '1.2 km'} delivery</span>
                     </p>
                   </div>
@@ -837,24 +842,24 @@ export default function BrowsePage({
             <div className="min-w-0 w-full sm:w-auto sm:flex-1">
               {!storeId ? (
                 <>
-                  <h1 className="text-base sm:text-lg font-black text-gray-900 leading-tight">
+                  <h2 className="text-base sm:text-lg font-extrabold text-slate-900 leading-tight">
                     {q
                       ? `Results for "${q}"`
                       : selectedCategories.length === 1
                       ? selectedCategories[0]
-                      : 'Marketplace Catalog'}
-                  </h1>
-                  <p className="text-[11px] text-gray-400">
-                    {productsLoaded ? `${totalItems} approved ${totalItems === 1 ? 'listing' : 'listings'} with express delivery` : 'Showing approved listings with express delivery'}
+                      : 'All Products'}
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    {productsLoaded ? `${totalItems} ${totalItems === 1 ? 'product' : 'products'} available` : 'Loading local products...'}
                   </p>
                 </>
               ) : (
                 <div>
-                  <h1 className="text-base sm:text-lg font-black text-gray-900 leading-tight">
-                    {currentStore ? `${currentStore.name}` : (storeName || 'Partner Store')}
-                  </h1>
-                  <p className="text-[11px] text-gray-500">
-                    {currentStore ? `Showing approved items from ${currentStore.name}` : (storeId ? `Showing approved items from ${storeName || 'this shop'}` : 'Approved fresh essentials from verified local sellers')}
+                  <h2 className="text-base sm:text-lg font-extrabold text-slate-900 leading-tight">
+                    {currentStore ? formatStoreName(currentStore.name) : (formatStoreName(storeName || 'Partner Store'))}
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    {currentStore ? `Products from ${formatStoreName(currentStore.name)}` : (storeId ? `Products from ${formatStoreName(storeName || 'this shop')}` : 'Fresh essentials from verified local sellers')}
                   </p>
                 </div>
               )}
@@ -876,12 +881,15 @@ export default function BrowsePage({
               </button>
 
               {/* Sort Selector */}
-              <div className="flex items-center gap-1.5 text-xs bg-gray-50 border border-gray-200/70 px-2.5 py-1.5 rounded-xl">
-                <span className="text-gray-400 font-bold hidden sm:inline">Sort:</span>
+              <div className="flex items-center gap-1.5 text-xs bg-slate-50 border border-slate-200/80 px-2.5 py-1.5 rounded-xl">
+                <label htmlFor="browse-sort-select" className="text-slate-500 font-semibold hidden sm:inline">Sort:</label>
                 <select
+                  id="browse-sort-select"
+                  name="sort_by"
+                  aria-label="Sort products"
                   value={sortBy}
                   onChange={(e) => updateFilter('sortBy', e.target.value)}
-                  className="border-none bg-transparent font-extrabold text-gray-800 focus:ring-0 cursor-pointer text-xs outline-none"
+                  className="border-none bg-transparent font-bold text-slate-800 focus:ring-0 cursor-pointer text-xs outline-none"
                 >
                   <option value="relevance">Relevance</option>
                   <option value="price_asc">Price: Low to High</option>
@@ -1003,7 +1011,7 @@ export default function BrowsePage({
                 type="button"
                 disabled={loading}
                 onClick={() => fetchProducts(currentSearchKey, true)}
-                className="px-5 py-2.5 bg-[#18753C] text-white rounded-xl text-xs font-bold hover:bg-emerald-700 transition inline-flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className="px-5 py-2.5 bg-brand-700 text-white rounded-xl text-xs font-bold hover:bg-emerald-700 transition inline-flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Retry
               </button>
@@ -1039,7 +1047,7 @@ export default function BrowsePage({
           ) : productsLoaded ? (
             <div className="py-16 text-center bg-gray-50/60 rounded-3xl border border-gray-100 p-8">
               <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <i className="fa-solid fa-store-slash text-2xl text-gray-400"></i>
+                <Icon name="store-slash" className="text-2xl text-gray-400" />
               </div>
               <h3 className="text-lg font-bold text-gray-900 mb-1">No products found</h3>
               <p className="text-gray-500 text-sm max-w-sm mx-auto">

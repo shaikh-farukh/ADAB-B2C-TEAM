@@ -259,9 +259,9 @@ export default function BrandPage({ onAddToCart, onToggleWishlist, wishlist = []
                     Verified Brand Partner
                   </span>
                 </div>
-                <h1 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">
+                <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
                   {brandDisplayName}
-                </h1>
+                </h2>
                 <p className="text-xs sm:text-sm text-gray-500 mt-1">
                   {productsLoading
                     ? 'Loading authentic catalog products...'
@@ -377,9 +377,9 @@ export default function BrandPage({ onAddToCart, onToggleWishlist, wishlist = []
               <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
               Verified Brand Partners
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
               Explore Popular Brands
-            </h1>
+            </h2>
             <p className="text-xs sm:text-sm text-gray-500 mt-1">
               Shop directly by your favourite FMCG, dairy, and grocery brands across local stores
             </p>
@@ -387,16 +387,19 @@ export default function BrandPage({ onAddToCart, onToggleWishlist, wishlist = []
 
           {/* Search within Brands */}
           <div className="relative w-full md:w-72">
-            <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <label htmlFor="brand-search-input" className="sr-only">Search brands</label>
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
             <input
-              type="text"
-              placeholder="Search brands (e.g. Amul, SG FOOD)..."
+              id="brand-search-input"
+              name="brand_search"
+              type="search"
+              placeholder="Search brands..."
               value={brandSearchQuery}
               onChange={(e) => {
                 setBrandSearchQuery(e.target.value);
                 setBrandsPage(1);
               }}
-              className="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold focus:bg-white focus:border-brand-green focus:outline-none transition"
+              className="w-full h-10 pl-9 pr-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:bg-white focus:border-brand-700 focus:outline-none transition"
             />
           </div>
         </div>

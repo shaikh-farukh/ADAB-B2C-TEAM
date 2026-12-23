@@ -1,3 +1,4 @@
+import Icon from './ui/Icon';
 /**
  * Floating Cart Bar Component
  * Matches unified-customer-portal-demo.html 100%
@@ -22,7 +23,7 @@ export default function FloatingCartBar({
     >
       <div className="flex items-center gap-3 min-w-0">
         <div className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center font-bold text-sm shrink-0">
-          <i className="fa-solid fa-bag-shopping"></i>
+          <Icon name="bag-shopping" />
         </div>
         <div className="min-w-0 text-left">
           <div className="text-xs font-extrabold" id="floatCartCount">
@@ -37,7 +38,7 @@ export default function FloatingCartBar({
         <span className="text-sm font-extrabold">
           ₹<span id="floatCartTotal">{Number(totalPrice).toLocaleString('en-IN')}</span>
         </span>
-        <i className="fa-solid fa-arrow-right text-xs"></i>
+        <Icon name="arrow-right" className="text-xs" />
       </div>
     </button>
   );

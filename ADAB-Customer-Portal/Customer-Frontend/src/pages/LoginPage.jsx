@@ -4,6 +4,7 @@ import { AuthAPI } from '../services/api';
 import { lookupPincode, getOfflinePincodeHint } from '../utils/pincode';
 import BrandLogo from '../components/BrandLogo';
 
+import Icon from '../components/ui/Icon';
 /**
  * LoginPage Component - ADAB Customer Portal
  * Clean, minimal, premium pop-up modal authentication
@@ -922,7 +923,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
             aria-label="Close"
             className="w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition-colors cursor-pointer shrink-0"
           >
-            <i className="fa-solid fa-xmark text-xs"></i>
+            <Icon name="xmark" className="text-xs" />
           </button>
         </div>
 
@@ -999,13 +1000,13 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                 <div
                   className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold transition-all ${
                     signupStep > item.step
-                      ? 'bg-[#18753C] text-white'
+                      ? 'bg-brand-700 text-white'
                       : signupStep === item.step
-                      ? 'bg-[#18753C] text-white shadow-xs'
+                      ? 'bg-brand-700 text-white shadow-xs'
                       : 'bg-slate-100 text-slate-400'
                   }`}
                 >
-                  {signupStep > item.step ? <i className="fa-solid fa-check text-[8px]"></i> : item.step}
+                  {signupStep > item.step ? <Icon name="check" className="text-[8px]" /> : item.step}
                 </div>
                 <span
                   className={`text-[11px] ${
@@ -1026,16 +1027,16 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
             role="alert"
             className="mb-2 p-2 rounded-lg bg-red-50/80 border border-red-100 text-red-700 text-xs font-normal flex items-start gap-1.5"
           >
-            <i className="fa-solid fa-circle-exclamation text-red-500 mt-0.5 shrink-0 text-xs"></i>
+            <Icon name="circle-exclamation" className="text-red-500 mt-0.5 shrink-0 text-xs" />
             <span className="flex-1 leading-relaxed">{errorMsg}</span>
           </div>
         )}
         {successMsg && (
           <div
             role="status"
-            className="mb-2 p-2 rounded-lg bg-emerald-50/80 border border-emerald-100 text-[#18753C] text-xs font-normal flex items-start gap-1.5"
+            className="mb-2 p-2 rounded-lg bg-emerald-50/80 border border-emerald-100 text-brand-700 text-xs font-normal flex items-start gap-1.5"
           >
-            <i className="fa-solid fa-circle-check text-[#18753C] mt-0.5 shrink-0 text-xs"></i>
+            <Icon name="circle-check" className="text-brand-700 mt-0.5 shrink-0 text-xs" />
             <span className="flex-1 leading-relaxed">{successMsg}</span>
           </div>
         )}
@@ -1055,11 +1056,11 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                 }}
                 className={`flex-1 py-1 text-center rounded-md transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
                   loginMethod === 'otp'
-                    ? 'bg-white text-[#18753C] font-semibold shadow-xs'
+                    ? 'bg-white text-brand-700 font-semibold shadow-xs'
                     : 'text-slate-500 hover:text-slate-800'
                 }`}
               >
-                <i className="fa-solid fa-envelope-open-text text-[10px]"></i>
+                <Icon name="envelope-open-text" className="text-[10px]" />
                 <span>Email OTP</span>
               </button>
               <button
@@ -1070,11 +1071,11 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                 }}
                 className={`flex-1 py-1 text-center rounded-md transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
                   loginMethod === 'password'
-                    ? 'bg-white text-[#18753C] font-semibold shadow-xs'
+                    ? 'bg-white text-brand-700 font-semibold shadow-xs'
                     : 'text-slate-500 hover:text-slate-800'
                 }`}
               >
-                <i className="fa-solid fa-lock text-[10px]"></i>
+                <Icon name="lock" className="text-[10px]" />
                 <span>Password</span>
               </button>
             </div>
@@ -1098,7 +1099,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                           if (errorMsg) clearFeedback();
                         }}
                         placeholder="you@example.com"
-                        className="w-full h-[36px] px-2.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#18753C] focus:ring-1 focus:ring-[#18753C]/20 transition-all font-normal"
+                        className="w-full h-[36px] px-2.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-brand-700 focus:ring-1 focus:ring-brand-700/20 transition-all font-normal"
                       />
                       <p className="text-[10px] text-slate-400 mt-0.5">We'll send a 6-digit login code to your email inbox</p>
                     </div>
@@ -1106,24 +1107,24 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                     <button
                       type="submit"
                       disabled={loading || googleLoading}
-                      className="w-full h-[38px] bg-[#18753C] hover:bg-[#135d30] text-white font-semibold text-xs rounded-lg shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed mt-1"
+                      className="w-full h-[38px] bg-brand-700 hover:bg-brand-800 text-white font-semibold text-xs rounded-lg shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed mt-1"
                     >
                       {loading ? (
                         <>
-                          <i className="fa-solid fa-circle-notch fa-spin text-xs"></i>
+                          <Icon name="circle-notch" className="animate-spin text-xs" />
                           <span>Sending code...</span>
                         </>
                       ) : (
                         <>
                           <span>Send Login Code</span>
-                          <i className="fa-solid fa-arrow-right text-[10px]"></i>
+                          <Icon name="arrow-right" className="text-[10px]" />
                         </>
                       )}
                     </button>
                   </form>
                 ) : (
                   <form onSubmit={handleVerifyLoginOtp} className="space-y-2">
-                    <div className="p-2 bg-emerald-50/80 border border-emerald-100 rounded-lg text-xs text-[#18753C] flex items-center justify-between">
+                    <div className="p-2 bg-emerald-50/80 border border-emerald-100 rounded-lg text-xs text-brand-700 flex items-center justify-between">
                       <div className="truncate">Code sent to <strong>{loginEmail}</strong></div>
                       <button
                         type="button"
@@ -1147,7 +1148,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                         value={loginOtp}
                         onChange={(e) => setLoginOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
                         placeholder="------"
-                        className="w-full h-[42px] text-center bg-slate-50 border-2 border-[#18753C] rounded-lg text-xl font-mono tracking-[0.3em] font-black text-slate-900 focus:outline-none focus:bg-white transition-all shadow-xs"
+                        className="w-full h-[42px] text-center bg-slate-50 border-2 border-brand-700 rounded-lg text-xl font-mono tracking-[0.3em] font-black text-slate-900 focus:outline-none focus:bg-white transition-all shadow-xs"
                       />
                     </div>
 
@@ -1160,7 +1161,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                           type="button"
                           onClick={handleResendLoginOtp}
                           disabled={loading}
-                          className="font-semibold text-[#18753C] hover:underline cursor-pointer"
+                          className="font-semibold text-brand-700 hover:underline cursor-pointer"
                         >
                           Resend Code
                         </button>
@@ -1176,24 +1177,24 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                         }}
                         className="w-1/3 h-[38px] bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-lg transition cursor-pointer flex items-center justify-center gap-1"
                       >
-                        <i className="fa-solid fa-arrow-left text-[10px]"></i>
+                        <Icon name="arrow-left" className="text-[10px]" />
                         <span>Back</span>
                       </button>
 
                       <button
                         type="submit"
                         disabled={loading || loginOtp.length < 4}
-                        className="flex-1 h-[38px] bg-[#18753C] hover:bg-[#135d30] text-white font-semibold text-xs rounded-lg shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                        className="flex-1 h-[38px] bg-brand-700 hover:bg-brand-800 text-white font-semibold text-xs rounded-lg shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                       >
                         {loading ? (
                           <>
-                            <i className="fa-solid fa-circle-notch fa-spin text-xs"></i>
+                            <Icon name="circle-notch" className="animate-spin text-xs" />
                             <span>Verifying...</span>
                           </>
                         ) : (
                           <>
                             <span>Verify &amp; Log In</span>
-                            <i className="fa-solid fa-arrow-right text-[10px]"></i>
+                            <Icon name="arrow-right" className="text-[10px]" />
                           </>
                         )}
                       </button>
@@ -1222,7 +1223,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                       if (errorMsg) clearFeedback();
                     }}
                     placeholder="you@example.com"
-                    className="w-full h-[36px] px-2.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#18753C] focus:ring-1 focus:ring-[#18753C]/20 transition-all font-normal"
+                    className="w-full h-[36px] px-2.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-brand-700 focus:ring-1 focus:ring-brand-700/20 transition-all font-normal"
                   />
                 </div>
 
@@ -1234,7 +1235,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                     <button
                       type="button"
                       onClick={() => switchMode('forgot')}
-                      className="text-[11px] font-semibold text-[#18753C] hover:underline cursor-pointer"
+                      className="text-[11px] font-semibold text-brand-700 hover:underline cursor-pointer"
                     >
                       Forgot password?
                     </button>
@@ -1252,7 +1253,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                         if (errorMsg) clearFeedback();
                       }}
                       placeholder="Enter your password"
-                      className="w-full h-[36px] pl-2.5 pr-8 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#18753C] focus:ring-1 focus:ring-[#18753C]/20 transition-all font-normal"
+                      className="w-full h-[36px] pl-2.5 pr-8 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-brand-700 focus:ring-1 focus:ring-brand-700/20 transition-all font-normal"
                     />
                     <button
                       type="button"
@@ -1260,7 +1261,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                       aria-label={showLoginPassword ? 'Hide password' : 'Show password'}
                       className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
                     >
-                      <i className={`fa-solid ${showLoginPassword ? 'fa-eye-slash' : 'fa-eye'} text-xs`}></i>
+                      <Icon name={`fa-solid ${showLoginPassword ? 'fa-eye-slash' : 'fa-eye'} text-xs`} />
                     </button>
                   </div>
                 </div>
@@ -1268,11 +1269,11 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                 <button
                   type="submit"
                   disabled={loading || googleLoading}
-                  className="w-full h-[38px] bg-[#18753C] hover:bg-[#135d30] text-white font-semibold text-xs rounded-lg shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed mt-1"
+                  className="w-full h-[38px] bg-brand-700 hover:bg-brand-800 text-white font-semibold text-xs rounded-lg shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed mt-1"
                 >
                   {loading ? (
                     <>
-                      <i className="fa-solid fa-circle-notch fa-spin text-xs"></i>
+                      <Icon name="circle-notch" className="animate-spin text-xs" />
                       <span>Logging in...</span>
                     </>
                   ) : (
@@ -1306,7 +1307,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                     if (errorMsg) clearFeedback();
                   }}
                   placeholder="e.g. Priya Sharma"
-                  className="w-full h-[36px] px-2.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#18753C] focus:ring-1 focus:ring-[#18753C]/20 transition-all font-normal"
+                  className="w-full h-[36px] px-2.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-brand-700 focus:ring-1 focus:ring-brand-700/20 transition-all font-normal"
                 />
               </div>
 
@@ -1331,7 +1332,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                       if (errorMsg) clearFeedback();
                     }}
                     placeholder="98765 12340"
-                    className="w-full h-[36px] pl-9 pr-2.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#18753C] focus:ring-1 focus:ring-[#18753C]/20 transition-all font-normal"
+                    className="w-full h-[36px] pl-9 pr-2.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-brand-700 focus:ring-1 focus:ring-brand-700/20 transition-all font-normal"
                   />
                 </div>
               </div>
@@ -1353,7 +1354,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                   if (errorMsg) clearFeedback();
                 }}
                 placeholder="you@example.com"
-                className="w-full h-[36px] px-2.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#18753C] focus:ring-1 focus:ring-[#18753C]/20 transition-all font-normal"
+                className="w-full h-[36px] px-2.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-brand-700 focus:ring-1 focus:ring-brand-700/20 transition-all font-normal"
               />
             </div>
 
@@ -1375,7 +1376,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                       if (errorMsg) clearFeedback();
                     }}
                     placeholder="Min 6 chars"
-                    className="w-full h-[36px] pl-2.5 pr-8 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#18753C] focus:ring-1 focus:ring-[#18753C]/20 transition-all font-normal"
+                    className="w-full h-[36px] pl-2.5 pr-8 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-brand-700 focus:ring-1 focus:ring-brand-700/20 transition-all font-normal"
                   />
                   <button
                     type="button"
@@ -1383,7 +1384,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                     aria-label={showRegPassword ? 'Hide password' : 'Show password'}
                     className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
                   >
-                    <i className={`fa-solid ${showRegPassword ? 'fa-eye-slash' : 'fa-eye'} text-xs`}></i>
+                    <Icon name={`fa-solid ${showRegPassword ? 'fa-eye-slash' : 'fa-eye'} text-xs`} />
                   </button>
                 </div>
               </div>
@@ -1405,7 +1406,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                       if (errorMsg) clearFeedback();
                     }}
                     placeholder="Re-enter password"
-                    className="w-full h-[36px] pl-2.5 pr-8 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#18753C] focus:ring-1 focus:ring-[#18753C]/20 transition-all font-normal"
+                    className="w-full h-[36px] pl-2.5 pr-8 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-brand-700 focus:ring-1 focus:ring-brand-700/20 transition-all font-normal"
                   />
                   <button
                     type="button"
@@ -1413,7 +1414,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                     aria-label={showRegConfirmPassword ? 'Hide password' : 'Show password'}
                     className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
                   >
-                    <i className={`fa-solid ${showRegConfirmPassword ? 'fa-eye-slash' : 'fa-eye'} text-xs`}></i>
+                    <Icon name={`fa-solid ${showRegConfirmPassword ? 'fa-eye-slash' : 'fa-eye'} text-xs`} />
                   </button>
                 </div>
               </div>
@@ -1422,17 +1423,17 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
             <button
               type="submit"
               disabled={loading}
-              className="w-full h-[38px] bg-[#18753C] hover:bg-[#135d30] text-white font-semibold text-xs rounded-lg shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed mt-1"
+              className="w-full h-[38px] bg-brand-700 hover:bg-brand-800 text-white font-semibold text-xs rounded-lg shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed mt-1"
             >
               {loading ? (
                 <>
-                  <i className="fa-solid fa-circle-notch fa-spin text-xs"></i>
+                  <Icon name="circle-notch" className="animate-spin text-xs" />
                   <span>Sending code...</span>
                 </>
               ) : (
                 <>
                   <span>Continue to Verification</span>
-                  <i className="fa-solid fa-arrow-right text-[10px]"></i>
+                  <Icon name="arrow-right" className="text-[10px]" />
                 </>
               )}
             </button>
@@ -1444,7 +1445,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
         ======================================================== */}
         {mode === 'register' && signupStep === 2 && (
           <form onSubmit={handleStep2Submit} className="space-y-2.5">
-            <div className="p-2 bg-emerald-50/80 border border-emerald-100 rounded-lg text-xs text-[#18753C] flex items-center justify-between">
+            <div className="p-2 bg-emerald-50/80 border border-emerald-100 rounded-lg text-xs text-brand-700 flex items-center justify-between">
               <div className="truncate">Code sent to <strong>{regEmail}</strong></div>
               <button
                 type="button"
@@ -1471,7 +1472,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                   if (errorMsg) clearFeedback();
                 }}
                 placeholder="------"
-                className="w-full h-[42px] text-center bg-slate-50 border-2 border-[#18753C] rounded-lg text-xl font-mono tracking-[0.3em] font-black text-slate-900 focus:outline-none focus:bg-white transition-all shadow-xs"
+                className="w-full h-[42px] text-center bg-slate-50 border-2 border-brand-700 rounded-lg text-xl font-mono tracking-[0.3em] font-black text-slate-900 focus:outline-none focus:bg-white transition-all shadow-xs"
               />
             </div>
 
@@ -1484,7 +1485,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                   type="button"
                   onClick={handleResendOtp}
                   disabled={loading}
-                  className="font-semibold text-[#18753C] hover:underline cursor-pointer"
+                  className="font-semibold text-brand-700 hover:underline cursor-pointer"
                 >
                   Resend Code
                 </button>
@@ -1500,24 +1501,24 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                 }}
                 className="w-1/3 h-[38px] bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-lg transition cursor-pointer flex items-center justify-center gap-1"
               >
-                <i className="fa-solid fa-arrow-left text-[10px]"></i>
+                <Icon name="arrow-left" className="text-[10px]" />
                 <span>Back</span>
               </button>
 
               <button
                 type="submit"
                 disabled={loading || regOtp.length < 4}
-                className="flex-1 h-[38px] bg-[#18753C] hover:bg-[#135d30] text-white font-semibold text-xs rounded-lg shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                className="flex-1 h-[38px] bg-brand-700 hover:bg-brand-800 text-white font-semibold text-xs rounded-lg shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {loading ? (
                   <>
-                    <i className="fa-solid fa-circle-notch fa-spin text-xs"></i>
+                    <Icon name="circle-notch" className="animate-spin text-xs" />
                     <span>Verifying...</span>
                   </>
                 ) : (
                   <>
                     <span>Verify & Continue</span>
-                    <i className="fa-solid fa-arrow-right text-[10px]"></i>
+                    <Icon name="arrow-right" className="text-[10px]" />
                   </>
                 )}
               </button>
@@ -1544,11 +1545,11 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                     onClick={() => setRegAddressType(t.key)}
                     className={`py-1 px-2 rounded-lg border text-[11px] font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                       regAddressType === t.key
-                        ? 'border-[#18753C] bg-emerald-50 text-[#18753C] shadow-xs'
+                        ? 'border-brand-700 bg-emerald-50 text-brand-700 shadow-xs'
                         : 'border-slate-200 text-slate-600 hover:border-slate-300'
                     }`}
                   >
-                    <i className={`fa-solid ${t.icon} text-[10px]`}></i>
+                    <Icon name={`fa-solid ${t.icon} text-[10px]`} />
                     <span>{t.key}</span>
                   </button>
                 ))}
@@ -1567,7 +1568,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                   value={regRecipientName}
                   onChange={(e) => setRegRecipientName(e.target.value)}
                   placeholder="Full Name"
-                  className="w-full h-[34px] px-2.5 bg-white border border-slate-200 rounded-lg text-xs font-normal text-slate-900 focus:outline-none focus:border-[#18753C]"
+                  className="w-full h-[34px] px-2.5 bg-white border border-slate-200 rounded-lg text-xs font-normal text-slate-900 focus:outline-none focus:border-brand-700"
                 />
               </div>
               <div>
@@ -1580,7 +1581,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                   value={regRecipientPhone}
                   onChange={(e) => setRegRecipientPhone(e.target.value)}
                   placeholder="Mobile Phone"
-                  className="w-full h-[34px] px-2.5 bg-white border border-slate-200 rounded-lg text-xs font-normal text-slate-900 focus:outline-none focus:border-[#18753C]"
+                  className="w-full h-[34px] px-2.5 bg-white border border-slate-200 rounded-lg text-xs font-normal text-slate-900 focus:outline-none focus:border-brand-700"
                 />
               </div>
             </div>
@@ -1597,7 +1598,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                   value={regHouseNumber}
                   onChange={(e) => setRegHouseNumber(e.target.value)}
                   placeholder="Flat 502 / House 12"
-                  className="w-full h-[34px] px-2.5 bg-white border border-slate-200 rounded-lg text-xs font-normal text-slate-900 focus:outline-none focus:border-[#18753C]"
+                  className="w-full h-[34px] px-2.5 bg-white border border-slate-200 rounded-lg text-xs font-normal text-slate-900 focus:outline-none focus:border-brand-700"
                 />
               </div>
               <div>
@@ -1610,7 +1611,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                   value={regBuildingName}
                   onChange={(e) => setRegBuildingName(e.target.value)}
                   placeholder="Shivalik Residency"
-                  className="w-full h-[34px] px-2.5 bg-white border border-slate-200 rounded-lg text-xs font-normal text-slate-900 focus:outline-none focus:border-[#18753C]"
+                  className="w-full h-[34px] px-2.5 bg-white border border-slate-200 rounded-lg text-xs font-normal text-slate-900 focus:outline-none focus:border-brand-700"
                 />
               </div>
             </div>
@@ -1627,7 +1628,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                   value={regAreaName}
                   onChange={(e) => setRegAreaName(e.target.value)}
                   placeholder="VIP Road, Vesu"
-                  className="w-full h-[34px] px-2.5 bg-white border border-slate-200 rounded-lg text-xs font-normal text-slate-900 focus:outline-none focus:border-[#18753C]"
+                  className="w-full h-[34px] px-2.5 bg-white border border-slate-200 rounded-lg text-xs font-normal text-slate-900 focus:outline-none focus:border-brand-700"
                 />
               </div>
               <div>
@@ -1639,7 +1640,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                   value={regLandmark}
                   onChange={(e) => setRegLandmark(e.target.value)}
                   placeholder="Near City Mall"
-                  className="w-full h-[34px] px-2.5 bg-white border border-slate-200 rounded-lg text-xs font-normal text-slate-900 focus:outline-none focus:border-[#18753C]"
+                  className="w-full h-[34px] px-2.5 bg-white border border-slate-200 rounded-lg text-xs font-normal text-slate-900 focus:outline-none focus:border-brand-700"
                 />
               </div>
             </div>
@@ -1658,10 +1659,10 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                     value={regPincode}
                     onChange={(e) => handleRegPincodeChange(e.target.value)}
                     placeholder="395007"
-                    className="w-full h-[34px] px-2.5 bg-white border border-slate-200 rounded-lg text-xs font-normal text-slate-900 focus:outline-none focus:border-[#18753C]"
+                    className="w-full h-[34px] px-2.5 bg-white border border-slate-200 rounded-lg text-xs font-normal text-slate-900 focus:outline-none focus:border-brand-700"
                   />
                   {isDetectingRegPin && (
-                    <i className="fa-solid fa-circle-notch fa-spin absolute right-2.5 top-2.5 text-xs text-slate-400"></i>
+                    <Icon name="circle-notch" className="animate-spin absolute right-2.5 top-2.5 text-xs text-slate-400" />
                   )}
                 </div>
               </div>
@@ -1678,7 +1679,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
             </div>
 
             {regPinHint && (
-              <p className="text-[10px] text-[#18753C] font-semibold">{regPinHint}</p>
+              <p className="text-[10px] text-brand-700 font-semibold">{regPinHint}</p>
             )}
 
             {/* State & Default address checkbox */}
@@ -1699,7 +1700,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                     type="checkbox"
                     checked={regIsDefault}
                     onChange={(e) => setRegIsDefault(e.target.checked)}
-                    className="w-3.5 h-3.5 rounded text-[#18753C] focus:ring-[#18753C] border-slate-300"
+                    className="w-3.5 h-3.5 rounded text-brand-700 focus:ring-brand-700 border-slate-300"
                   />
                   <span className="text-[11px] text-slate-600 font-normal">Default address</span>
                 </label>
@@ -1715,24 +1716,24 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                 }}
                 className="w-1/3 h-[38px] bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-lg transition cursor-pointer flex items-center justify-center gap-1"
               >
-                <i className="fa-solid fa-arrow-left text-[10px]"></i>
+                <Icon name="arrow-left" className="text-[10px]" />
                 <span>Back</span>
               </button>
 
               <button
                 type="submit"
                 disabled={loading}
-                className="flex-1 h-[38px] bg-[#18753C] hover:bg-[#135d30] text-white font-semibold text-xs rounded-lg shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                className="flex-1 h-[38px] bg-brand-700 hover:bg-brand-800 text-white font-semibold text-xs rounded-lg shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {loading ? (
                   <>
-                    <i className="fa-solid fa-circle-notch fa-spin text-xs"></i>
+                    <Icon name="circle-notch" className="animate-spin text-xs" />
                     <span>Saving...</span>
                   </>
                 ) : (
                   <>
                     <span>Complete Registration</span>
-                    <i className="fa-solid fa-check text-xs"></i>
+                    <Icon name="check" className="text-xs" />
                   </>
                 )}
               </button>
@@ -1761,18 +1762,18 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                   if (errorMsg) clearFeedback();
                 }}
                 placeholder="you@example.com"
-                className="w-full h-[36px] px-2.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#18753C] focus:ring-1 focus:ring-[#18753C]/20 transition-all font-normal"
+                className="w-full h-[36px] px-2.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-brand-700 focus:ring-1 focus:ring-brand-700/20 transition-all font-normal"
               />
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full h-[38px] bg-[#18753C] hover:bg-[#135d30] text-white font-semibold text-xs rounded-lg shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 mt-1"
+              className="w-full h-[38px] bg-brand-700 hover:bg-brand-800 text-white font-semibold text-xs rounded-lg shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 mt-1"
             >
               {loading ? (
                 <>
-                  <i className="fa-solid fa-circle-notch fa-spin text-xs"></i>
+                  <Icon name="circle-notch" className="animate-spin text-xs" />
                   <span>Sending code...</span>
                 </>
               ) : (
@@ -1784,7 +1785,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
               <button
                 type="button"
                 onClick={() => switchMode('login')}
-                className="text-xs font-semibold text-slate-600 hover:text-[#18753C] cursor-pointer"
+                className="text-xs font-semibold text-slate-600 hover:text-brand-700 cursor-pointer"
               >
                 ← Back to log in
               </button>
@@ -1798,7 +1799,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
         {mode === 'reset' && (
           <form onSubmit={handleResetSubmit} className="space-y-2">
             {generatedOtpHint && (
-              <div className="p-2 rounded-lg bg-emerald-50 border border-emerald-100 text-xs text-[#18753C] font-normal">
+              <div className="p-2 rounded-lg bg-emerald-50 border border-emerald-100 text-xs text-brand-700 font-normal">
                 {generatedOtpHint}
               </div>
             )}
@@ -1817,7 +1818,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                   if (errorMsg) clearFeedback();
                 }}
                 placeholder="Enter 6-digit code"
-                className="w-full h-[36px] px-2.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#18753C] focus:ring-1 focus:ring-[#18753C]/20 transition-all font-normal tracking-widest text-center"
+                className="w-full h-[36px] px-2.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-brand-700 focus:ring-1 focus:ring-brand-700/20 transition-all font-normal tracking-widest text-center"
               />
             </div>
 
@@ -1839,7 +1840,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                       if (errorMsg) clearFeedback();
                     }}
                     placeholder="Min 6 chars"
-                    className="w-full h-[36px] pl-2.5 pr-8 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#18753C] focus:ring-1 focus:ring-[#18753C]/20 transition-all font-normal"
+                    className="w-full h-[36px] pl-2.5 pr-8 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-brand-700 focus:ring-1 focus:ring-brand-700/20 transition-all font-normal"
                   />
                   <button
                     type="button"
@@ -1847,7 +1848,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                     aria-label={showNewPassword ? 'Hide password' : 'Show password'}
                     className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
                   >
-                    <i className={`fa-solid ${showNewPassword ? 'fa-eye-slash' : 'fa-eye'} text-xs`}></i>
+                    <Icon name={`fa-solid ${showNewPassword ? 'fa-eye-slash' : 'fa-eye'} text-xs`} />
                   </button>
                 </div>
               </div>
@@ -1869,7 +1870,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                       if (errorMsg) clearFeedback();
                     }}
                     placeholder="Re-enter password"
-                    className="w-full h-[36px] pl-2.5 pr-8 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#18753C] focus:ring-1 focus:ring-[#18753C]/20 transition-all font-normal"
+                    className="w-full h-[36px] pl-2.5 pr-8 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-brand-700 focus:ring-1 focus:ring-brand-700/20 transition-all font-normal"
                   />
                   <button
                     type="button"
@@ -1877,7 +1878,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                     aria-label={showConfirmNewPassword ? 'Hide password' : 'Show password'}
                     className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
                   >
-                    <i className={`fa-solid ${showConfirmNewPassword ? 'fa-eye-slash' : 'fa-eye'} text-xs`}></i>
+                    <Icon name={`fa-solid ${showConfirmNewPassword ? 'fa-eye-slash' : 'fa-eye'} text-xs`} />
                   </button>
                 </div>
               </div>
@@ -1886,11 +1887,11 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
             <button
               type="submit"
               disabled={loading}
-              className="w-full h-[38px] bg-[#18753C] hover:bg-[#135d30] text-white font-semibold text-xs rounded-lg shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 mt-1"
+              className="w-full h-[38px] bg-brand-700 hover:bg-brand-800 text-white font-semibold text-xs rounded-lg shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 mt-1"
             >
               {loading ? (
                 <>
-                  <i className="fa-solid fa-circle-notch fa-spin text-xs"></i>
+                  <Icon name="circle-notch" className="animate-spin text-xs" />
                   <span>Updating password...</span>
                 </>
               ) : (
@@ -1902,7 +1903,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
               <button
                 type="button"
                 onClick={() => switchMode('login')}
-                className="text-xs font-semibold text-slate-600 hover:text-[#18753C] cursor-pointer"
+                className="text-xs font-semibold text-slate-600 hover:text-brand-700 cursor-pointer"
               >
                 ← Back to log in
               </button>
@@ -1930,7 +1931,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                     className="w-full h-[36px] bg-white hover:bg-slate-50 border border-slate-200 rounded-lg font-semibold text-slate-700 text-xs flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-60"
                   >
                     {googleLoading ? (
-                      <i className="fa-solid fa-circle-notch fa-spin text-slate-400 text-xs"></i>
+                      <Icon name="circle-notch" className="animate-spin text-slate-400 text-xs" />
                     ) : (
                       <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24">
                         <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -1960,7 +1961,7 @@ export default function LoginPage({ onLoginSuccess, onNavigate, onContinueGuest,
                 onClick={handleClose}
                 className="w-full h-8 bg-slate-50 hover:bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-200/80 rounded-lg font-medium text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-2xs"
               >
-                <i className="fa-regular fa-compass text-slate-400 text-xs"></i>
+                <Icon name="compass" className="text-slate-400 text-xs" />
                 <span>Continue as Guest</span>
               </button>
             </div>

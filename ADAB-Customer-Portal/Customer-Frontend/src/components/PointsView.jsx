@@ -1,6 +1,7 @@
 import { useCallback, useState, useEffect } from 'react';
 import { RewardAPI } from '../services/api';
 
+import Icon from './ui/Icon';
 /**
  * Reward Points & Ledger View (sec-points)
  * Features:
@@ -162,14 +163,17 @@ export default function PointsView({
       {/* 1. Header & Navigation */}
       <div className="bg-white rounded-2xl p-4 sm:p-5 border border-gray-100 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <button
-            type="button"
-            onClick={onBack || (() => onNavigate && onNavigate('account'))}
-            className="w-9 h-9 rounded-xl bg-gray-50 hover:bg-gray-100 text-gray-700 flex items-center justify-center transition cursor-pointer border border-gray-200 shrink-0"
-            title="Back to Account"
-          >
-            <i className="fa-solid fa-arrow-left text-xs"></i>
-          </button>
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="w-9 h-9 rounded-xl bg-gray-50 hover:bg-gray-100 text-gray-700 flex items-center justify-center transition cursor-pointer border border-gray-200 shrink-0"
+              title="Back to Account"
+              aria-label="Back to Account"
+            >
+              <Icon name="arrow-left" className="text-xs" />
+            </button>
+          )}
           <div className="min-w-0">
             <h2 className="text-base sm:text-lg font-extrabold text-gray-900 tracking-tight truncate">
               Reward Points &amp; Loyalty Ledger
@@ -188,7 +192,7 @@ export default function PointsView({
             className="px-3 py-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-xs font-bold text-gray-700 transition cursor-pointer inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
             title="Refresh points & ledger"
           >
-            <i className={`fa-solid fa-arrows-rotate text-xs ${loading ? 'animate-spin text-emerald-700' : 'text-gray-500'}`}></i>
+            <Icon name={`fa-solid fa-arrows-rotate text-xs ${loading ? 'animate-spin text-emerald-700' : 'text-gray-500'}`} />
             <span className="hidden sm:inline">Refresh</span>
           </button>
           <button
@@ -196,7 +200,7 @@ export default function PointsView({
             onClick={() => onNavigate && onNavigate('stores')}
             className="green-btn !w-full sm:!w-auto !py-2 !px-4 text-xs font-bold shrink-0 inline-flex items-center justify-center"
           >
-            <i className="fa-solid fa-bag-shopping mr-1.5"></i>
+            <Icon name="bag-shopping" className="mr-1.5" />
             <span>Shop &amp; Earn</span>
           </button>
         </div>
@@ -222,7 +226,7 @@ export default function PointsView({
             <div className="flex items-center justify-between gap-2 relative z-10">
               <div className="flex items-center gap-2">
                 <span className="bg-black/25 backdrop-blur-md text-amber-100 text-[11px] font-extrabold uppercase px-3 py-1 rounded-full border border-white/20 flex items-center gap-1.5 shadow-sm">
-                  <i className="fa-solid fa-crown text-amber-200"></i>
+                  <Icon name="crown" className="text-amber-200" />
                   <span>{`${currentTier} TIER · ${multiplier}`}</span>
                 </span>
               </div>
@@ -251,7 +255,7 @@ export default function PointsView({
             <div className="pt-2 border-t border-white/20 relative z-10 space-y-1.5">
               <div className="flex justify-between items-center gap-2 text-xs">
                 <span className="text-white/90 font-bold flex items-center gap-1.5 shrink-0">
-                  <i className="fa-solid fa-gem text-xs text-amber-200"></i>
+                  <Icon name="gem" className="text-xs text-amber-200" />
                   <span>Tier Progress</span>
                 </span>
                 <span className="font-extrabold text-amber-100 text-right">{nextTier.label}</span>
@@ -294,7 +298,7 @@ export default function PointsView({
           <div className="bg-white rounded-2xl p-4 sm:p-5 border border-gray-100 shadow-xs space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="font-extrabold text-sm text-gray-900 flex items-center gap-2">
-                <i className="fa-solid fa-award text-amber-500"></i>
+                <Icon name="award" className="text-amber-500" />
                 <span>Loyalty Tiers &amp; Perks</span>
               </h3>
               <span className="text-[11px] font-bold text-gray-500">
@@ -350,7 +354,7 @@ export default function PointsView({
               <div>
                 <div className="flex items-center gap-2">
                   <h3 className="font-extrabold text-sm sm:text-base text-gray-900 flex items-center gap-2">
-                    <i className="fa-solid fa-clock-rotate-left text-amber-500"></i>
+                    <Icon name="clock-rotate-left" className="text-amber-500" />
                     <span>Points Activity Ledger</span>
                   </h3>
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-gray-100 text-gray-600">
@@ -377,7 +381,7 @@ export default function PointsView({
                     onClick={() => setActiveFilter(f.id)}
                     className={`px-3 py-1.5 rounded-lg font-bold transition whitespace-nowrap cursor-pointer ${
                       activeFilter === f.id
-                        ? 'bg-[#18753C] text-white shadow-xs'
+                        ? 'bg-brand-700 text-white shadow-xs'
                         : 'bg-gray-100 text-gray-600 hover:text-gray-900'
                     }`}
                   >
@@ -390,7 +394,7 @@ export default function PointsView({
             {/* Loading Spinner */}
             {loading && (
               <div className="py-12 text-center text-gray-400 space-y-2">
-                <i className="fa-solid fa-spinner fa-spin text-xl text-amber-500"></i>
+                <Icon name="spinner" className="animate-spin text-xl text-amber-500" />
                 <p className="text-xs">Updating points ledger...</p>
               </div>
             )}
@@ -399,7 +403,7 @@ export default function PointsView({
             {!loading && ledger.length === 0 ? (
               <div className="py-10 text-center space-y-2.5">
                 <div className="w-12 h-12 bg-amber-50 text-amber-600 rounded-full flex items-center justify-center text-lg mx-auto">
-                  <i className="fa-solid fa-receipt"></i>
+                  <Icon name="receipt" />
                 </div>
                 <div className="font-bold text-sm text-gray-800">No ledger transactions yet</div>
                 <p className="text-xs text-gray-500 max-w-sm mx-auto">
@@ -426,7 +430,7 @@ export default function PointsView({
                               : 'bg-orange-100 text-orange-600'
                           }`}
                         >
-                          <i className={`fa-solid ${isPositive ? 'fa-arrow-trend-up' : 'fa-tag'}`}></i>
+                          <Icon name={`fa-solid ${isPositive ? 'fa-arrow-trend-up' : 'fa-tag'}`} />
                         </div>
                         <div className="space-y-0.5 min-w-0">
                           <div className="font-bold text-xs sm:text-sm text-gray-900 flex items-center gap-1.5 truncate">
@@ -497,13 +501,13 @@ export default function PointsView({
           {/* 5. How Points Work Guide */}
           <div className="bg-emerald-50/70 border border-emerald-100 rounded-2xl p-4 sm:p-5 text-xs space-y-3">
             <h4 className="font-extrabold text-emerald-950 flex items-center gap-1.5 text-sm">
-              <i className="fa-solid fa-circle-info text-emerald-700"></i>
+              <Icon name="circle-info" className="text-emerald-700" />
               <span>How ADAB Loyalty Points Work</span>
             </h4>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-emerald-900">
               <div className="bg-white/80 rounded-xl p-3 border border-emerald-100 space-y-1">
                 <div className="font-extrabold text-emerald-950 flex items-center gap-1.5">
-                  <i className="fa-solid fa-bag-shopping text-emerald-700 text-[11px]"></i>
+                  <Icon name="bag-shopping" className="text-emerald-700 text-[11px]" />
                   <span>Earn on Every Purchase:</span>
                 </div>
                 <p className="text-[11px] text-emerald-900/90 leading-relaxed">
@@ -513,7 +517,7 @@ export default function PointsView({
 
               <div className="bg-white/80 rounded-xl p-3 border border-emerald-100 space-y-1">
                 <div className="font-extrabold text-emerald-950 flex items-center gap-1.5">
-                  <i className="fa-solid fa-indian-rupee-sign text-amber-600 text-[11px]"></i>
+                  <Icon name="indian-rupee-sign" className="text-amber-600 text-[11px]" />
                   <span>Direct Value:</span>
                 </div>
                 <p className="text-[11px] text-emerald-900/90 leading-relaxed">
@@ -523,7 +527,7 @@ export default function PointsView({
 
               <div className="bg-white/80 rounded-xl p-3 border border-emerald-100 space-y-1">
                 <div className="font-extrabold text-emerald-950 flex items-center gap-1.5">
-                  <i className="fa-solid fa-bolt text-emerald-700 text-[11px]"></i>
+                  <Icon name="bolt" className="text-emerald-700 text-[11px]" />
                   <span>Instant Redemption:</span>
                 </div>
                 <p className="text-[11px] text-emerald-900/90 leading-relaxed">
@@ -533,7 +537,7 @@ export default function PointsView({
 
               <div className="bg-white/80 rounded-xl p-3 border border-emerald-100 space-y-1">
                 <div className="font-extrabold text-emerald-950 flex items-center gap-1.5">
-                  <i className="fa-solid fa-crown text-amber-500 text-[11px]"></i>
+                  <Icon name="crown" className="text-amber-500 text-[11px]" />
                   <span>Tier Progression:</span>
                 </div>
                 <p className="text-[11px] text-emerald-900/90 leading-relaxed">

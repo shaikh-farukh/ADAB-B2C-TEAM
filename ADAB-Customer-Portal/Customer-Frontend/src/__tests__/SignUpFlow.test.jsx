@@ -21,8 +21,8 @@ describe('3-Step Sign Up Flow Component', () => {
       <LoginPage onLoginSuccess={() => {}} onNavigate={() => {}} />
     );
 
-    expect(html).toContain('fa-eye');
-    expect(html).toContain('#18753C'); // Brand Green
+    expect(html).toContain('lucide-eye');
+    expect(html).toContain('brand-700'); // Brand Green token
     expect(html).toContain('ADAB');
   });
 });

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { CartAPI, CustomerAPI } from '../services/api';
 
+import Icon from './ui/Icon';
 /**
  * Shopping Cart Screen (sec-cart) Component
  * Matches project arch/unified-customer-portal-demo.html
@@ -243,12 +244,12 @@ export default function CartView({
   };
 
   const getStoreColor = (name) => {
-    if (!name) return '#059669';
+    if (!name) return '#15803D';
     let hash = 0;
     for (let i = 0; i < name.length; i++) {
       hash = name.charCodeAt(i) + ((hash << 5) - hash);
     }
-    const colors = ['#059669', '#2563EB', '#D97706', '#7C3AED', '#DC2626', '#0D9488'];
+    const colors = ['#15803D', '#2563EB', '#D97706', '#7C3AED', '#DC2626', '#0D9488'];
     return colors[Math.abs(hash) % colors.length];
   };
 
@@ -429,7 +430,7 @@ export default function CartView({
       <section id="sec-cart" className="pt-2 pb-2 sm:pb-3">
         <div id="cartEmpty" className="text-center py-16 bg-white rounded-3xl border border-gray-100 p-6 shadow-sm">
           <div className="w-20 h-20 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center text-4xl mx-auto mb-4 animate-bounce">
-            <i className="fa-solid fa-basket-shopping"></i>
+            <Icon name="basket-shopping" />
           </div>
           <div className="font-extrabold text-xl text-gray-900">Your basket is empty</div>
           <p className="text-xs text-gray-500 mt-1.5 max-w-xs mx-auto">
@@ -440,7 +441,7 @@ export default function CartView({
             onClick={onStartShopping}
             className="green-btn mt-6 max-w-xs mx-auto text-sm py-3.5 flex items-center justify-center gap-2 cursor-pointer"
           >
-            <i className="fa-solid fa-compass mr-1"></i>
+            <Icon name="compass" className="mr-1" />
             <span>Start Shopping</span>
           </button>
         </div>
@@ -460,7 +461,7 @@ export default function CartView({
           <div className="flex items-center justify-between gap-3 bg-gradient-to-r from-emerald-50 to-teal-50 rounded-2xl p-3.5 border border-emerald-200/70 text-xs shadow-sm">
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-black shrink-0 shadow-sm">
-                <i className="fa-solid fa-shield-halved text-sm"></i>
+                <Icon name="shield-halved" className="text-sm" />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="font-bold text-emerald-950 flex items-center gap-1.5">
@@ -480,7 +481,7 @@ export default function CartView({
               className="text-xs font-bold text-red-600 hover:text-red-700 bg-white hover:bg-red-50 border border-red-200 px-3 py-1.5 rounded-xl shadow-2xs transition flex items-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50"
               title="Clear all items from your basket"
             >
-              <i className="fa-regular fa-trash-can text-[11px]"></i>
+              <Icon name="trash-can" className="text-[11px]" />
               <span className="hidden sm:inline">Clear Basket</span>
             </button>
           </div>
@@ -490,7 +491,7 @@ export default function CartView({
             <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fadeIn">
               <div className="bg-white rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl border border-gray-100 animate-scaleUp">
                 <div className="w-14 h-14 rounded-2xl bg-red-100 text-red-600 flex items-center justify-center text-2xl mx-auto shadow-sm">
-                  <i className="fa-solid fa-trash-can"></i>
+                  <Icon name="trash-can" />
                 </div>
                 <div className="text-center">
                   <h3 className="font-black text-gray-900 text-base">Clear your entire basket?</h3>
@@ -516,7 +517,7 @@ export default function CartView({
                   >
                     {isClearing ? (
                       <>
-                        <i className="fa-solid fa-circle-notch fa-spin"></i>
+                        <Icon name="circle-notch" className="animate-spin" />
                         <span>Clearing...</span>
                       </>
                     ) : (
@@ -537,7 +538,7 @@ export default function CartView({
               <div className="flex items-center justify-between pb-2 border-b border-red-200">
                 <div className="flex items-center gap-2">
                   <div className="w-8 h-8 rounded-xl bg-red-600 text-white flex items-center justify-center font-black shrink-0 text-sm shadow-xs">
-                    <i className="fa-solid fa-triangle-exclamation"></i>
+                    <Icon name="triangle-exclamation" />
                   </div>
                   <div>
                     <div className="font-black text-sm text-red-950">
@@ -602,7 +603,7 @@ export default function CartView({
               </div>
 
               <div className="text-[11px] text-red-800 font-medium bg-red-100/60 p-2.5 rounded-xl flex items-center gap-2">
-                <i className="fa-solid fa-circle-info text-red-600 shrink-0"></i>
+                <Icon name="circle-info" className="text-red-600 shrink-0" />
                 <span>We've automatically synchronized your basket. Please adjust quantities or remove unavailable items to proceed.</span>
               </div>
             </div>
@@ -698,14 +699,14 @@ export default function CartView({
 
                             {item.effective_stock !== undefined && item.effective_stock !== null && item.effective_stock <= 3 && item.effective_stock > 0 && (
                               <div className="text-[10px] text-amber-600 font-bold flex items-center gap-1 mt-0.5">
-                                <i className="fa-solid fa-triangle-exclamation"></i>
+                                <Icon name="triangle-exclamation" />
                                 <span>Only {item.effective_stock} left in stock</span>
                               </div>
                             )}
 
                             {item.effective_stock !== undefined && item.effective_stock === 0 && (
                               <div className="text-[10px] text-red-600 font-bold flex items-center gap-1 mt-0.5">
-                                <i className="fa-solid fa-circle-xmark"></i>
+                                <Icon name="circle-xmark" />
                                 <span>Out of stock</span>
                               </div>
                             )}
@@ -713,10 +714,10 @@ export default function CartView({
                             {(item.delivery_estimate || item.return_policy) && (
                               <div className="text-[10px] text-gray-500 font-medium flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1">
                                 {item.delivery_estimate && (
-                                    <span className="flex items-center gap-1"><i className="fa-solid fa-truck text-blue-500"></i> {item.delivery_estimate}</span>
+                                    <span className="flex items-center gap-1"><Icon name="truck" className="text-blue-500" /> {item.delivery_estimate}</span>
                                 )}
                                 {item.return_policy && (
-                                    <span className="flex items-center gap-1"><i className="fa-solid fa-arrow-rotate-left text-green-500"></i> {item.return_policy}</span>
+                                    <span className="flex items-center gap-1"><Icon name="arrow-rotate-left" className="text-green-500" /> {item.return_policy}</span>
                                 )}
                               </div>
                             )}
@@ -725,18 +726,18 @@ export default function CartView({
                               <div className="mt-1">
                                 {(matchedIssue.issue === 'OUT_OF_STOCK' || matchedIssue.type === 'OUT_OF_STOCK') && (
                                   <span className="inline-flex items-center gap-1 text-[10px] font-black bg-red-100 text-red-700 px-2 py-0.5 rounded-md border border-red-200">
-                                    <i className="fa-solid fa-circle-xmark text-[9px]"></i> OUT OF STOCK
+                                    <Icon name="circle-xmark" className="text-[9px]" /> OUT OF STOCK
                                   </span>
                                 )}
                                 {(matchedIssue.issue === 'INSUFFICIENT_STOCK' || matchedIssue.type === 'INSUFFICIENT_STOCK') && (
                                   <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-md border border-amber-200">
-                                    <i className="fa-solid fa-triangle-exclamation text-[9px]"></i>
+                                    <Icon name="triangle-exclamation" className="text-[9px]" />
                                     {`Only ${matchedIssue.available_stock || matchedIssue.available_quantity} available`}
                                   </span>
                                 )}
                                 {(matchedIssue.issue === 'PRICE_CHANGED' || matchedIssue.type === 'PRICE_CHANGED') && (
                                   <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-blue-100 text-blue-800 px-2 py-0.5 rounded-md border border-blue-200">
-                                    <i className="fa-solid fa-circle-info text-[9px]"></i>
+                                    <Icon name="circle-info" className="text-[9px]" />
                                     {`Price updated to ₹${matchedIssue.current_price || matchedIssue.new_price}`}
                                   </span>
                                 )}
@@ -754,7 +755,7 @@ export default function CartView({
                               className="hover:scale-110 active:scale-90 transition-transform disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                             >
                               {itemQuantity === 1 ? (
-                                <i className="fa-solid fa-trash text-[11px] text-red-200 hover:text-red-100"></i>
+                                <Icon name="trash" className="text-[11px] text-red-200 hover:text-red-100" />
                               ) : (
                                 '−'
                               )}
@@ -762,7 +763,7 @@ export default function CartView({
 
                             <span className="min-w-[18px] text-center font-extrabold select-none">
                               {isUpdating ? (
-                                <i className="fa-solid fa-circle-notch fa-spin text-xs"></i>
+                                <Icon name="circle-notch" className="animate-spin text-xs" />
                               ) : (
                                 itemQuantity
                               )}
@@ -803,7 +804,7 @@ export default function CartView({
             <div className="flex items-center justify-between pb-3 border-b border-gray-100">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-black shrink-0 text-sm shadow-xs">
-                  <i className="fa-solid fa-truck-ramp-box"></i>
+                  <Icon name="truck-ramp-box" />
                 </div>
                 <div>
                   <div className="font-extrabold text-xs sm:text-sm text-gray-900">
@@ -824,7 +825,7 @@ export default function CartView({
             {selectedAddress && (
               <div id="cartAddressPreview" className="bg-gray-50/90 rounded-2xl p-3.5 border border-gray-200/80 flex gap-2.5 sm:gap-3 items-center shadow-2xs relative">
                 <div className="w-10 h-10 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center shrink-0 text-base shadow-2xs">
-                  <i className="fa-solid fa-location-dot"></i>
+                  <Icon name="location-dot" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
@@ -833,7 +834,7 @@ export default function CartView({
                     </span>
                     {selectedAddress.is_verified && (
                       <span className="text-[9px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.2 rounded-full border border-emerald-200">
-                        <i className="fa-solid fa-check text-[8px] mr-0.5"></i> Verified
+                        <Icon name="check" className="text-[8px] mr-0.5" /> Verified
                       </span>
                     )}
                     {selectedAddress.pincode && (
@@ -910,7 +911,7 @@ export default function CartView({
                         <div className="text-[11px] text-gray-500 truncate">{addr.full_address}</div>
                       </div>
                       {selectedAddress.id === addr.id && (
-                        <i className="fa-solid fa-circle-check text-emerald-600 text-sm shrink-0"></i>
+                        <Icon name="circle-check" className="text-emerald-600 text-sm shrink-0" />
                       )}
                     </button>
                   ))}
@@ -968,7 +969,7 @@ export default function CartView({
               <div className="bg-emerald-50/50 rounded-2xl p-3 border border-emerald-200/80 text-xs space-y-2 animate-fadeIn">
                 <div className="flex items-center justify-between font-extrabold text-emerald-950">
                   <span className="flex items-center gap-1.5">
-                    <i className="fa-solid fa-circle-check text-emerald-600"></i>
+                    <Icon name="circle-check" className="text-emerald-600" />
                     <span>PIN {deliveryEstimateData.pincode}: Serviceable</span>
                   </span>
                   <span className="text-emerald-800 bg-emerald-100/90 px-2.5 py-0.5 rounded-full text-xs font-black border border-emerald-200">
@@ -992,7 +993,7 @@ export default function CartView({
               <div className="bg-emerald-50/40 rounded-2xl p-3 border border-emerald-200/60 text-xs space-y-2 animate-fadeIn">
                 <div className="flex items-center justify-between font-extrabold text-emerald-950">
                   <span className="flex items-center gap-1.5">
-                    <i className="fa-solid fa-circle-check text-emerald-600"></i>
+                    <Icon name="circle-check" className="text-emerald-600" />
                     <span>PIN {estimatePincode || selectedAddress?.pincode || 'Enter PIN'}: Serviceable</span>
                   </span>
                   <span className="text-emerald-800 bg-emerald-100/90 px-2.5 py-0.5 rounded-full text-xs font-black border border-emerald-200">
@@ -1030,7 +1031,7 @@ export default function CartView({
                   onClick={() => setShowCustomPinInput(true)}
                   className="text-emerald-700 hover:text-emerald-800 font-semibold hover:underline inline-flex items-center gap-1 cursor-pointer"
                 >
-                  <i className="fa-solid fa-location-crosshairs text-[10px]"></i>
+                  <Icon name="location-crosshairs" className="text-[10px]" />
                   <span>Check another PIN?</span>
                 </button>
               </div>
@@ -1055,7 +1056,7 @@ export default function CartView({
                 </div>
                 <form onSubmit={handleEstimateDelivery} className="flex items-center gap-2">
                   <div className="relative flex-1 min-w-0">
-                    <i className="fa-solid fa-location-crosshairs absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
+                    <Icon name="location-crosshairs" className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs" />
                     <input
                       type="text"
                       id="estimatePincodeInput"
@@ -1077,7 +1078,7 @@ export default function CartView({
                     className="green-btn !w-auto !py-2 !px-4 !text-xs shrink-0 cursor-pointer disabled:opacity-50"
                   >
                     {isEstimatingDelivery ? (
-                      <i className="fa-solid fa-circle-notch fa-spin"></i>
+                      <Icon name="circle-notch" className="animate-spin" />
                     ) : (
                       <span>Check</span>
                     )}
@@ -1085,7 +1086,7 @@ export default function CartView({
                 </form>
                 {estimateError && (
                   <div className="text-[11px] text-red-600 font-semibold flex items-center gap-1.5 mt-1.5">
-                    <i className="fa-solid fa-circle-exclamation"></i>
+                    <Icon name="circle-exclamation" />
                     <span>{estimateError}</span>
                   </div>
                 )}
@@ -1096,17 +1097,17 @@ export default function CartView({
           {/* Trust Reassurance Strip */}
           <div className="grid grid-cols-3 gap-2 py-2 text-center text-gray-500">
             <div className="p-2 bg-gray-50/70 rounded-xl border border-gray-100 flex flex-col items-center">
-              <i className="fa-solid fa-shield-halved text-emerald-600 text-base mb-1"></i>
+              <Icon name="shield-halved" className="text-emerald-600 text-base mb-1" />
               <span className="text-[11px] font-bold text-gray-800">100% Genuine</span>
               <span className="text-[9px] text-gray-400">Direct local stores</span>
             </div>
             <div className="p-2 bg-gray-50/70 rounded-xl border border-gray-100 flex flex-col items-center">
-              <i className="fa-solid fa-truck-fast text-blue-600 text-base mb-1"></i>
+              <Icon name="truck-fast" className="text-blue-600 text-base mb-1" />
               <span className="text-[11px] font-bold text-gray-800">Fast Dispatch</span>
               <span className="text-[9px] text-gray-400">Express available</span>
             </div>
             <div className="p-2 bg-gray-50/70 rounded-xl border border-gray-100 flex flex-col items-center">
-              <i className="fa-solid fa-arrow-rotate-left text-purple-600 text-base mb-1"></i>
+              <Icon name="arrow-rotate-left" className="text-purple-600 text-base mb-1" />
               <span className="text-[11px] font-bold text-gray-800">Easy Returns</span>
               <span className="text-[9px] text-gray-400">7-day doorstep return</span>
             </div>
@@ -1163,7 +1164,7 @@ export default function CartView({
             {discountAmount > 0 && (
               <div className="bill-row flex items-center justify-between" id="cartDiscountRow">
                 <span className="flex items-center gap-1.5 text-emerald-700 font-bold">
-                  <i className="fa-solid fa-ticket text-xs"></i>
+                  <Icon name="ticket" className="text-xs" />
                   <span>{`Coupon Savings ${appliedCoupon ? `(${appliedCoupon})` : ''}`}</span>
                 </span>
                 <div className="flex items-center gap-2">
@@ -1197,7 +1198,7 @@ export default function CartView({
             {/* Estimated Reward Points strip inside summary card */}
             <div className="pt-2 border-t border-gray-100 flex items-center justify-between text-[11px] text-amber-800 font-bold bg-amber-50/70 -mx-5 px-5 py-2.5">
               <span className="flex items-center gap-1.5">
-                <i className="fa-solid fa-coins text-amber-500"></i>
+                <Icon name="coins" className="text-amber-500" />
                 <span>ADAB Points Earned</span>
               </span>
               <span className="bg-amber-100/80 text-amber-900 px-2 py-0.5 rounded-full font-black">
@@ -1209,7 +1210,7 @@ export default function CartView({
             {freeDeliveryShortfall > 0 ? (
               <div className="bg-emerald-50/70 border border-emerald-200/60 rounded-2xl p-2.5 flex items-center justify-between text-xs text-emerald-900 shadow-2xs">
                 <div className="flex items-center gap-2">
-                  <i className="fa-solid fa-truck-fast text-emerald-600 text-sm"></i>
+                  <Icon name="truck-fast" className="text-emerald-600 text-sm" />
                   <div>
                     <span>{`Add `}<b>{`₹${freeDeliveryShortfall}`}</b>{` for `}</span>
                     <span className="font-extrabold text-emerald-700 bg-emerald-100 px-1 py-0.2 rounded">FREE Delivery</span>
@@ -1224,7 +1225,7 @@ export default function CartView({
               </div>
             ) : (
               <div className="bg-emerald-50 border border-emerald-200/80 rounded-2xl p-2 text-xs text-emerald-800 font-bold flex items-center gap-2 shadow-2xs">
-                <i className="fa-solid fa-circle-check text-emerald-600 text-sm"></i>
+                <Icon name="circle-check" className="text-emerald-600 text-sm" />
                 <span>🎉 You've unlocked FREE Delivery!</span>
               </div>
             )}
@@ -1233,7 +1234,7 @@ export default function CartView({
             {checkoutAuthError && (
               <div className="bg-rose-50 border border-rose-200 text-rose-700 rounded-xl px-3 py-2 text-xs font-semibold flex items-center justify-between animate-fadeIn">
                 <div className="flex items-center gap-1.5">
-                  <i className="fa-solid fa-circle-exclamation text-rose-500 text-sm shrink-0"></i>
+                  <Icon name="circle-exclamation" className="text-rose-500 text-sm shrink-0" />
                   <span className="leading-tight">{checkoutAuthError}</span>
                 </div>
                 {!isLoggedIn && (
@@ -1260,24 +1261,24 @@ export default function CartView({
             >
               {isValidating ? (
                 <>
-                  <i className="fa-solid fa-circle-notch fa-spin"></i>
+                  <Icon name="circle-notch" className="animate-spin" />
                   <span>Validating Stock & Prices...</span>
                 </>
               ) : hasOutOfStockIssue ? (
                 <>
-                  <i className="fa-solid fa-triangle-exclamation"></i>
+                  <Icon name="triangle-exclamation" />
                   <span>Remove Out-of-Stock Items to Checkout</span>
                 </>
               ) : !isLoggedIn && !selectedDeliveryAddress ? (
                 <>
-                  <i className="fa-solid fa-lock text-emerald-200"></i>
+                  <Icon name="lock" className="text-emerald-200" />
                   <span>Log In to Proceed</span>
-                  <i className="fa-solid fa-arrow-right"></i>
+                  <Icon name="arrow-right" />
                 </>
               ) : (
                 <>
                   <span>Proceed to Checkout</span>
-                  <i className="fa-solid fa-arrow-right"></i>
+                  <Icon name="arrow-right" />
                 </>
               )}
             </button>
@@ -1290,7 +1291,7 @@ export default function CartView({
               <div className="bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50 border border-emerald-300 rounded-2xl p-4 shadow-sm flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-black text-lg shrink-0 shadow-sm">
-                    <i className="fa-solid fa-circle-check"></i>
+                    <Icon name="circle-check" />
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
@@ -1313,7 +1314,7 @@ export default function CartView({
                   className="text-xs font-bold text-red-600 hover:text-red-700 bg-white hover:bg-red-50 border border-red-200 px-3 py-1.5 rounded-xl shadow-2xs transition flex items-center gap-1.5 shrink-0 cursor-pointer"
                   title="Remove coupon"
                 >
-                  <i className="fa-solid fa-trash-can text-[11px]"></i>
+                  <Icon name="trash-can" className="text-[11px]" />
                   <span>Remove</span>
                 </button>
               </div>
@@ -1321,12 +1322,12 @@ export default function CartView({
               /* Case B: Coupon Input Field and Apply Button */
               <div className="bg-white rounded-3xl p-4 border border-gray-100 shadow-sm space-y-2">
                 <div className="font-extrabold text-xs text-gray-800 flex items-center gap-1.5">
-                  <i className="fa-solid fa-tags text-brand-coral"></i>
+                  <Icon name="tags" className="text-brand-coral" />
                   <span>Coupons & Bank Offers</span>
                 </div>
                 <form onSubmit={handleApplyCoupon} className="flex gap-2">
                   <div className="relative flex-1">
-                    <i className="fa-solid fa-ticket absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
+                    <Icon name="ticket" className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs" />
                     <input
                       type="text"
                       id="couponInput"
@@ -1362,7 +1363,7 @@ export default function CartView({
                   >
                     {applyingCoupon ? (
                       <>
-                        <i className="fa-solid fa-circle-notch fa-spin"></i>
+                        <Icon name="circle-notch" className="animate-spin" />
                         <span>Applying</span>
                       </>
                     ) : (
@@ -1378,7 +1379,7 @@ export default function CartView({
                     className="bg-red-50 border border-red-200/90 rounded-2xl p-2.5 text-xs text-red-800 shadow-2xs flex items-start justify-between gap-2 animate-shake"
                   >
                     <div className="flex items-start gap-1.5 min-w-0">
-                      <i className="fa-solid fa-circle-exclamation text-red-500 text-xs mt-0.5 shrink-0"></i>
+                      <Icon name="circle-exclamation" className="text-red-500 text-xs mt-0.5 shrink-0" />
                       <div className="min-w-0">
                         <div className="font-extrabold text-red-900 text-[11px]">
                           {couponError.title || 'Could Not Apply Coupon'}
@@ -1388,7 +1389,7 @@ export default function CartView({
                         </div>
                         {couponError.shortfall > 0 && (
                           <div className="mt-0.5 text-[10px] text-amber-800 font-bold flex items-center gap-1">
-                            <i className="fa-solid fa-cart-plus text-[9px]"></i>
+                            <Icon name="cart-plus" className="text-[9px]" />
                             <span>{`Add ₹${couponError.shortfall} more to cart to use this code.`}</span>
                           </div>
                         )}
@@ -1409,7 +1410,7 @@ export default function CartView({
                 {couponSuccessMessage && !couponError && (
                   <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-2 text-xs text-emerald-800 font-bold flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5">
-                      <i className="fa-solid fa-circle-check text-emerald-600 text-xs"></i>
+                      <Icon name="circle-check" className="text-emerald-600 text-xs" />
                       <span>{couponSuccessMessage}</span>
                     </div>
                     <button
@@ -1430,10 +1431,10 @@ export default function CartView({
                     className="w-full text-left py-2 px-3 rounded-xl bg-gray-50 hover:bg-gray-100 border border-gray-200/80 flex items-center justify-between text-xs font-bold text-gray-700 transition cursor-pointer"
                   >
                     <div className="flex items-center gap-2">
-                      <i className="fa-solid fa-gift text-brand-coral"></i>
+                      <Icon name="gift" className="text-brand-coral" />
                       <span>Available Offers & Coupons ({availableCoupons.length})</span>
                     </div>
-                    <i className={`fa-solid fa-chevron-${showCouponsList ? 'up' : 'down'} text-[10px] text-gray-400`}></i>
+                    <Icon name={`fa-solid fa-chevron-${showCouponsList ? 'up' : 'down'} text-[10px] text-gray-400`} />
                   </button>
 
                   {showCouponsList && (

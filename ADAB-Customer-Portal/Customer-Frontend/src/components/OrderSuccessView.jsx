@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { OrderAPI } from '../services/api';
 
+import Icon from './ui/Icon';
 /**
  * Order Success Screen Component (sec-order-success)
  * Displays authoritative order reference, delivery address with geocoded coordinates,
@@ -293,7 +294,7 @@ export default function OrderSuccessView({
             <div className="bg-white rounded-3xl p-5 border border-gray-100 shadow-sm space-y-3">
               <div className="font-extrabold text-sm text-gray-900 flex items-center justify-between pb-2 border-b border-gray-100">
                 <div className="flex items-center gap-1.5">
-                  <i className="fa-solid fa-bolt text-amber-500"></i>
+                  <Icon name="bolt" className="text-amber-500" />
                   <span>Quick Actions</span>
                 </div>
                 <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">
@@ -402,7 +403,7 @@ export default function OrderSuccessView({
             {/* Need Help Assistance Card */}
             <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-100 text-xs text-emerald-950 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <i className="fa-solid fa-headset text-emerald-700 text-sm"></i>
+                <Icon name="headset" className="text-emerald-700 text-sm" />
                 <span className="font-semibold">Need help with this order?</span>
               </div>
               <span className="text-[11px] font-bold text-emerald-700">24/7 Support</span>

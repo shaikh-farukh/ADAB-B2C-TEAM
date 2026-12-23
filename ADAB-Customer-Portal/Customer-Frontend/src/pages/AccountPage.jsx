@@ -5,6 +5,7 @@ import { RewardAPI, AuthAPI, CustomerAPI, PaymentAPI } from '../services/api';
 import { lookupPincode, getOfflinePincodeHint } from '../utils/pincode';
 import AccountSidebar from '../components/AccountSidebar';
 
+import Icon from '../components/ui/Icon';
 let accountDataCache = null;
 
 const PRESET_AVATARS = [
@@ -974,7 +975,7 @@ export default function AccountPage({
     return (
       <div className="w-full max-w-lg mx-auto my-16 bg-white rounded-3xl border border-red-100 p-8 text-center shadow-sm">
         <div className="w-14 h-14 bg-red-50 text-red-500 rounded-2xl flex items-center justify-center mx-auto mb-4">
-          <i className="fa-solid fa-triangle-exclamation text-2xl"></i>
+          <Icon name="triangle-exclamation" className="text-2xl" />
         </div>
         <h3 className="font-extrabold text-gray-900 text-lg mb-1">Failed to Load Account</h3>
         <p className="text-xs text-gray-500 mb-6 leading-relaxed">{error || 'Unable to load account details. Please check your connection and retry.'}</p>
@@ -982,9 +983,9 @@ export default function AccountPage({
           type="button"
           disabled={loading}
           onClick={() => fetchData(true)}
-          className="px-6 py-3 bg-[#18753C] hover:bg-[#156030] text-white rounded-xl text-xs font-bold transition-all shadow-sm inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          className="px-6 py-3 bg-brand-700 hover:bg-brand-800 text-white rounded-xl text-xs font-bold transition-all shadow-sm inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          <i className={`fa-solid fa-rotate-right ${loading ? 'animate-spin' : ''}`}></i>
+          <Icon name={`fa-solid fa-rotate-right ${loading ? 'animate-spin' : ''}`} />
           Retry Account Details
         </button>
       </div>
@@ -1070,7 +1071,7 @@ export default function AccountPage({
         badge: `₹${Number(displayWallet).toLocaleString('en-IN')}`,
         badgeColor: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
         icon: 'fa-wallet',
-        iconColor: 'text-[#18753C]',
+        iconColor: 'text-brand-700',
         iconBg: 'bg-emerald-50',
         onClick: () => setActiveView('wallet')
       },
@@ -1145,9 +1146,9 @@ export default function AccountPage({
         title: 'Sell on ADAB',
         subtitle: 'Connect your neighbourhood store with 10k+ shoppers',
         badge: 'Merchant Portal',
-        badgeColor: 'bg-[#18753C] text-white',
+        badgeColor: 'bg-brand-700 text-white',
         icon: 'fa-store',
-        iconColor: 'text-[#18753C]',
+        iconColor: 'text-brand-700',
         iconBg: 'bg-emerald-50',
         onClick: () => showToast('Redirecting to ADAB Seller Portal...')
       }
@@ -1159,8 +1160,8 @@ export default function AccountPage({
         {!isLoggedIn && (
           <div className="bg-gradient-to-r from-emerald-50 via-green-50 to-emerald-100/60 border border-emerald-200/80 rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row items-center justify-between gap-3.5 shadow-2xs">
             <div className="flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-xl bg-[#18753C] text-white flex items-center justify-center text-xl shrink-0 shadow-2xs">
-                <i className="fa-solid fa-user-lock"></i>
+              <div className="w-11 h-11 rounded-xl bg-brand-700 text-white flex items-center justify-center text-xl shrink-0 shadow-2xs">
+                <Icon name="user-lock" />
               </div>
               <div>
                 <h3 className="font-extrabold text-gray-900 text-sm sm:text-base">Log in to your ADAB account</h3>
@@ -1172,16 +1173,16 @@ export default function AccountPage({
             <button
               type="button"
               onClick={() => onOpenLogin ? onOpenLogin() : (onNavigate && onNavigate('login'))}
-              className="w-full md:w-auto px-5 py-2.5 bg-[#18753C] hover:bg-[#156030] text-white font-extrabold text-xs rounded-xl shadow-2xs transition-all shrink-0 cursor-pointer flex items-center justify-center gap-2"
+              className="w-full md:w-auto px-5 py-2.5 bg-brand-700 hover:bg-brand-800 text-white font-extrabold text-xs rounded-xl shadow-2xs transition-all shrink-0 cursor-pointer flex items-center justify-center gap-2"
             >
               <span>Login / Register</span>
-              <i className="fa-solid fa-arrow-right text-[10px]"></i>
+              <Icon name="arrow-right" className="text-[10px]" />
             </button>
           </div>
         )}
 
         {/* 2. Executive Hero Welcome Banner */}
-        <div className="bg-gradient-to-br from-[#064E3B] via-[#0E6C3B] to-[#15803D] rounded-2xl sm:rounded-3xl p-5 sm:p-6 text-white shadow-md relative overflow-hidden">
+        <div className="bg-gradient-to-br from-brand-900 via-[#0E6C3B] to-brand-700 rounded-2xl sm:rounded-3xl p-5 sm:p-6 text-white shadow-md relative overflow-hidden">
           {/* Decorative background accents */}
           <div className="absolute top-0 right-0 w-72 h-72 bg-white/5 rounded-full blur-2xl pointer-events-none -mr-16 -mt-16"></div>
           <div className="absolute bottom-0 right-1/4 w-36 h-36 bg-emerald-400/10 rounded-full blur-xl pointer-events-none"></div>
@@ -1209,12 +1210,12 @@ export default function AccountPage({
                   <h2 className="text-xl sm:text-2xl font-black tracking-tight truncate">{displayName}</h2>
                   {effectiveUser?.loyalty_tier && (
                     <span className="bg-white/20 backdrop-blur-md border border-white/30 text-emerald-100 text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase tracking-wider flex items-center gap-1 shadow-2xs">
-                      <i className="fa-solid fa-sparkles text-[8px] text-amber-300"></i>
+                      <Icon name="sparkles" className="text-[8px] text-amber-300" />
                       {effectiveUser.loyalty_tier} MEMBER
                     </span>
                   )}
                   <span className="bg-emerald-500/20 text-emerald-200 text-[10px] font-bold px-2 py-0.5 rounded-full border border-emerald-400/20 hidden sm:inline-flex items-center gap-1">
-                    <i className="fa-solid fa-circle-check text-[9px] text-emerald-300"></i>
+                    <Icon name="circle-check" className="text-[9px] text-emerald-300" />
                     {activeAddress?.city ? `${activeAddress.city} Account` : 'Verified Account'}
                   </span>
                 </div>
@@ -1230,7 +1231,7 @@ export default function AccountPage({
                 onClick={() => setActiveView('profile')}
                 className="bg-white/15 hover:bg-white/25 transition-all text-white text-xs sm:text-sm font-extrabold py-2 px-3.5 rounded-xl border border-white/25 cursor-pointer backdrop-blur-md flex items-center gap-2 shadow-2xs"
               >
-                <i className="fa-solid fa-pen-to-square text-xs"></i>
+                <Icon name="pen-to-square" className="text-xs" />
                 <span>Edit Profile</span>
               </button>
               {isLoggedIn && onLogout && (
@@ -1240,7 +1241,7 @@ export default function AccountPage({
                   className="bg-black/20 hover:bg-black/30 transition-all text-white text-xs sm:text-sm font-bold py-2 px-3.5 rounded-xl border border-white/15 cursor-pointer flex items-center gap-2 shadow-2xs"
                   title="Sign Out"
                 >
-                  <i className="fa-solid fa-arrow-right-from-bracket text-xs"></i>
+                  <Icon name="arrow-right-from-bracket" className="text-xs" />
                   <span className="hidden sm:inline">Sign Out</span>
                 </button>
               )}
@@ -1256,7 +1257,7 @@ export default function AccountPage({
             >
               <div className="flex items-center justify-between">
                 <span className="text-[11px] sm:text-xs text-emerald-100 font-extrabold uppercase tracking-wider">Orders</span>
-                <i className="fa-solid fa-arrow-up-right-from-square text-xs text-emerald-200/80 group-hover:text-white transition-colors"></i>
+                <Icon name="arrow-up-right-from-square" className="text-xs text-emerald-200/80 group-hover:text-white transition-colors" />
               </div>
               <div className="text-2xl sm:text-3xl font-black mt-1">{displayOrders}</div>
               <div className="text-xs text-emerald-200 mt-1 font-medium truncate">
@@ -1271,7 +1272,7 @@ export default function AccountPage({
             >
               <div className="flex items-center justify-between">
                 <span className="text-[11px] sm:text-xs text-emerald-100 font-extrabold uppercase tracking-wider">Reward Points</span>
-                <i className="fa-solid fa-sparkles text-xs text-amber-300"></i>
+                <Icon name="sparkles" className="text-xs text-amber-300" />
               </div>
               <div className="text-2xl sm:text-3xl font-black mt-1">{Number(displayPoints).toLocaleString('en-IN')}</div>
               <div className="text-xs text-emerald-200 mt-1 font-medium truncate">
@@ -1286,7 +1287,7 @@ export default function AccountPage({
             >
               <div className="flex items-center justify-between">
                 <span className="text-[11px] sm:text-xs text-emerald-100 font-extrabold uppercase tracking-wider">ADAB Wallet</span>
-                <i className="fa-solid fa-wallet text-xs text-emerald-200/80 group-hover:text-white transition-colors"></i>
+                <Icon name="wallet" className="text-xs text-emerald-200/80 group-hover:text-white transition-colors" />
               </div>
               <div className="text-2xl sm:text-3xl font-black mt-1">₹{Number(displayWallet).toLocaleString('en-IN')}</div>
               <div className="text-xs text-emerald-200 mt-1 font-medium truncate">
@@ -1301,7 +1302,7 @@ export default function AccountPage({
             >
               <div className="flex items-center justify-between">
                 <span className="text-[11px] sm:text-xs text-emerald-100 font-extrabold uppercase tracking-wider">Alerts</span>
-                <i className="fa-solid fa-bell text-xs text-emerald-200/80 group-hover:text-white transition-colors"></i>
+                <Icon name="bell" className="text-xs text-emerald-200/80 group-hover:text-white transition-colors" />
               </div>
               <div className="text-2xl sm:text-3xl font-black mt-1">{displayUnreadNotifications}</div>
               <div className="text-xs text-emerald-200 mt-1 font-medium truncate">
@@ -1317,15 +1318,15 @@ export default function AccountPage({
             <div
               key={item.id}
               onClick={item.onClick}
-              className="bg-white border border-gray-200/90 hover:border-[#18753C] hover:shadow-md p-4.5 sm:p-5 rounded-2xl transition-all cursor-pointer flex items-center justify-between gap-3.5 group hover:-translate-y-0.5"
+              className="bg-white border border-gray-200/90 hover:border-brand-700 hover:shadow-md p-4.5 sm:p-5 rounded-2xl transition-all cursor-pointer flex items-center justify-between gap-3.5 group hover:-translate-y-0.5"
             >
               <div className="flex items-center gap-3.5 min-w-0 flex-1">
                 <div className={`w-12 h-12 sm:w-13 sm:h-13 rounded-2xl flex items-center justify-center text-xl sm:text-2xl shrink-0 group-hover:scale-105 transition-transform ${item.iconBg} ${item.iconColor}`}>
-                  <i className={`fa-solid ${item.icon}`}></i>
+                  <Icon name={`fa-solid ${item.icon}`} />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="font-black text-gray-900 text-sm sm:text-base group-hover:text-[#18753C] transition-colors truncate">
+                    <span className="font-black text-gray-900 text-sm sm:text-base group-hover:text-brand-700 transition-colors truncate">
                       {item.title}
                     </span>
                     {item.badge && (
@@ -1339,7 +1340,7 @@ export default function AccountPage({
                   </p>
                 </div>
               </div>
-              <i className="fa-solid fa-arrow-right text-gray-300 text-xs group-hover:text-[#18753C] group-hover:translate-x-1 transition-transform shrink-0"></i>
+              <Icon name="arrow-right" className="text-gray-300 text-xs group-hover:text-brand-700 group-hover:translate-x-1 transition-transform shrink-0" />
             </div>
           ))}
         </div>
@@ -1352,8 +1353,8 @@ export default function AccountPage({
     if (!isLoggedIn) {
       return (
         <div className="w-full bg-white rounded-3xl border border-gray-100 p-12 text-center shadow-xs">
-          <div className="w-16 h-16 rounded-2xl bg-emerald-50 text-[#18753C] flex items-center justify-center text-2xl mx-auto mb-4">
-            <i className="fa-solid fa-location-dot"></i>
+          <div className="w-16 h-16 rounded-2xl bg-emerald-50 text-brand-700 flex items-center justify-center text-2xl mx-auto mb-4">
+            <Icon name="location-dot" />
           </div>
           <h2 className="text-xl font-black text-gray-900 mb-2">Login Required for Saved Addresses</h2>
           <p className="text-xs text-gray-500 mb-6 max-w-sm mx-auto leading-relaxed">
@@ -1362,7 +1363,7 @@ export default function AccountPage({
           <button
             type="button"
             onClick={() => onOpenLogin ? onOpenLogin() : (onNavigate && onNavigate('login'))}
-            className="px-6 py-2.5 bg-[#18753C] hover:bg-[#156030] text-white font-extrabold text-xs rounded-xl shadow-xs transition-colors cursor-pointer"
+            className="px-6 py-2.5 bg-brand-700 hover:bg-brand-800 text-white font-extrabold text-xs rounded-xl shadow-xs transition-colors cursor-pointer"
           >
             Login / Register
           </button>
@@ -1392,13 +1393,6 @@ export default function AccountPage({
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => { setActiveView('dashboard'); setIsAddingAddress(false); setEditingAddressId(null); }}
-              className="text-xs sm:text-sm font-bold text-gray-700 hover:text-gray-950 bg-white border border-gray-200 px-3.5 py-2 rounded-xl transition cursor-pointer"
-            >
-              ← Back to Dashboard
-            </button>
             {!isAddingAddress && (
               <button
                 type="button"
@@ -1421,9 +1415,9 @@ export default function AccountPage({
                     isDefault: false
                   });
                 }}
-                className="px-4 py-2 bg-[#18753C] hover:bg-[#156030] text-white font-extrabold text-xs sm:text-sm rounded-xl shadow-xs transition cursor-pointer flex items-center gap-2"
+                className="px-4 py-2 bg-brand-700 hover:bg-brand-800 text-white font-extrabold text-xs sm:text-sm rounded-xl shadow-xs transition cursor-pointer flex items-center gap-2"
               >
-                <i className="fa-solid fa-plus text-xs"></i>
+                <Icon name="plus" className="text-xs" />
                 <span>Add Address</span>
               </button>
             )}
@@ -1432,7 +1426,7 @@ export default function AccountPage({
 
         {/* Add / Edit Address Form Modal/Card */}
         {isAddingAddress && (
-          <form onSubmit={handleSaveAddress} className="bg-white p-5 sm:p-6 rounded-2xl sm:rounded-3xl border-2 border-[#18753C] shadow-sm space-y-4 animate-fade-in">
+          <form onSubmit={handleSaveAddress} className="bg-white p-5 sm:p-6 rounded-2xl sm:rounded-3xl border-2 border-brand-700 shadow-sm space-y-4 animate-fade-in">
             <div className="flex justify-between items-center pb-3 border-b border-gray-100">
               <div>
                 <h3 className="font-black text-base sm:text-lg text-gray-900">{editingAddressId ? 'Edit Delivery Address' : 'Add New Delivery Address'}</h3>
@@ -1454,7 +1448,7 @@ export default function AccountPage({
                 <select
                   value={addressForm.type}
                   onChange={e => setAddressForm({ ...addressForm, type: e.target.value })}
-                  className="w-full border border-gray-200 p-2.5 sm:p-3 rounded-xl text-xs sm:text-sm focus:border-[#18753C] outline-none bg-white font-semibold"
+                  className="w-full border border-gray-200 p-2.5 sm:p-3 rounded-xl text-xs sm:text-sm focus:border-brand-700 outline-none bg-white font-semibold"
                 >
                   <option value="Home">Home (Personal)</option>
                   <option value="Office">Office / Business</option>
@@ -1467,7 +1461,7 @@ export default function AccountPage({
                   type="text"
                   value={addressForm.recipientName}
                   onChange={e => setAddressForm({ ...addressForm, recipientName: e.target.value })}
-                  className="w-full border border-gray-200 p-2.5 sm:p-3 rounded-xl text-xs sm:text-sm focus:border-[#18753C] outline-none font-medium"
+                  className="w-full border border-gray-200 p-2.5 sm:p-3 rounded-xl text-xs sm:text-sm focus:border-brand-700 outline-none font-medium"
                   placeholder="Full Name"
                   required
                 />
@@ -1479,7 +1473,7 @@ export default function AccountPage({
                   type="tel"
                   value={addressForm.phone}
                   onChange={e => setAddressForm({ ...addressForm, phone: e.target.value })}
-                  className="w-full border border-gray-200 p-2.5 sm:p-3 rounded-xl text-xs sm:text-sm focus:border-[#18753C] outline-none font-medium"
+                  className="w-full border border-gray-200 p-2.5 sm:p-3 rounded-xl text-xs sm:text-sm focus:border-brand-700 outline-none font-medium"
                   placeholder="10-digit Phone Number"
                   required
                 />
@@ -1491,13 +1485,13 @@ export default function AccountPage({
                   maxLength={6}
                   value={addressForm.zip}
                   onChange={e => handleAddressPincodeChange(e.target.value)}
-                  className="w-full border border-gray-200 p-2.5 sm:p-3 rounded-xl text-xs sm:text-sm focus:border-[#18753C] outline-none font-mono font-bold"
+                  className="w-full border border-gray-200 p-2.5 sm:p-3 rounded-xl text-xs sm:text-sm focus:border-brand-700 outline-none font-mono font-bold"
                   placeholder="6-digit PIN"
                   required
                 />
                 {pinHint && (
-                  <p className="text-xs text-[#18753C] font-semibold mt-1.5 flex items-center gap-1.5 truncate">
-                    <i className="fa-solid fa-location-dot"></i> {pinHint}
+                  <p className="text-xs text-brand-700 font-semibold mt-1.5 flex items-center gap-1.5 truncate">
+                    <Icon name="location-dot" /> {pinHint}
                   </p>
                 )}
               </div>
@@ -1508,7 +1502,7 @@ export default function AccountPage({
                   type="text"
                   value={addressForm.city}
                   onChange={e => setAddressForm({ ...addressForm, city: e.target.value })}
-                  className="w-full border border-gray-200 p-2.5 sm:p-3 rounded-xl text-xs sm:text-sm focus:border-[#18753C] outline-none font-medium"
+                  className="w-full border border-gray-200 p-2.5 sm:p-3 rounded-xl text-xs sm:text-sm focus:border-brand-700 outline-none font-medium"
                   placeholder="City"
                   required
                 />
@@ -1519,7 +1513,7 @@ export default function AccountPage({
                   type="text"
                   value={addressForm.state}
                   onChange={e => setAddressForm({ ...addressForm, state: e.target.value })}
-                  className="w-full border border-gray-200 p-2.5 sm:p-3 rounded-xl text-xs sm:text-sm focus:border-[#18753C] outline-none font-medium"
+                  className="w-full border border-gray-200 p-2.5 sm:p-3 rounded-xl text-xs sm:text-sm focus:border-brand-700 outline-none font-medium"
                   placeholder="State"
                   required
                 />
@@ -1534,7 +1528,7 @@ export default function AccountPage({
                   required
                   value={addressForm.house_number || ''}
                   onChange={e => setAddressForm({...addressForm, house_number: e.target.value})}
-                  className="w-full border border-gray-200 p-2.5 sm:p-3 rounded-xl text-xs sm:text-sm focus:border-[#18753C] outline-none font-medium"
+                  className="w-full border border-gray-200 p-2.5 sm:p-3 rounded-xl text-xs sm:text-sm focus:border-brand-700 outline-none font-medium"
                   placeholder="e.g. Flat 502, 5th Floor / House 12"
                 />
               </div>
@@ -1547,7 +1541,7 @@ export default function AccountPage({
                   required
                   value={addressForm.building_name || ''}
                   onChange={e => setAddressForm({...addressForm, building_name: e.target.value})}
-                  className="w-full border border-gray-200 p-2.5 sm:p-3 rounded-xl text-xs sm:text-sm focus:border-[#18753C] outline-none font-medium"
+                  className="w-full border border-gray-200 p-2.5 sm:p-3 rounded-xl text-xs sm:text-sm focus:border-brand-700 outline-none font-medium"
                   placeholder="e.g. Orchid Heights / Shivalik Residency"
                 />
               </div>
@@ -1561,7 +1555,7 @@ export default function AccountPage({
                   required
                   value={addressForm.area_name || ''}
                   onChange={e => setAddressForm({...addressForm, area_name: e.target.value})}
-                  className="w-full border border-gray-200 p-2.5 sm:p-3 rounded-xl text-xs sm:text-sm focus:border-[#18753C] outline-none font-medium"
+                  className="w-full border border-gray-200 p-2.5 sm:p-3 rounded-xl text-xs sm:text-sm focus:border-brand-700 outline-none font-medium"
                   placeholder="e.g. VIP Road, Vesu / Adajan Gam"
                 />
               </div>
@@ -1573,7 +1567,7 @@ export default function AccountPage({
                   type="text"
                   value={addressForm.landmark || ''}
                   onChange={e => setAddressForm({...addressForm, landmark: e.target.value})}
-                  className="w-full border border-gray-200 p-2.5 sm:p-3 rounded-xl text-xs sm:text-sm focus:border-[#18753C] outline-none font-medium"
+                  className="w-full border border-gray-200 p-2.5 sm:p-3 rounded-xl text-xs sm:text-sm focus:border-brand-700 outline-none font-medium"
                   placeholder="e.g. Near Market / Opp. Mall"
                 />
               </div>
@@ -1586,7 +1580,7 @@ export default function AccountPage({
                   type="checkbox"
                   checked={addressForm.isDefault}
                   onChange={e => setAddressForm({ ...addressForm, isDefault: e.target.checked })}
-                  className="w-4 h-4 accent-[#18753C] rounded"
+                  className="w-4 h-4 accent-brand-700 rounded"
                 />
                 <span>Set as default delivery address</span>
               </label>
@@ -1602,7 +1596,7 @@ export default function AccountPage({
                 <button
                   type="submit"
                   disabled={savingAddress}
-                  className="px-6 py-2.5 bg-[#18753C] hover:bg-[#156030] text-white rounded-xl font-extrabold text-xs sm:text-sm shadow-xs transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="px-6 py-2.5 bg-brand-700 hover:bg-brand-800 text-white rounded-xl font-extrabold text-xs sm:text-sm shadow-xs transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {savingAddress ? 'Saving...' : 'Save Address'}
                 </button>
@@ -1614,8 +1608,8 @@ export default function AccountPage({
         {/* Addresses Grid (2-column on desktop for optimal reading width) */}
         {addresses.length === 0 ? (
           <div className="bg-white rounded-2xl border border-gray-200/80 p-8 sm:p-10 text-center text-gray-500 shadow-2xs">
-            <div className="w-14 h-14 rounded-2xl bg-emerald-50 text-[#18753C] flex items-center justify-center text-2xl mx-auto mb-3">
-              <i className="fa-solid fa-location-dot"></i>
+            <div className="w-14 h-14 rounded-2xl bg-emerald-50 text-brand-700 flex items-center justify-center text-2xl mx-auto mb-3">
+              <Icon name="location-dot" />
             </div>
             <h3 className="font-extrabold text-base text-gray-900">No addresses saved yet</h3>
             <p className="text-xs sm:text-sm text-gray-500 mt-1 max-w-sm mx-auto leading-relaxed">
@@ -1631,7 +1625,7 @@ export default function AccountPage({
                   key={addr.id}
                   className={`border rounded-2xl p-4.5 sm:p-5 flex flex-col justify-between transition-all ${
                     addr.isDefault
-                      ? 'border-[#18753C] bg-[#F5FBF7] shadow-xs ring-1 ring-[#18753C]/20'
+                      ? 'border-brand-700 bg-[#F5FBF7] shadow-xs ring-1 ring-brand-700/20'
                       : 'border-gray-200 bg-white shadow-xs hover:border-gray-300'
                   }`}
                 >
@@ -1641,7 +1635,7 @@ export default function AccountPage({
                       <div className="flex items-center gap-2">
                         <span className="font-extrabold text-gray-900 text-sm sm:text-base">{addr.type}</span>
                         {addr.isDefault && (
-                          <span className="bg-[#E8F5E9] text-[#18753C] text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase tracking-wider border border-green-200">
+                          <span className="bg-brand-50 text-brand-700 text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase tracking-wider border border-green-200">
                             DEFAULT
                           </span>
                         )}
@@ -1651,7 +1645,7 @@ export default function AccountPage({
                           type="button"
                           disabled={settingDefaultId === addr.id || deletingAddressId === addr.id}
                           onClick={() => handleSetDefaultAddress(addr)}
-                          className="text-xs text-gray-500 hover:text-[#18753C] font-bold underline cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                          className="text-xs text-gray-500 hover:text-brand-700 font-bold underline cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           {settingDefaultId === addr.id ? 'Updating...' : 'Set as Default'}
                         </button>
@@ -1665,7 +1659,7 @@ export default function AccountPage({
 
                     {/* Contact Person */}
                     <p className="text-gray-500 text-xs font-medium">
-                      <i className="fa-solid fa-user text-[10px] mr-1 text-gray-400"></i>
+                      <Icon name="user" className="text-[10px] mr-1 text-gray-400" />
                       {addr.recipientName || profile?.name || 'Customer'} &bull; {addr.phone || profile?.phone || '+91 98765 12340'}
                     </p>
 
@@ -1673,7 +1667,7 @@ export default function AccountPage({
                     <div className="pt-0.5">
                       {serviceInfo ? (
                         <div className="inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-800 text-xs font-semibold px-2.5 py-1 rounded-lg border border-emerald-200">
-                          <i className="fa-solid fa-bolt text-emerald-600"></i>
+                          <Icon name="bolt" className="text-emerald-600" />
                           <span>{serviceInfo.deliverySpeed} (PIN {serviceInfo.pincode})</span>
                         </div>
                       ) : serviceabilityErrors[addr.id] ? (
@@ -1683,7 +1677,7 @@ export default function AccountPage({
                             type="button"
                             disabled={checkingServiceabilityId === addr.id}
                             onClick={() => checkServiceability(addr.id)}
-                            className="font-bold underline text-[#18753C] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                            className="font-bold underline text-brand-700 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                           >
                             {checkingServiceabilityId === addr.id ? 'Checking...' : 'Retry'}
                           </button>
@@ -1693,9 +1687,9 @@ export default function AccountPage({
                           type="button"
                           disabled={checkingServiceabilityId === addr.id}
                           onClick={() => checkServiceability(addr.id)}
-                          className="text-xs font-bold text-[#18753C] hover:underline flex items-center gap-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                          className="text-xs font-bold text-brand-700 hover:underline flex items-center gap-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         >
-                          <i className="fa-solid fa-location-crosshairs text-[10px]"></i>
+                          <Icon name="location-crosshairs" className="text-[10px]" />
                           <span>{checkingServiceabilityId === addr.id ? 'Checking...' : 'Check Delivery Serviceability'}</span>
                         </button>
                       )}
@@ -1766,13 +1760,6 @@ export default function AccountPage({
           </div>
           <h2 className="text-lg sm:text-xl font-black text-gray-900">Settings &amp; Profile</h2>
         </div>
-        <button
-          type="button"
-          onClick={() => setActiveView('dashboard')}
-          className="text-xs sm:text-sm font-bold text-gray-700 hover:text-gray-950 bg-white border border-gray-200 px-3.5 py-2 rounded-xl transition cursor-pointer self-start sm:self-auto"
-        >
-          ← Back to Dashboard
-        </button>
       </div>
 
       {/* Hidden File Input for Image Upload */}
@@ -1798,7 +1785,7 @@ export default function AccountPage({
               </div>
               {pendingAvatar && (
                 <span className="bg-amber-50 text-amber-800 border border-amber-200 text-xs font-extrabold px-2.5 py-0.5 rounded-full flex items-center gap-1.5 animate-pulse">
-                  <i className="fa-solid fa-clock-rotate-left text-[10px]"></i>
+                  <Icon name="clock-rotate-left" className="text-[10px]" />
                   <span>Unsaved preview</span>
                 </span>
               )}
@@ -1807,7 +1794,7 @@ export default function AccountPage({
             <div className="flex items-center gap-4">
               {/* Avatar Preview */}
               <div className="relative group shrink-0">
-                <div className="w-18 h-18 sm:w-20 sm:h-20 rounded-2xl bg-[#18753C] text-white flex items-center justify-center text-2xl font-black overflow-hidden border-2 border-[#18753C] shadow-xs">
+                <div className="w-18 h-18 sm:w-20 sm:h-20 rounded-2xl bg-brand-700 text-white flex items-center justify-center text-2xl font-black overflow-hidden border-2 border-brand-700 shadow-xs">
                   {showAvatarImage ? (
                     <img
                       src={activeAvatarUrl}
@@ -1821,7 +1808,7 @@ export default function AccountPage({
                 </div>
                 {savingProfile && (
                   <div className="absolute inset-0 bg-black/50 rounded-2xl flex flex-col items-center justify-center text-white text-xs font-bold gap-1">
-                    <i className="fa-solid fa-spinner animate-spin text-base"></i>
+                    <Icon name="spinner" className="animate-spin text-base" />
                   </div>
                 )}
               </div>
@@ -1833,9 +1820,9 @@ export default function AccountPage({
                     type="button"
                     disabled={savingProfile}
                     onClick={() => fileInputRef.current?.click()}
-                    className="px-3.5 py-2 bg-[#18753C] hover:bg-[#156030] text-white rounded-xl text-xs sm:text-sm font-extrabold transition flex items-center gap-2 shadow-xs cursor-pointer disabled:opacity-50"
+                    className="px-3.5 py-2 bg-brand-700 hover:bg-brand-800 text-white rounded-xl text-xs sm:text-sm font-extrabold transition flex items-center gap-2 shadow-xs cursor-pointer disabled:opacity-50"
                   >
-                    <i className="fa-solid fa-camera text-xs"></i>
+                    <Icon name="camera" className="text-xs" />
                     <span>{activeAvatarUrl ? 'Change Photo' : 'Upload Photo'}</span>
                   </button>
 
@@ -1846,7 +1833,7 @@ export default function AccountPage({
                       onClick={handleRemovePhoto}
                       className="px-3 py-2 bg-red-50 hover:bg-red-100 text-red-600 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
-                      <i className="fa-solid fa-trash-can text-xs"></i>
+                      <Icon name="trash-can" className="text-xs" />
                       <span>Remove</span>
                     </button>
                   )}
@@ -1859,7 +1846,7 @@ export default function AccountPage({
                       className="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                       title="Revert preview to current saved photo"
                     >
-                      <i className="fa-solid fa-rotate-left text-xs"></i>
+                      <Icon name="rotate-left" className="text-xs" />
                       <span>Reset</span>
                     </button>
                   )}
@@ -1879,7 +1866,7 @@ export default function AccountPage({
                           onClick={() => handleSelectPreset(url)}
                           className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl overflow-hidden border transition-all hover:scale-105 cursor-pointer disabled:opacity-50 ${
                             isSelected
-                              ? 'border-[#18753C] ring-2 ring-[#18753C]/30 scale-105'
+                              ? 'border-brand-700 ring-2 ring-brand-700/30 scale-105'
                               : 'border-gray-200 hover:border-gray-300'
                           }`}
                           title={`Select avatar preset ${idx + 1}`}
@@ -1907,7 +1894,7 @@ export default function AccountPage({
                   type="text"
                   value={profileForm.name}
                   onChange={e => setProfileForm({ ...profileForm, name: e.target.value })}
-                  className="border border-gray-200 p-2.5 sm:p-3 rounded-xl focus:border-[#18753C] outline-none text-xs sm:text-sm text-gray-800 font-medium"
+                  className="border border-gray-200 p-2.5 sm:p-3 rounded-xl focus:border-brand-700 outline-none text-xs sm:text-sm text-gray-800 font-medium"
                   placeholder="Full Name"
                 />
               </div>
@@ -1917,7 +1904,7 @@ export default function AccountPage({
                   type="text"
                   value={profileForm.phone}
                   onChange={e => setProfileForm({ ...profileForm, phone: e.target.value })}
-                  className="border border-gray-200 p-2.5 sm:p-3 rounded-xl focus:border-[#18753C] outline-none text-xs sm:text-sm text-gray-800 font-medium"
+                  className="border border-gray-200 p-2.5 sm:p-3 rounded-xl focus:border-brand-700 outline-none text-xs sm:text-sm text-gray-800 font-medium"
                   placeholder="Phone Number"
                 />
               </div>
@@ -1927,7 +1914,7 @@ export default function AccountPage({
                   type="email"
                   value={profileForm.email}
                   onChange={e => setProfileForm({ ...profileForm, email: e.target.value })}
-                  className="border border-gray-200 p-2.5 sm:p-3 rounded-xl focus:border-[#18753C] outline-none text-xs sm:text-sm text-gray-800 font-medium"
+                  className="border border-gray-200 p-2.5 sm:p-3 rounded-xl focus:border-brand-700 outline-none text-xs sm:text-sm text-gray-800 font-medium"
                   placeholder="Email Address"
                 />
               </div>
@@ -1957,7 +1944,7 @@ export default function AccountPage({
                   type="checkbox"
                   checked={notificationPrefs.order_updates_sms}
                   onChange={() => setNotificationPrefs(p => ({ ...p, order_updates_sms: !p.order_updates_sms }))}
-                  className="w-4 h-4 mt-0.5 accent-[#18753C] rounded"
+                  className="w-4 h-4 mt-0.5 accent-brand-700 rounded"
                 />
                 <div>
                   <div className="text-xs sm:text-sm font-bold text-gray-800">Order Updates</div>
@@ -1970,7 +1957,7 @@ export default function AccountPage({
                   type="checkbox"
                   checked={notificationPrefs.promotional_sms}
                   onChange={() => setNotificationPrefs(p => ({ ...p, promotional_sms: !p.promotional_sms }))}
-                  className="w-4 h-4 mt-0.5 accent-[#18753C] rounded"
+                  className="w-4 h-4 mt-0.5 accent-brand-700 rounded"
                 />
                 <div>
                   <div className="text-xs sm:text-sm font-bold text-gray-800">Promo Offers</div>
@@ -1983,7 +1970,7 @@ export default function AccountPage({
                   type="checkbox"
                   checked={notificationPrefs.soundbox_alerts}
                   onChange={() => setNotificationPrefs(p => ({ ...p, soundbox_alerts: !p.soundbox_alerts }))}
-                  className="w-4 h-4 mt-0.5 accent-[#18753C] rounded"
+                  className="w-4 h-4 mt-0.5 accent-brand-700 rounded"
                 />
                 <div>
                   <div className="text-xs sm:text-sm font-bold text-gray-800">Soundbox Alerts</div>
@@ -1996,7 +1983,7 @@ export default function AccountPage({
                   type="checkbox"
                   checked={notificationPrefs.order_updates_email}
                   onChange={() => setNotificationPrefs(p => ({ ...p, order_updates_email: !p.order_updates_email }))}
-                  className="w-4 h-4 mt-0.5 accent-[#18753C] rounded"
+                  className="w-4 h-4 mt-0.5 accent-brand-700 rounded"
                 />
                 <div>
                   <div className="text-xs sm:text-sm font-bold text-gray-800">Email Invoices</div>
@@ -2018,7 +2005,7 @@ export default function AccountPage({
                 onClick={handleOpenPasswordModal}
                 className="flex items-center gap-3 text-xs sm:text-sm text-gray-700 bg-gray-50 hover:bg-gray-100 p-3 rounded-xl transition text-left font-bold cursor-pointer border border-gray-200/70"
               >
-                <i className="fa-solid fa-key text-[#18753C] text-sm shrink-0"></i>
+                <Icon name="key" className="text-brand-700 text-sm shrink-0" />
                 <div className="min-w-0">
                   <div className="text-xs sm:text-sm truncate">Password</div>
                   <div className="text-xs text-gray-400 font-normal">Change PIN/PW</div>
@@ -2029,7 +2016,7 @@ export default function AccountPage({
                 onClick={() => showToast('Two-factor authentication is currently enabled via SMS')}
                 className="flex items-center gap-3 text-xs sm:text-sm text-gray-700 bg-gray-50 hover:bg-gray-100 p-3 rounded-xl transition text-left font-bold cursor-pointer border border-gray-200/70"
               >
-                <i className="fa-solid fa-shield-halved text-emerald-600 text-sm shrink-0"></i>
+                <Icon name="shield-halved" className="text-emerald-600 text-sm shrink-0" />
                 <div className="min-w-0">
                   <div className="text-xs sm:text-sm truncate">2-Factor Auth</div>
                   <div className="text-xs text-emerald-600 font-normal">Active (SMS)</div>
@@ -2040,7 +2027,7 @@ export default function AccountPage({
                 onClick={() => showToast('All active sessions are verified on this device')}
                 className="flex items-center gap-3 text-xs sm:text-sm text-gray-700 bg-gray-50 hover:bg-gray-100 p-3 rounded-xl transition text-left font-bold cursor-pointer border border-gray-200/70"
               >
-                <i className="fa-solid fa-laptop text-blue-600 text-sm shrink-0"></i>
+                <Icon name="laptop" className="text-blue-600 text-sm shrink-0" />
                 <div className="min-w-0">
                   <div className="text-xs sm:text-sm truncate">Sessions</div>
                   <div className="text-xs text-gray-400 font-normal">Verified Device</div>
@@ -2075,11 +2062,11 @@ export default function AccountPage({
             const ok = await handleUpdateProfile(e);
             if (ok) setActiveView('dashboard');
           }}
-          className="bg-[#18753C] hover:bg-[#156030] text-white px-6 py-2.5 rounded-xl font-extrabold text-xs sm:text-sm shadow-xs transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+          className="bg-brand-700 hover:bg-brand-800 text-white px-6 py-2.5 rounded-xl font-extrabold text-xs sm:text-sm shadow-xs transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
         >
           {savingProfile ? (
             <>
-              <i className="fa-solid fa-spinner animate-spin text-sm"></i>
+              <Icon name="spinner" className="animate-spin text-sm" />
               <span>Saving...</span>
             </>
           ) : (
@@ -2096,7 +2083,7 @@ export default function AccountPage({
       return (
         <div className="w-full bg-white rounded-3xl border border-gray-100 p-12 text-center shadow-xs">
           <div className="w-16 h-16 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center text-2xl mx-auto mb-4">
-            <i className="fa-solid fa-credit-card"></i>
+            <Icon name="credit-card" />
           </div>
           <h2 className="text-xl font-black text-gray-900 mb-2">Login Required for Payment Methods</h2>
           <p className="text-xs text-gray-500 mb-6 max-w-sm mx-auto leading-relaxed">
@@ -2105,7 +2092,7 @@ export default function AccountPage({
           <button
             type="button"
             onClick={() => onOpenLogin ? onOpenLogin() : (onNavigate && onNavigate('login'))}
-            className="px-6 py-2.5 bg-[#18753C] hover:bg-[#156030] text-white font-extrabold text-xs rounded-xl shadow-xs transition-colors cursor-pointer"
+            className="px-6 py-2.5 bg-brand-700 hover:bg-brand-800 text-white font-extrabold text-xs rounded-xl shadow-xs transition-colors cursor-pointer"
           >
             Login / Register
           </button>
@@ -2138,17 +2125,10 @@ export default function AccountPage({
             <button
               type="button"
               onClick={() => setIsAddingCard(prev => !prev)}
-              className="px-4 py-2 bg-[#18753C] hover:bg-[#156030] text-white text-xs sm:text-sm font-extrabold rounded-xl shadow-2xs transition cursor-pointer flex items-center gap-2"
+              className="px-4 py-2 bg-brand-700 hover:bg-brand-800 text-white text-xs sm:text-sm font-extrabold rounded-xl shadow-2xs transition cursor-pointer flex items-center gap-2"
             >
-              <i className={`fa-solid ${isAddingCard ? 'fa-xmark' : 'fa-plus'} text-xs`}></i>
+              <Icon name={`fa-solid ${isAddingCard ? 'fa-xmark' : 'fa-plus'} text-xs`} />
               <span>{isAddingCard ? 'Cancel' : 'Add New Card'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveView('dashboard')}
-              className="text-xs sm:text-sm font-bold text-gray-700 hover:text-gray-950 bg-white border border-gray-200 px-3.5 py-2 rounded-xl transition cursor-pointer"
-            >
-              ← Back to Dashboard
             </button>
           </div>
         </div>
@@ -2158,7 +2138,7 @@ export default function AccountPage({
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center text-lg shadow-2xs shrink-0">
-                <i className="fa-solid fa-shield-halved"></i>
+                <Icon name="shield-halved" />
               </div>
               <div>
                 <h4 className="text-xs sm:text-sm font-black text-gray-900 flex items-center gap-2">
@@ -2181,18 +2161,18 @@ export default function AccountPage({
                     key={gw.id || gw.provider}
                     className="bg-white/90 border border-gray-200 text-gray-800 text-[11px] font-bold px-2.5 py-1 rounded-lg flex items-center gap-1.5 shadow-2xs"
                   >
-                    <i className="fa-solid fa-circle-check text-[10px] text-emerald-500"></i>
+                    <Icon name="circle-check" className="text-[10px] text-emerald-500" />
                     <span>{gw.name || gw.provider}</span>
                   </span>
                 ))
               ) : (
                 <>
                   <span className="bg-white/90 border border-gray-200 text-gray-800 text-[11px] font-bold px-2.5 py-1 rounded-lg flex items-center gap-1.5 shadow-2xs">
-                    <i className="fa-solid fa-circle-check text-[10px] text-emerald-500"></i>
+                    <Icon name="circle-check" className="text-[10px] text-emerald-500" />
                     <span>Razorpay Live</span>
                   </span>
                   <span className="bg-white/90 border border-gray-200 text-gray-800 text-[11px] font-bold px-2.5 py-1 rounded-lg flex items-center gap-1.5 shadow-2xs">
-                    <i className="fa-solid fa-circle-check text-[10px] text-emerald-500"></i>
+                    <Icon name="circle-check" className="text-[10px] text-emerald-500" />
                     <span>Cash on Delivery</span>
                   </span>
                 </>
@@ -2203,10 +2183,10 @@ export default function AccountPage({
 
         {/* Inline Add Card Form */}
         {isAddingCard && (
-          <div className="bg-white rounded-2xl border-2 border-[#18753C]/30 p-5 sm:p-6 shadow-sm space-y-4 animate-in fade-in duration-200">
+          <div className="bg-white rounded-2xl border-2 border-brand-700/30 p-5 sm:p-6 shadow-sm space-y-4 animate-in fade-in duration-200">
             <div className="flex items-center justify-between pb-2 border-b border-gray-100">
               <h3 className="text-sm sm:text-base font-black text-gray-900 flex items-center gap-2">
-                <i className="fa-solid fa-credit-card text-[#18753C]"></i>
+                <Icon name="credit-card" className="text-brand-700" />
                 <span>Save New Payment Card</span>
               </h3>
               <button
@@ -2232,7 +2212,7 @@ export default function AccountPage({
                   placeholder="e.g. My HDFC Shopping Card"
                   value={cardForm.nickname}
                   onChange={(e) => setCardForm(prev => ({ ...prev, nickname: e.target.value }))}
-                  className="w-full px-3 py-2 text-xs border border-gray-300 rounded-xl focus:border-[#18753C] focus:ring-1 focus:ring-[#18753C] outline-hidden"
+                  className="w-full px-3 py-2 text-xs border border-gray-300 rounded-xl focus:border-brand-700 focus:ring-1 focus:ring-brand-700 outline-hidden"
                 />
               </div>
 
@@ -2241,7 +2221,7 @@ export default function AccountPage({
                 <select
                   value={cardForm.provider}
                   onChange={(e) => setCardForm(prev => ({ ...prev, provider: e.target.value }))}
-                  className="w-full px-3 py-2 text-xs border border-gray-300 rounded-xl focus:border-[#18753C] focus:ring-1 focus:ring-[#18753C] outline-hidden bg-white"
+                  className="w-full px-3 py-2 text-xs border border-gray-300 rounded-xl focus:border-brand-700 focus:ring-1 focus:ring-brand-700 outline-hidden bg-white"
                 >
                   <option value="HDFC Bank">HDFC Bank</option>
                   <option value="SBI Card">State Bank of India</option>
@@ -2261,7 +2241,7 @@ export default function AccountPage({
                   placeholder="e.g. 4242"
                   value={cardForm.last4}
                   onChange={(e) => setCardForm(prev => ({ ...prev, last4: e.target.value.replace(/\D/g, '') }))}
-                  className="w-full px-3 py-2 text-xs border border-gray-300 rounded-xl focus:border-[#18753C] focus:ring-1 focus:ring-[#18753C] outline-hidden font-mono font-bold"
+                  className="w-full px-3 py-2 text-xs border border-gray-300 rounded-xl focus:border-brand-700 focus:ring-1 focus:ring-brand-700 outline-hidden font-mono font-bold"
                   required
                 />
               </div>
@@ -2271,7 +2251,7 @@ export default function AccountPage({
                 <select
                   value={cardForm.expiry_month}
                   onChange={(e) => setCardForm(prev => ({ ...prev, expiry_month: Number(e.target.value) }))}
-                  className="w-full px-3 py-2 text-xs border border-gray-300 rounded-xl focus:border-[#18753C] focus:ring-1 focus:ring-[#18753C] outline-hidden bg-white"
+                  className="w-full px-3 py-2 text-xs border border-gray-300 rounded-xl focus:border-brand-700 focus:ring-1 focus:ring-brand-700 outline-hidden bg-white"
                 >
                   {Array.from({ length: 12 }, (_, i) => i + 1).map(m => (
                     <option key={m} value={m}>{String(m).padStart(2, '0')}</option>
@@ -2284,7 +2264,7 @@ export default function AccountPage({
                 <select
                   value={cardForm.expiry_year}
                   onChange={(e) => setCardForm(prev => ({ ...prev, expiry_year: Number(e.target.value) }))}
-                  className="w-full px-3 py-2 text-xs border border-gray-300 rounded-xl focus:border-[#18753C] focus:ring-1 focus:ring-[#18753C] outline-hidden bg-white"
+                  className="w-full px-3 py-2 text-xs border border-gray-300 rounded-xl focus:border-brand-700 focus:ring-1 focus:ring-brand-700 outline-hidden bg-white"
                 >
                   {[2026, 2027, 2028, 2029, 2030, 2031, 2032, 2033, 2034, 2035].map(y => (
                     <option key={y} value={y}>{y}</option>
@@ -2298,7 +2278,7 @@ export default function AccountPage({
                   id="card_is_default"
                   checked={cardForm.is_default}
                   onChange={(e) => setCardForm(prev => ({ ...prev, is_default: e.target.checked }))}
-                  className="w-4 h-4 text-[#18753C] rounded border-gray-300 focus:ring-[#18753C]"
+                  className="w-4 h-4 text-brand-700 rounded border-gray-300 focus:ring-brand-700"
                 />
                 <label htmlFor="card_is_default" className="text-xs font-bold text-gray-700 cursor-pointer">
                   Set as primary checkout card
@@ -2316,16 +2296,16 @@ export default function AccountPage({
                 <button
                   type="submit"
                   disabled={savingCard}
-                  className="px-5 py-2 bg-[#18753C] hover:bg-[#156030] text-white text-xs font-extrabold rounded-xl shadow-xs transition cursor-pointer flex items-center gap-2 disabled:opacity-50"
+                  className="px-5 py-2 bg-brand-700 hover:bg-brand-800 text-white text-xs font-extrabold rounded-xl shadow-xs transition cursor-pointer flex items-center gap-2 disabled:opacity-50"
                 >
                   {savingCard ? (
                     <>
-                      <i className="fa-solid fa-spinner fa-spin text-xs"></i>
+                      <Icon name="spinner" className="animate-spin text-xs" />
                       <span>Saving Card...</span>
                     </>
                   ) : (
                     <>
-                      <i className="fa-solid fa-check text-xs"></i>
+                      <Icon name="check" className="text-xs" />
                       <span>Save Card Instrument</span>
                     </>
                   )}
@@ -2338,13 +2318,13 @@ export default function AccountPage({
         {/* Saved Cards List */}
         {loadingPaymentMethods ? (
           <div className="p-12 text-center bg-white rounded-2xl border border-gray-200">
-            <i className="fa-solid fa-spinner fa-spin text-2xl text-[#18753C] mb-2"></i>
+            <Icon name="spinner" className="animate-spin text-2xl text-brand-700 mb-2" />
             <p className="text-xs text-gray-500 font-medium">Loading saved payment instruments...</p>
           </div>
         ) : paymentMethods.length === 0 ? (
           <div className="bg-white rounded-2xl border border-gray-200/80 p-8 text-center space-y-3">
             <div className="w-14 h-14 rounded-2xl bg-gray-50 text-gray-400 flex items-center justify-center text-2xl mx-auto">
-              <i className="fa-solid fa-credit-card"></i>
+              <Icon name="credit-card" />
             </div>
             <h3 className="text-sm sm:text-base font-black text-gray-900">No Saved Cards Yet</h3>
             <p className="text-xs text-gray-500 max-w-sm mx-auto">
@@ -2353,7 +2333,7 @@ export default function AccountPage({
             <button
               type="button"
               onClick={() => setIsAddingCard(true)}
-              className="mt-2 px-5 py-2.5 bg-[#18753C] hover:bg-[#156030] text-white text-xs font-extrabold rounded-xl shadow-xs transition cursor-pointer"
+              className="mt-2 px-5 py-2.5 bg-brand-700 hover:bg-brand-800 text-white text-xs font-extrabold rounded-xl shadow-xs transition cursor-pointer"
             >
               + Add First Card
             </button>
@@ -2364,13 +2344,13 @@ export default function AccountPage({
               <div
                 key={pm.id}
                 className={`bg-white rounded-2xl border p-4.5 sm:p-5 shadow-2xs transition-all relative ${
-                  pm.is_default ? 'border-[#18753C] ring-2 ring-[#18753C]/10' : 'border-gray-200/80 hover:border-gray-300'
+                  pm.is_default ? 'border-brand-700 ring-2 ring-brand-700/10' : 'border-gray-200/80 hover:border-gray-300'
                 }`}
               >
                 <div className="flex items-start justify-between gap-3 mb-3">
                   <div className="flex items-center gap-3">
                     <div className="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl shrink-0">
-                      <i className="fa-solid fa-credit-card"></i>
+                      <Icon name="credit-card" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
@@ -2393,7 +2373,7 @@ export default function AccountPage({
                     className="text-gray-400 hover:text-red-600 p-1 rounded-lg transition"
                     title="Delete payment method"
                   >
-                    <i className="fa-regular fa-trash-can text-xs"></i>
+                    <Icon name="trash-can" className="text-xs" />
                   </button>
                 </div>
 
@@ -2436,7 +2416,7 @@ export default function AccountPage({
                       <button
                         type="button"
                         onClick={() => handleUpdateCardNickname(pm.id)}
-                        className="px-3 py-1 bg-[#18753C] text-white text-[11px] font-extrabold rounded-lg shadow-2xs hover:bg-[#156030]"
+                        className="px-3 py-1 bg-brand-700 text-white text-[11px] font-extrabold rounded-lg shadow-2xs hover:bg-brand-800"
                       >
                         Save
                       </button>
@@ -2453,7 +2433,7 @@ export default function AccountPage({
                       }}
                       className="text-gray-500 hover:text-gray-800 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
                     >
-                      <i className="fa-solid fa-pen text-[10px]"></i>
+                      <Icon name="pen" className="text-[10px]" />
                       <span>{pm.nickname ? 'Edit Nickname' : 'Add Nickname'}</span>
                     </button>
 
@@ -2461,9 +2441,9 @@ export default function AccountPage({
                       <button
                         type="button"
                         onClick={() => handleSetDefaultCard(pm.id)}
-                        className="text-[#18753C] hover:text-[#156030] text-[11px] font-extrabold flex items-center gap-1 cursor-pointer"
+                        className="text-brand-700 hover:text-brand-800 text-[11px] font-extrabold flex items-center gap-1 cursor-pointer"
                       >
-                        <i className="fa-solid fa-check text-[10px]"></i>
+                        <Icon name="check" className="text-[10px]" />
                         <span>Set as Default</span>
                       </button>
                     )}
@@ -2501,9 +2481,9 @@ export default function AccountPage({
               type="button"
               disabled={loadingWallet}
               onClick={fetchWallet}
-              className="text-xs font-bold text-[#18753C] hover:bg-emerald-50 bg-white border border-emerald-200 px-3 py-2 rounded-xl transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+              className="text-xs font-bold text-brand-700 hover:bg-emerald-50 bg-white border border-emerald-200 px-3 py-2 rounded-xl transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
             >
-              <i className={`fa-solid fa-rotate-right ${loadingWallet ? 'animate-spin' : ''}`}></i>
+              <Icon name={`fa-solid fa-rotate-right ${loadingWallet ? 'animate-spin' : ''}`} />
               <span>Refresh</span>
             </button>
           )}
@@ -2519,8 +2499,8 @@ export default function AccountPage({
 
       {!isLoggedIn ? (
         <div className="bg-white rounded-2xl border border-gray-200/80 p-8 text-center space-y-3 shadow-xs">
-          <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-[#18753C] flex items-center justify-center mx-auto text-xl">
-            <i className="fa-solid fa-wallet"></i>
+          <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-brand-700 flex items-center justify-center mx-auto text-xl">
+            <Icon name="wallet" />
           </div>
           <h3 className="font-extrabold text-gray-900 text-base">Sign in to access your ADAB Wallet</h3>
           <p className="text-xs text-gray-500 max-w-md mx-auto">
@@ -2529,7 +2509,7 @@ export default function AccountPage({
           <button
             type="button"
             onClick={() => (onOpenLogin ? onOpenLogin() : onNavigate && onNavigate('login'))}
-            className="px-5 py-2.5 bg-[#18753C] hover:bg-[#156030] text-white text-xs font-extrabold rounded-xl transition cursor-pointer"
+            className="px-5 py-2.5 bg-brand-700 hover:bg-brand-800 text-white text-xs font-extrabold rounded-xl transition cursor-pointer"
           >
             Login / Register
           </button>
@@ -2545,11 +2525,11 @@ export default function AccountPage({
             </div>
           )}
 
-          <div className="bg-gradient-to-br from-[#064E3B] via-[#0E6C3B] to-[#15803D] rounded-2xl sm:rounded-3xl p-6 text-white shadow-md relative overflow-hidden">
+          <div className="bg-gradient-to-br from-brand-900 via-[#0E6C3B] to-brand-700 rounded-2xl sm:rounded-3xl p-6 text-white shadow-md relative overflow-hidden">
             <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <div className="text-xs font-extrabold uppercase tracking-wider text-emerald-100/90 flex items-center gap-1.5">
-                  <i className="fa-solid fa-wallet"></i>
+                  <Icon name="wallet" />
                   <span>Available ADAB Wallet Balance</span>
                 </div>
                 <div className="text-3xl sm:text-4xl font-black mt-2 tracking-tight">
@@ -2567,7 +2547,7 @@ export default function AccountPage({
                 <button
                   type="button"
                   onClick={() => onNavigate && onNavigate('cart')}
-                  className="px-4 py-2.5 bg-white text-[#18753C] hover:bg-emerald-50 font-extrabold text-xs rounded-xl transition cursor-pointer shadow-xs"
+                  className="px-4 py-2.5 bg-white text-brand-700 hover:bg-emerald-50 font-extrabold text-xs rounded-xl transition cursor-pointer shadow-xs"
                 >
                   Use at Checkout
                 </button>
@@ -2585,7 +2565,7 @@ export default function AccountPage({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="bg-white rounded-2xl border border-gray-200/80 p-5 space-y-2">
               <div className="flex items-center gap-2 text-sm font-extrabold text-gray-900">
-                <i className="fa-solid fa-bolt text-[#18753C]"></i>
+                <Icon name="bolt" className="text-brand-700" />
                 <span>1-Click Checkout Deduction</span>
               </div>
               <p className="text-xs text-gray-600 leading-relaxed">
@@ -2594,7 +2574,7 @@ export default function AccountPage({
             </div>
             <div className="bg-white rounded-2xl border border-gray-200/80 p-5 space-y-2">
               <div className="flex items-center gap-2 text-sm font-extrabold text-gray-900">
-                <i className="fa-solid fa-rotate-left text-purple-600"></i>
+                <Icon name="rotate-left" className="text-purple-600" />
                 <span>Instant Return Refunds</span>
               </div>
               <p className="text-xs text-gray-600 leading-relaxed">
@@ -2613,7 +2593,7 @@ export default function AccountPage({
       <div className="w-full mb-3 sm:mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
           <div className="flex items-center gap-1.5 text-xs font-bold text-gray-400 mb-0.5">
-            <span className="text-[#18753C]">Account</span>
+            <span className="text-brand-700">Account</span>
             {activeView !== 'dashboard' && (
               <>
                 <span>/</span>
@@ -2652,7 +2632,7 @@ export default function AccountPage({
               }}
               className="px-3.5 py-2 bg-white border border-gray-200 rounded-xl text-xs sm:text-sm font-bold text-gray-700 hover:text-gray-950 hover:bg-gray-50 shadow-2xs transition cursor-pointer flex items-center gap-2"
             >
-              <i className="fa-solid fa-arrow-left text-xs"></i>
+              <Icon name="arrow-left" className="text-xs" />
               <span>Back to Overview</span>
             </button>
           )}
@@ -2665,7 +2645,7 @@ export default function AccountPage({
               className="hidden lg:flex px-3.5 py-2 bg-white border border-gray-200 rounded-xl items-center gap-2 text-xs sm:text-sm font-bold text-gray-700 shadow-2xs hover:bg-gray-50 transition cursor-pointer"
               title={showSidebarOnDashboard ? "Hide Navigation Sidebar" : "Show Navigation Sidebar"}
             >
-              <i className={`fa-solid ${showSidebarOnDashboard ? 'fa-xmark' : 'fa-bars'} text-[#18753C]`}></i>
+              <Icon name={`fa-solid ${showSidebarOnDashboard ? 'fa-xmark' : 'fa-bars'} text-brand-700`} />
               <span>{showSidebarOnDashboard ? 'Hide Sidebar' : 'Show Sidebar'}</span>
             </button>
           )}
@@ -2678,7 +2658,7 @@ export default function AccountPage({
             title="Account Menu"
             aria-label="Account Menu"
           >
-            <i className="fa-solid fa-bars text-xs text-[#18753C]"></i>
+            <Icon name="bars" className="text-xs text-brand-700" />
             <span>Menu</span>
           </button>
         </div>
@@ -2713,7 +2693,7 @@ export default function AccountPage({
           ></div>
 
           {/* Drawer Container */}
-          <div className="relative w-80 max-w-[85vw] h-full bg-[#F8FAFC] shadow-2xl flex flex-col p-4 overflow-y-auto space-y-4 transform transition-transform duration-300">
+          <div className="relative w-80 max-w-[85vw] h-full bg-surface-subtle shadow-2xl flex flex-col p-4 overflow-y-auto space-y-4 transform transition-transform duration-300">
             <div className="flex items-center justify-between pb-2 border-b border-gray-200">
               <div className="text-xs font-black uppercase tracking-wider text-gray-400">Account Menu</div>
               <button
@@ -2721,7 +2701,7 @@ export default function AccountPage({
                 onClick={() => setIsSidebarOpen(false)}
                 className="w-8 h-8 flex items-center justify-center rounded-xl bg-white border border-gray-200 text-gray-600 hover:text-black transition"
               >
-                <i className="fa-solid fa-times"></i>
+                <Icon name="times" />
               </button>
             </div>
             {renderSidebar()}
@@ -2736,8 +2716,8 @@ export default function AccountPage({
             {/* Header */}
             <div className="flex items-start justify-between pb-4 border-b border-gray-100">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-[#18753C] flex items-center justify-center text-lg shadow-xs">
-                  <i className="fa-solid fa-key"></i>
+                <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-brand-700 flex items-center justify-center text-lg shadow-xs">
+                  <Icon name="key" />
                 </div>
                 <div>
                   <h3 className="text-base font-extrabold text-gray-900 leading-tight">Change Password</h3>
@@ -2749,28 +2729,28 @@ export default function AccountPage({
                 onClick={() => setIsPasswordModalOpen(false)}
                 className="w-8 h-8 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-500 hover:text-gray-900 flex items-center justify-center transition cursor-pointer"
               >
-                <i className="fa-solid fa-times text-sm"></i>
+                <Icon name="times" className="text-sm" />
               </button>
             </div>
 
             {/* Error / Success Alerts */}
             {passwordError && (
               <div className="mt-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-start gap-2">
-                <i className="fa-solid fa-circle-exclamation mt-0.5 shrink-0 text-red-500"></i>
+                <Icon name="circle-exclamation" className="mt-0.5 shrink-0 text-red-500" />
                 <div className="flex-1">{passwordError}</div>
               </div>
             )}
 
             {passwordSuccess && passwordStep !== 'success' && (
               <div className="mt-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-start gap-2">
-                <i className="fa-solid fa-circle-check mt-0.5 shrink-0 text-emerald-600"></i>
+                <Icon name="circle-check" className="mt-0.5 shrink-0 text-emerald-600" />
                 <div className="flex-1">{passwordSuccess}</div>
               </div>
             )}
 
             {demoOtpHint && (
               <div className="mt-3 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold flex items-center gap-2">
-                <i className="fa-solid fa-lightbulb text-amber-600"></i>
+                <Icon name="lightbulb" className="text-amber-600" />
                 <span>{demoOtpHint}</span>
               </div>
             )}
@@ -2787,13 +2767,13 @@ export default function AccountPage({
                     Registered Email
                   </label>
                   <div className="relative">
-                    <i className="fa-solid fa-envelope absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
+                    <Icon name="envelope" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs" />
                     <input
                       type="email"
                       value={resetEmail}
                       onChange={(e) => setResetEmail(e.target.value)}
                       placeholder="you@example.com"
-                      className="w-full pl-9 pr-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm font-semibold text-gray-900 focus:bg-white focus:border-[#18753C] outline-none transition"
+                      className="w-full pl-9 pr-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm font-semibold text-gray-900 focus:bg-white focus:border-brand-700 outline-none transition"
                     />
                   </div>
                 </div>
@@ -2810,16 +2790,16 @@ export default function AccountPage({
                     type="button"
                     disabled={sendingResetOtp || !resetEmail.trim()}
                     onClick={() => handleSendPasswordResetOtp(resetEmail)}
-                    className="px-5 py-2.5 bg-[#18753C] hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="px-5 py-2.5 bg-brand-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {sendingResetOtp ? (
                       <>
-                        <i className="fa-solid fa-circle-notch fa-spin"></i>
+                        <Icon name="circle-notch" className="animate-spin" />
                         <span>Sending Code...</span>
                       </>
                     ) : (
                       <>
-                        <i className="fa-solid fa-paper-plane"></i>
+                        <Icon name="paper-plane" />
                         <span>Send Security Code</span>
                       </>
                     )}
@@ -2840,7 +2820,7 @@ export default function AccountPage({
                       type="button"
                       disabled={sendingResetOtp}
                       onClick={() => handleSendPasswordResetOtp(resetEmail)}
-                      className="text-[11px] font-extrabold text-[#18753C] hover:underline cursor-pointer disabled:opacity-50"
+                      className="text-[11px] font-extrabold text-brand-700 hover:underline cursor-pointer disabled:opacity-50"
                     >
                       {sendingResetOtp ? 'Resending...' : 'Resend Code'}
                     </button>
@@ -2851,7 +2831,7 @@ export default function AccountPage({
                     value={resetOtp}
                     onChange={(e) => setResetOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
                     placeholder="Enter 6-digit code"
-                    className="w-full text-center tracking-[0.3em] font-mono text-base font-extrabold py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:border-[#18753C] outline-none transition"
+                    className="w-full text-center tracking-[0.3em] font-mono text-base font-extrabold py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:border-brand-700 outline-none transition"
                     autoFocus
                     required
                   />
@@ -2867,7 +2847,7 @@ export default function AccountPage({
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       placeholder="••••••••"
-                      className="w-full pl-3 pr-10 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm font-semibold text-gray-900 focus:bg-white focus:border-[#18753C] outline-none transition"
+                      className="w-full pl-3 pr-10 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm font-semibold text-gray-900 focus:bg-white focus:border-brand-700 outline-none transition"
                       required
                     />
                     <button
@@ -2875,7 +2855,7 @@ export default function AccountPage({
                       onClick={() => setShowNewPassword(!showNewPassword)}
                       className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 text-xs cursor-pointer"
                     >
-                      <i className={`fa-solid ${showNewPassword ? 'fa-eye-slash' : 'fa-eye'}`}></i>
+                      <Icon name={`fa-solid ${showNewPassword ? 'fa-eye-slash' : 'fa-eye'}`} />
                     </button>
                   </div>
                 </div>
@@ -2890,7 +2870,7 @@ export default function AccountPage({
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="••••••••"
-                      className="w-full pl-3 pr-10 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm font-semibold text-gray-900 focus:bg-white focus:border-[#18753C] outline-none transition"
+                      className="w-full pl-3 pr-10 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs sm:text-sm font-semibold text-gray-900 focus:bg-white focus:border-brand-700 outline-none transition"
                       required
                     />
                     <button
@@ -2898,7 +2878,7 @@ export default function AccountPage({
                       onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                       className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 text-xs cursor-pointer"
                     >
-                      <i className={`fa-solid ${showConfirmPassword ? 'fa-eye-slash' : 'fa-eye'}`}></i>
+                      <Icon name={`fa-solid ${showConfirmPassword ? 'fa-eye-slash' : 'fa-eye'}`} />
                     </button>
                   </div>
                 </div>
@@ -2914,16 +2894,16 @@ export default function AccountPage({
                   <button
                     type="submit"
                     disabled={resettingPassword || resetOtp.length < 6 || !newPassword}
-                    className="px-5 py-2.5 bg-[#18753C] hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="px-5 py-2.5 bg-brand-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {resettingPassword ? (
                       <>
-                        <i className="fa-solid fa-circle-notch fa-spin"></i>
+                        <Icon name="circle-notch" className="animate-spin" />
                         <span>Updating Password...</span>
                       </>
                     ) : (
                       <>
-                        <i className="fa-solid fa-check"></i>
+                        <Icon name="check" />
                         <span>Update Password</span>
                       </>
                     )}
@@ -2935,8 +2915,8 @@ export default function AccountPage({
             {/* Step 3: Success Screen */}
             {passwordStep === 'success' && (
               <div className="mt-6 py-4 flex flex-col items-center text-center space-y-3">
-                <div className="w-14 h-14 rounded-full bg-emerald-100 text-[#18753C] flex items-center justify-center text-2xl shadow-sm animate-bounce">
-                  <i className="fa-solid fa-check"></i>
+                <div className="w-14 h-14 rounded-full bg-emerald-100 text-brand-700 flex items-center justify-center text-2xl shadow-sm animate-bounce">
+                  <Icon name="check" />
                 </div>
                 <h4 className="text-base font-extrabold text-gray-900">Password Updated Successfully!</h4>
                 <p className="text-xs text-gray-600 max-w-xs leading-relaxed">
@@ -2945,7 +2925,7 @@ export default function AccountPage({
                 <button
                   type="button"
                   onClick={() => setIsPasswordModalOpen(false)}
-                  className="mt-2 px-6 py-2 bg-[#18753C] text-white rounded-xl text-xs font-bold hover:bg-emerald-800 transition cursor-pointer"
+                  className="mt-2 px-6 py-2 bg-brand-700 text-white rounded-xl text-xs font-bold hover:bg-emerald-800 transition cursor-pointer"
                 >
                   Done
                 </button>
@@ -2958,9 +2938,9 @@ export default function AccountPage({
       {/* Toast Notification */}
       {toast && (
         <div className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-6 py-3 rounded-full text-white text-xs font-extrabold shadow-xl transition-all duration-300 flex items-center gap-2 ${
-          toast.type === 'error' ? 'bg-red-600' : 'bg-[#18753C]'
+          toast.type === 'error' ? 'bg-red-600' : 'bg-brand-700'
         }`}>
-          <i className={`fa-solid ${toast.type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-check'}`}></i>
+          <Icon name={`fa-solid ${toast.type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-check'}`} />
           <span>{toast.message}</span>
         </div>
       )}

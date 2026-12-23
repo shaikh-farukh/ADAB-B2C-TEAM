@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import './App.css';
-import FloatingCartBar from './components/FloatingCartBar';
+import { SiteHeader, BottomNav, SiteFooter, FloatingCartBar, LocationModal } from './components/layout';
+import { resolveFallbackBackTarget, hasInAppHistory } from './utils/navigation';
 import CartView from './components/CartView';
 import CheckoutView from './components/CheckoutView';
 import OrderSuccessView from './components/OrderSuccessView';
@@ -27,10 +28,10 @@ import OffersPage from './pages/OffersPage';
 import BrandPage from './pages/BrandPage';
 import GuestAuthGate from './components/GuestAuthGate';
 import ErrorBoundary from './components/ErrorBoundary';
-import BrandLogo from './components/BrandLogo';
 import { CartAPI, CheckoutAPI, WishlistAPI, OrderAPI, CustomerAPI, getCurrentUserId, getSessionToken, resetSessionToken } from './services/api';
 import { api, clearApiCache } from './api/api';
 
+import Icon from './components/ui/Icon';
 export default function App() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -62,28 +63,40 @@ export default function App() {
     }
   });
 
-  // Auto-prompt login popup after 1 second for unauthenticated visitors viewing the home page
-  const hasAutoPromptedLoginRef = useRef(false);
-
-  useEffect(() => {
-    // Only auto-prompt for non-logged-in users
-    if (currentUser || hasAutoPromptedLoginRef.current) return;
-    // Only prompt when user is viewing the home/landing page
-    if (activeTab !== 'home' && activeTab !== '') return;
-
-    const timer = setTimeout(() => {
-      if (!currentUser && !hasAutoPromptedLoginRef.current) {
-        hasAutoPromptedLoginRef.current = true;
-        setAuthMode('login');
-        setActiveTab('login');
-      }
-    }, 1000);
-
-    return () => clearTimeout(timer);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentUser, activeTab]);
-
   const currentUserId = currentUser?.id || null;
+
+  // Guest-friendly pincode-first location (works without login)
+  const [guestLocation, setGuestLocation] = useState(() => {
+    try {
+      const saved = localStorage.getItem('adab_guest_location');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
+
+  const handleSelectGuestLocation = (loc) => {
+    setGuestLocation(loc);
+    try {
+      if (loc) localStorage.setItem('adab_guest_location', JSON.stringify(loc));
+      else localStorage.removeItem('adab_guest_location');
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  // Single canonical back handler: prefers browser history (matches hardware back),
+  // falls back to sensible parent route only on direct deep links / page refresh.
+  const handleBack = () => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    if (hasInAppHistory()) {
+      navigate(-1);
+      return;
+    }
+    const target = resolveFallbackBackTarget(activeTab, isFromAccount);
+    setActiveTab(target);
+  };
 
   const [storeCount, setStoreCount] = useState(() => {
     if (typeof import.meta !== 'undefined' && import.meta.env?.MODE === 'test') {
@@ -245,10 +258,9 @@ export default function App() {
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
-    if (searchQuery.trim()) {
-      setShowSuggestions(false);
-      navigate(`/search?q=${encodeURIComponent(searchQuery)}`);
-    }
+    setShowSuggestions(false);
+    const trimmed = searchQuery.trim();
+    navigate(trimmed ? `/search?q=${encodeURIComponent(trimmed)}` : '/search');
   };
 
   // Load cart from backend
@@ -408,10 +420,10 @@ export default function App() {
         typeof res?.data?.unread_count === 'number'
           ? res.data.unread_count
           : typeof res?.unread_count === 'number'
-          ? res.unread_count
-          : typeof res?.data === 'number'
-          ? res.data
-          : 0;
+            ? res.unread_count
+            : typeof res?.data === 'number'
+              ? res.data
+              : 0;
       setUnreadNotifications(count);
     } catch (err) {
       console.warn('Could not fetch unread notifications count:', err.message);
@@ -517,7 +529,7 @@ export default function App() {
     return () => {
       if (ordersTimer) clearTimeout(ordersTimer);
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser?.id]);
 
   // Live polling for unread notifications every 60 seconds when authenticated
@@ -528,7 +540,7 @@ export default function App() {
       refreshNotifications();
     }, 60000);
     return () => clearInterval(interval);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser?.id]);
 
   useEffect(() => {
@@ -564,7 +576,7 @@ export default function App() {
       }
     };
     loadInitialAddress();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Automatically refresh orders whenever user navigates to orders, orderhistory, or track
@@ -572,7 +584,7 @@ export default function App() {
     if (activeTab === 'orders' || activeTab === 'orderhistory' || activeTab === 'track') {
       refreshOrders();
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab]);
 
   // Fetch complete order details whenever tracking tab is active
@@ -584,7 +596,7 @@ export default function App() {
         })
         .catch((e) => console.warn('Could not fetch active order items:', e));
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, activeOrder?.id]);
 
   const handleSelectAddress = (addr) => {
@@ -951,7 +963,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen min-h-dvh bg-[#F6F9F6] text-[#0F172A] flex flex-col font-sans w-full max-w-full overflow-x-clip">
+    <div className="min-h-screen min-h-dvh bg-surface-bg text-slate-900 flex flex-col font-sans w-full max-w-full overflow-x-clip">
       {/* Toast Notification */}
       {toastMessage && (
         <div className="toast" id="toast">
@@ -959,623 +971,119 @@ export default function App() {
         </div>
       )}
 
-      {/* Website Top Navigation */}
-      <header className="site-nav" id="siteNav">
-        <div className="site-nav-inner">
-          <button type="button" className="site-logo" onClick={() => setActiveTab('home')} aria-label="ADAB Home">
-            <BrandLogo imgClassName="site-logo-img" />
-          </button>
-          <nav className="site-links">
-          <button
-            type="button"
-            className={`site-link ${activeTab === 'home' || isAuthPage ? 'on' : ''}`}
-            onClick={() => setActiveTab('home')}
+      {/* Extracted Production Header Shell (Logo, Location/ETA, Persistent Search, Wishlist, Account, Cart + CategoryBar) */}
+      <SiteHeader
+        activeTab={activeTab}
+        isAuthPage={isAuthPage}
+        currentUser={currentUser}
+        selectedAddress={selectedAddress}
+        guestLocation={guestLocation}
+        failedAvatarUrl={failedHeaderAvatarUrl}
+        onAvatarError={() => setFailedHeaderAvatarUrl(currentUser?.profile_picture_url || currentUser?.avatar_url || currentUser?.avatar || null)}
+        searchQuery={searchQuery}
+        onSearchChange={(val) => setSearchQuery(val)}
+        onSearchSubmit={handleSearchSubmit}
+        onSearchClear={() => {
+          setSearchQuery('');
+          setSuggestions([]);
+        }}
+        suggestions={suggestions}
+        suggestionsLoading={suggestionsLoading}
+        suggestionsError={suggestionsError}
+        suggestionsLoaded={suggestionsLoaded}
+        showSuggestions={showSuggestions}
+        onShowSuggestions={setShowSuggestions}
+        onSelectSuggestion={(suggestion) => {
+          setSearchQuery(suggestion);
+          setShowSuggestions(false);
+          navigate(`/search?q=${encodeURIComponent(suggestion)}`);
+        }}
+        onRetrySuggestions={() => fetchSuggestions(searchQuery, true)}
+        wishlistCount={wishlist.length}
+        cartItemCount={totalItemCount}
+        cartTotal={grandTotal}
+        onOpenLocation={() => setIsLocationModalOpen(true)}
+        onNavigate={(tab, opts) => setActiveTab(tab, opts)}
+        onLoginClick={() => {
+          setAuthMode('login');
+          setActiveTab('login');
+        }}
+      />
+
+      {/* Subpage Header — single canonical back button owner across all sub-screens */}
+      {activeTab !== 'home' && activeTab !== 'search' && !isAuthPage && activeTab !== 'account' && (() => {
+        const isCompactSubHeader = activeTab === 'browse' || activeTab.startsWith('product/');
+        return (
+          <div
+            id="subHeader"
+            className={`subpage-header ${isCompactSubHeader
+                ? '!py-1.5 !px-3 sm:!px-6 !min-h-[38px] !max-h-[40px] border-b border-slate-200/80 bg-white/95'
+                : ''
+              }`}
           >
-              Explore
-            </button>
             <button
               type="button"
-              className={`site-link ${activeTab === 'browse' ? 'on' : ''}`}
-              onClick={() => setActiveTab('browse')}
+              onClick={handleBack}
+              aria-label="Go back"
+              className={`${isCompactSubHeader ? 'w-7 h-7' : 'w-9 h-9'} flex items-center justify-center -ml-1 text-slate-700 hover:text-slate-950 cursor-pointer rounded-lg hover:bg-slate-100 transition`}
             >
-              Browse
+              <Icon name={`fa-solid fa-arrow-left ${isCompactSubHeader ? 'text-sm' : 'text-base'}`} />
             </button>
-            <button
-              type="button"
-              className={`site-link ${activeTab === 'stores' || activeTab === 'shops' ? 'on' : ''}`}
-              onClick={() => setActiveTab('stores')}
-            >
-              Shops
-            </button>
-            <button
-              type="button"
-              className={`site-link ${activeTab === 'categories' ? 'on' : ''}`}
-              onClick={() => setActiveTab('categories')}
-            >
-              Categories
-            </button>
-            <button
-              type="button"
-              className={`site-link ${activeTab === 'offers' ? 'on' : ''}`}
-              onClick={() => setActiveTab('offers')}
-            >
-              Offers
-            </button>
-            <button
-              type="button"
-              className={`site-link ${activeTab === 'orders' ? 'on' : ''}`}
-              onClick={() => setActiveTab('orders')}
-            >
-              Orders
-            </button>
-            <button
-              type="button"
-              className={`site-link ${activeTab === 'account' ? 'on' : ''}`}
-              onClick={() => setActiveTab('account')}
-            >
-              Account
-            </button>
-          </nav>
-          <div className="site-actions">
-            <button
-              type="button"
-              className="site-btn"
-              onClick={() => setActiveTab('search')}
-              aria-label="Search"
-            >
-              <i className="fa-solid fa-magnifying-glass"></i>
-              <span className="hidden min-[1440px]:inline">Search</span>
-            </button>
-            <button
-              type="button"
-              className="site-btn"
-              onClick={() => setActiveTab('points')}
-              title={`ADAB Reward Points Balance: ${points.toLocaleString('en-IN')} (Click to view ledger)`}
-            >
-              <i className="fa-solid fa-star" style={{ color: '#F59E0B' }}></i>
-              <span id="navPoints">{points.toLocaleString('en-IN')}</span>
-            </button>
-            <button
-              type="button"
-              className="site-btn relative"
-              onClick={() => setActiveTab('notifications')}
-              aria-label="Notifications"
-              id="desktopNotificationBtn"
-              data-testid="desktop-notification-btn"
-              title={`${unreadNotifications} unread notifications`}
-            >
-              <i className="fa-solid fa-bell"></i>
-              {unreadNotifications > 0 && (
-                <span
-                  className="site-badge"
-                  id="desktopNotificationBadge"
-                  data-testid="desktop-notification-badge"
-                >
-                  {unreadNotifications > 99 ? '99+' : unreadNotifications}
-                </span>
-              )}
-            </button>
-            {currentUser ? (
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  className="site-btn font-bold text-gray-800 flex items-center gap-2 hover:bg-green-50 transition-colors"
-                  onClick={() => setActiveTab('account')}
-                  title="View Profile & Account"
-                >
-                  <div className="w-6 h-6 rounded-full bg-[#18753C] text-white flex items-center justify-center text-xs font-black overflow-hidden shrink-0">
-                    {(() => {
-                      const rawAvatar = currentUser.profile_picture_url || currentUser.avatar_url;
-                      const validAvatar = typeof rawAvatar === 'string' && rawAvatar.trim() && rawAvatar !== 'null' && rawAvatar !== 'undefined'
-                        ? rawAvatar.trim()
-                        : null;
-                      return validAvatar && failedHeaderAvatarUrl !== validAvatar ? (
-                        <img
-                          src={validAvatar}
-                          alt=""
-                          className="w-full h-full object-cover"
-                          onError={() => setFailedHeaderAvatarUrl(validAvatar)}
-                        />
-                      ) : (
-                        (currentUser.name || currentUser.full_name || 'U').charAt(0).toUpperCase()
-                      );
-                    })()}
-                  </div>
-                  <span className="truncate max-w-[65px] lg:max-w-[85px] xl:max-w-[120px]">{currentUser.name || currentUser.full_name || 'Account'}</span>
-                </button>
-                <button
-                  type="button"
-                  className="site-btn !px-2.5 text-gray-400 hover:text-red-600 transition-colors"
-                  onClick={handleLogout}
-                  title="Sign Out"
-                  aria-label="Sign Out"
-                >
-                  <i className="fa-solid fa-arrow-right-from-bracket"></i>
-                </button>
-              </div>
-            ) : (
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  className="site-btn"
-                  onClick={() => {
-                    setAuthMode('login');
-                    setActiveTab('login');
-                  }}
-                  id="navLoginBtn"
-                >
-                  <i className="fa-solid fa-user"></i>
-                  <span id="navAuth">Login</span>
-                </button>
-                <button
-                  type="button"
-                  className="site-btn !bg-emerald-50 !border-[#18753C] !text-[#18753C] hover:!bg-[#18753C] hover:!text-white font-extrabold transition-all"
-                  onClick={() => {
-                    setAuthMode('register');
-                    setActiveTab('signup');
-                  }}
-                  id="navSignupBtn"
-                >
-                  <i className="fa-solid fa-user-plus"></i>
-                  <span id="navSignup" className="hidden lg:inline">Sign Up</span>
-                </button>
-              </div>
-            )}
-            <button
-              type="button"
-              className="site-btn primary"
-              onClick={() => setActiveTab('cart')}
-            >
-              <i className="fa-solid fa-cart-shopping"></i>Cart
-              {totalItemCount > 0 && (
-                <span className="site-badge" id="navCart">
-                  {totalItemCount}
-                </span>
-              )}
-            </button>
+            <h1 id="subHeaderTitle" className={`font-extrabold flex-1 min-w-0 truncate capitalize ${isCompactSubHeader ? 'text-xs sm:text-sm text-slate-800' : 'text-base'}`}>
+              {activeTab === 'login' || activeTab === 'signup' || activeTab === 'register'
+                ? (activeTab === 'signup' || activeTab === 'register' || authMode === 'register' ? 'Create Account' : 'Login / Register')
+                : activeTab === 'cart'
+                  ? 'Your Cart'
+                  : activeTab === 'checkout'
+                    ? 'Checkout'
+                    : activeTab === 'orders'
+                      ? 'Your Orders'
+                      : activeTab === 'orderhistory'
+                        ? 'Order History'
+                        : activeTab === 'track'
+                          ? 'Track Delivery'
+                          : activeTab === 'offers'
+                            ? 'Deals & Offers'
+                            : activeTab === 'stores' || activeTab === 'shops'
+                              ? 'Local Verified Shops'
+                              : activeTab === 'browse'
+                                ? 'Browse Products'
+                                : activeTab === 'brands'
+                                  ? 'All Brands'
+                                  : activeTab.startsWith('brands/')
+                                    ? 'Brand Store'
+                                    : activeTab === 'categories'
+                                      ? 'Shop by Category'
+                                      : activeTab === 'notifications'
+                                        ? 'Notifications'
+                                        : activeTab === 'returns'
+                                          ? 'Returns & Refunds'
+                                          : activeTab === 'reviews'
+                                            ? 'My Reviews'
+                                            : activeTab === 'help' || activeTab === 'messages' || activeTab === 'support'
+                                              ? 'Help & Support'
+                                              : activeTab === 'points' || activeTab === 'rewards'
+                                                ? 'Reward Points'
+                                                : activeTab === 'account'
+                                                  ? 'My Account'
+                                                  : activeTab.startsWith('product/')
+                                                    ? 'Product Details'
+                                                    : activeTab}
+            </h1>
           </div>
-        </div>
-      </header>
-
-      {/* Main App Header (Shown on Home & Background Explore) */}
-      {(activeTab === 'home' || isAuthPage) && (
-        <header id="appHeader" className="app-header relative z-30 text-white w-full max-w-full rounded-b-[24px] min-[900px]:rounded-none">
-          <div className="page px-3.5 sm:px-4 pt-3 sm:pt-4 pb-4 sm:pb-5 w-full">
-            {/* Top Bar: Brand + Action Buttons (hidden on >=900px by CSS) */}
-            <div className="flex items-center justify-between gap-2 mb-2.5 sm:mb-3">
-              <div className="flex items-center gap-2 min-w-0 shrink-0">
-                <BrandLogo
-                  variant="onDark"
-                  imgClassName="h-7 sm:h-8 w-auto"
-                  plateClassName="px-2 py-1 rounded-xl bg-white/95 shadow-xs"
-                />
-                <div className="hidden min-[480px]:block min-w-0">
-                  <div className="text-[10px] sm:text-[11px] text-green-100 font-semibold truncate leading-tight">
-                    {storeCount} local stores{selectedAddress?.city ? ` · ${selectedAddress.city}` : ''}
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1.5 shrink-0">
-                {currentUser ? (
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('account')}
-                      className="glass px-2 sm:px-2.5 h-8 sm:h-9 rounded-full flex items-center gap-1.5 text-xs font-bold transition hover:bg-white/30 cursor-pointer"
-                    >
-                      <div className="w-5 h-5 rounded-full bg-white text-[#18753C] flex items-center justify-center text-[10px] font-black overflow-hidden shrink-0">
-                        {(() => {
-                          const rawAvatar = currentUser.profile_picture_url || currentUser.avatar_url;
-                          const validAvatar = typeof rawAvatar === 'string' && rawAvatar.trim() && rawAvatar !== 'null' && rawAvatar !== 'undefined'
-                            ? rawAvatar.trim()
-                            : null;
-                          return validAvatar && failedHeaderAvatarUrl !== validAvatar ? (
-                            <img
-                              src={validAvatar}
-                              alt=""
-                              className="w-full h-full object-cover"
-                              onError={() => setFailedHeaderAvatarUrl(validAvatar)}
-                            />
-                          ) : (
-                            (currentUser.name || currentUser.full_name || 'U').charAt(0).toUpperCase()
-                          );
-                        })()}
-                      </div>
-                      <span className="truncate max-w-[54px] sm:max-w-[70px]">{(currentUser.name || currentUser.full_name || 'You').split(' ')[0]}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleLogout}
-                      className="hidden sm:flex glass w-9 h-9 rounded-full items-center justify-center text-xs font-bold transition hover:bg-red-500/30 cursor-pointer"
-                      title="Sign Out"
-                      aria-label="Sign Out"
-                    >
-                      <i className="fa-solid fa-arrow-right-from-bracket text-xs"></i>
-                    </button>
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAuthMode('login');
-                        setActiveTab('login');
-                      }}
-                      className="glass px-2.5 h-8 rounded-full flex items-center gap-1 text-[11px] font-extrabold transition hover:bg-white/30 cursor-pointer"
-                    >
-                      <i className="fa-solid fa-user text-[10px]"></i>
-                      <span>Login</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAuthMode('register');
-                        setActiveTab('signup');
-                      }}
-                      className="bg-white text-[#18753C] shadow-xs px-2.5 h-8 rounded-full flex items-center gap-1 text-[11px] font-extrabold transition hover:bg-emerald-50 cursor-pointer"
-                    >
-                      <i className="fa-solid fa-user-plus text-[10px]"></i>
-                      <span className="hidden min-[380px]:inline">Sign Up</span>
-                      <span className="min-[380px]:hidden">Join</span>
-                    </button>
-                  </div>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('notifications')}
-                  className="glass w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center relative transition hover:bg-white/30 cursor-pointer"
-                  aria-label="Notifications"
-                  id="mobileNotificationBtn"
-                  data-testid="mobile-notification-btn"
-                  title={`${unreadNotifications} unread notifications`}
-                >
-                  <i className="fa-solid fa-bell text-xs sm:text-sm"></i>
-                  {unreadNotifications > 0 && (
-                    <span
-                      className="absolute -top-0.5 -right-0.5 min-w-[15px] h-3.5 px-0.5 bg-brand-coral rounded-full text-[8px] font-bold flex items-center justify-center text-white shadow-2xs"
-                      id="mobileNotificationBadge"
-                      data-testid="mobile-notification-badge"
-                    >
-                      {unreadNotifications > 99 ? '99+' : unreadNotifications}
-                    </span>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('wishlist')}
-                  className="glass w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center relative transition hover:bg-white/30 cursor-pointer text-brand-coral"
-                >
-                  <i className="fa-solid fa-heart text-xs sm:text-sm"></i>
-                  {wishlist.length > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 bg-brand-coral text-white rounded-full text-[8px] font-bold flex items-center justify-center">
-                      {wishlist.length}
-                    </span>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('points')}
-                  className="glass px-2 sm:px-2.5 h-8 sm:h-9 rounded-full flex items-center gap-1 text-[11px] sm:text-xs font-bold transition hover:bg-white/30 cursor-pointer"
-                  title={`ADAB Reward Points: ${points.toLocaleString('en-IN')} (Click to view)`}
-                >
-                  <i className="fa-solid fa-star text-amber-300"></i>
-                  <span>{points.toLocaleString('en-IN')}</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Desktop Balanced Hero Layout: Left column has delivery, headline, search, stats; Right column has live local showcase */}
-            <div className="hero-grid-wrapper lg:grid lg:grid-cols-12 lg:gap-8 lg:items-center">
-              <div className="lg:col-span-7 xl:col-span-7 flex flex-col justify-center">
-                {/* Location Delivery Selector */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!currentUser) {
-                      setActiveTab('login');
-                      showToast('Please login to set your delivery address.');
-                      return;
-                    }
-                    setIsAddressModalOpen(true);
-                  }}
-                  className="flex items-center gap-2 mb-3 text-left w-full group cursor-pointer max-w-3xl"
-                >
-                  <i className="fa-solid fa-location-dot text-brand-coral text-base"></i>
-                  <div className="flex-1 min-w-0">
-                    <div className="text-[10px] font-bold text-green-100 uppercase tracking-wider">
-                      Deliver to
-                    </div>
-                    <div className="font-extrabold text-sm truncate flex items-center gap-1">
-                      {currentUser && selectedAddress
-                        ? `${selectedAddress.label || selectedAddress.type || 'Home'} · ${selectedAddress.address_line ? selectedAddress.address_line.split(',')[0] : (selectedAddress.address ? selectedAddress.address.split(',')[0] : (selectedAddress.area_name || selectedAddress.building_name || 'Delivery Area'))}${selectedAddress.city ? `, ${selectedAddress.city}` : ''}`
-                        : currentUser
-                        ? 'Select Delivery Address'
-                        : 'Login to set address'}
-                      <i className="fa-solid fa-chevron-down text-[9px] opacity-70 group-hover:translate-y-0.5 transition-transform"></i>
-                    </div>
-                  </div>
-                  <span className="delivery-pill shrink-0">
-                    <i className="fa-solid fa-bolt mr-1"></i>14–45 min
-                  </span>
-                </button>
-
-                {/* Hero Copy (subtitle condensed on mobile <640px so banner fits comfortably above the fold) */}
-                <div className="hero-copy">
-                  <h1>
-                    Your neighbourhood shops,<br className="hidden md:block" /> delivered in minutes.
-                  </h1>
-                  <p className="hidden sm:block">
-                    Groceries, dairy, fashion and more from {storeCount} trusted local stores{selectedAddress?.city ? ` in ${selectedAddress.city}` : ''} — one cart, one delivery.
-                  </p>
-                </div>
-
-                {/* Search Input with autocomplete suggestions */}
-                <form onSubmit={handleSearchSubmit} className="relative w-full max-w-3xl">
-                  <div className="search-pill w-full flex items-center gap-2.5 sm:gap-3 bg-white rounded-2xl px-3.5 sm:px-4 py-2.5 sm:py-3 text-left text-gray-800 shadow-sm">
-                    <i className="fa-solid fa-magnifying-glass text-brand-green text-lg"></i>
-                    <input
-                      type="text"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      onFocus={() => { if (suggestions.length > 0) setShowSuggestions(true); }}
-                      onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
-                      id="global-search-input"
-                      name="global_search"
-                      placeholder="Search for fresh groceries, fashion, electronics..."
-                      className="w-full bg-transparent border-none text-sm font-medium text-gray-900 placeholder-gray-400 focus:outline-none"
-                    />
-                    {searchQuery && (
-                      <button
-                        type="button"
-                        onClick={() => { setSearchQuery(''); setSuggestions([]); }}
-                        className="text-gray-400 hover:text-gray-600 text-xs cursor-pointer"
-                      >
-                        <i className="fa-solid fa-xmark"></i>
-                      </button>
-                    )}
-                  </div>
-
-                  {/* Suggestions Dropdown */}
-                  {showSuggestions && (suggestionsLoading || suggestionsError || (suggestionsLoaded && suggestions.length > 0)) && (
-                    <div className="absolute top-full left-0 right-0 mt-1.5 bg-white border border-gray-200 rounded-2xl shadow-xl z-50 overflow-hidden text-gray-800">
-                      {suggestionsLoading ? (
-                        <div className="px-4 py-3 text-sm text-gray-500 font-medium">Searching suggestions...</div>
-                      ) : suggestionsError ? (
-                        <div className="px-4 py-3 flex items-center justify-between gap-3 text-sm">
-                          <span className="text-red-600 font-medium">{suggestionsError}</span>
-                          <button
-                            type="button"
-                            disabled={suggestionsLoading}
-                            onMouseDown={(e) => e.preventDefault()}
-                            onClick={() => fetchSuggestions(searchQuery, true)}
-                            className="px-3 py-1 rounded-lg bg-[#18753C] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
-                          >
-                            Retry
-                          </button>
-                        </div>
-                      ) : (
-                        suggestions.map((suggestion, idx) => (
-                          <div
-                            key={idx}
-                            onMouseDown={(e) => {
-                              e.preventDefault();
-                              setSearchQuery(suggestion);
-                              setShowSuggestions(false);
-                              navigate(`/search?q=${encodeURIComponent(suggestion)}`);
-                            }}
-                            className="px-4 py-3 hover:bg-green-50 cursor-pointer text-sm font-semibold text-gray-700 flex items-center gap-3 transition-colors border-b border-gray-50 last:border-0"
-                          >
-                            <i className="fa-solid fa-magnifying-glass text-gray-400 text-xs"></i>
-                            <span>{suggestion}</span>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  )}
-                </form>
-
-                {/* Popular Search Quick Discovery Chips (single horizontal scroll row on mobile) */}
-                <div className="flex items-center gap-1.5 mt-2.5 overflow-x-auto hide-scroll flex-nowrap sm:flex-wrap pb-0.5">
-                  <span className="text-[11px] text-green-100 font-bold shrink-0">Popular:</span>
-                  {[
-                    { label: 'Milk & Dairy', path: '/browse?category=dairy-eggs' },
-                    { label: 'Fresh Veggies', path: '/browse?category=fresh-vegetables' },
-                    { label: 'Atta & Staples', path: '/browse?category=pantry-staples' },
-                    { label: 'Balaji Chips', path: '/search?q=Balaji' },
-                    { label: 'Cooking Oil', path: '/browse?category=spices-edible-oils' }
-                  ].map(({ label, path }) => (
-                    <button
-                      key={label}
-                      type="button"
-                      onClick={() => {
-                        setSearchQuery(label);
-                        navigate(path);
-                      }}
-                      className="px-2.5 py-0.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-[11px] font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-
-                {/* Hero Stats (shown on desktop >= 900px matching demo) */}
-                <div className="hero-stats">
-                  <span>🏪 {storeCount} local stores</span>
-                  <span>⚡ 14–45 min delivery</span>
-                  <span>⭐ Earn rewards on every order</span>
-                  <span>🔒 Secure payments</span>
-                </div>
-              </div>
-
-              {/* Right Side Desktop Hero Showcase (eliminates empty space on wide monitors) */}
-              <div className="hidden lg:flex lg:col-span-5 xl:col-span-5 flex-col justify-center">
-                <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-3xl p-5 xl:p-6 text-white shadow-xl relative overflow-hidden">
-                  <div className="absolute -top-10 -right-10 w-36 h-36 bg-[#F26E21]/20 rounded-full blur-2xl pointer-events-none"></div>
-                  <div className="flex items-center justify-between mb-3.5">
-                    <span className="px-3 py-1 rounded-full bg-white/20 text-xs font-black tracking-wide text-amber-300 flex items-center gap-1.5">
-                      <i className="fa-solid fa-bolt text-amber-300"></i> {selectedAddress?.city || 'Local'} Instant Kirana
-                    </span>
-                    <span className="text-xs text-emerald-200 font-bold">14–45 Min Express</span>
-                  </div>
-                  <h3 className="text-lg font-black text-white leading-tight mb-1.5">
-                    Fresh from Neighbourhood Stores
-                  </h3>
-                  <p className="text-xs text-emerald-100 font-medium mb-4 leading-relaxed">
-                    Order from verified local kirana merchants with zero price markups and direct store pricing.
-                  </p>
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => navigate('/browse?category=fruits-vegetables')}
-                      className="bg-white/15 hover:bg-white/25 border border-white/15 rounded-xl p-2.5 text-left transition cursor-pointer flex items-center gap-2"
-                    >
-                      <span className="text-xl">🥬</span>
-                      <div>
-                        <div className="text-xs font-black">Fresh Veggies</div>
-                        <div className="text-[10px] text-emerald-200">Daily batches</div>
-                      </div>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => navigate('/browse?category=dairy-eggs')}
-                      className="bg-white/15 hover:bg-white/25 border border-white/15 rounded-xl p-2.5 text-left transition cursor-pointer flex items-center gap-2"
-                    >
-                      <span className="text-xl">🥛</span>
-                      <div>
-                        <div className="text-xs font-black">Milk & Dairy</div>
-                        <div className="text-[10px] text-emerald-200">Morning fresh</div>
-                      </div>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => navigate('/browse?category=pantry-staples')}
-                      className="bg-white/15 hover:bg-white/25 border border-white/15 rounded-xl p-2.5 text-left transition cursor-pointer flex items-center gap-2"
-                    >
-                      <span className="text-xl">🌾</span>
-                      <div>
-                        <div className="text-xs font-black">Atta & Dals</div>
-                        <div className="text-[10px] text-emerald-200">Kirana staples</div>
-                      </div>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => navigate('/offers')}
-                      className="bg-[#F26E21] hover:bg-[#d95d18] text-white rounded-xl p-2.5 text-left transition cursor-pointer flex items-center gap-2 shadow-sm"
-                    >
-                      <span className="text-xl">🏷️</span>
-                      <div>
-                        <div className="text-xs font-black">Active Deals</div>
-                        <div className="text-[10px] text-orange-100">Store discounts</div>
-                      </div>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </header>
-      )}
-
-      {/* Subpage Header (Shown on Cart/Checkout/Orders/Track/Other screens) */}
-      {activeTab !== 'home' && activeTab !== 'search' && !isAuthPage && activeTab !== 'account' && activeTab !== 'points' && activeTab !== 'rewards' && (
-        <div
-          id="subHeader"
-          className={`subpage-header ${
-            activeTab === 'browse'
-              ? '!py-1.5 !px-3 sm:!px-6 !min-h-[38px] !max-h-[40px] border-b border-gray-200/80 bg-white/95'
-              : ''
-          }`}
-        >
-          <button
-            type="button"
-            onClick={() => {
-              window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-              if (activeTab === 'track') {
-                setActiveTab('orders', isFromAccount ? { state: { fromAccount: true } } : undefined);
-              } else if (activeTab === 'orderhistory') {
-                setActiveTab('orders', isFromAccount ? { state: { fromAccount: true } } : undefined);
-              } else if (activeTab === 'checkout') {
-                setActiveTab('cart');
-              } else if (activeTab.startsWith('brands/')) {
-                setActiveTab('brands');
-              } else if (
-                activeTab === 'orders' ||
-                activeTab === 'wishlist' ||
-                activeTab === 'notifications' ||
-                activeTab === 'returns' ||
-                activeTab === 'reviews' ||
-                activeTab === 'help' ||
-                activeTab === 'messages' ||
-                activeTab === 'support' ||
-                activeTab === 'points' ||
-                activeTab === 'rewards'
-              ) {
-                if (isFromAccount) {
-                  setActiveTab('account');
-                } else {
-                  setActiveTab('home');
-                }
-              } else {
-                setActiveTab('home');
-              }
-            }}
-            className={`${activeTab === 'browse' ? 'w-6 h-6' : 'w-8 h-8'} flex items-center justify-center -ml-1 text-gray-700 hover:text-black cursor-pointer rounded-lg hover:bg-gray-100 transition`}
-          >
-            <i className={`fa-solid fa-arrow-left ${activeTab === 'browse' ? 'text-sm' : 'text-lg'}`}></i>
-          </button>
-          <h1 id="subHeaderTitle" className={`font-extrabold flex-1 min-w-0 truncate capitalize ${activeTab === 'browse' ? 'text-xs sm:text-sm text-slate-800' : 'text-base'}`}>
-            {activeTab === 'login' || activeTab === 'signup' || activeTab === 'register'
-              ? (activeTab === 'signup' || activeTab === 'register' || authMode === 'register' ? 'Create Account' : 'Login / Register')
-              : activeTab === 'cart'
-              ? 'Your Cart'
-              : activeTab === 'checkout'
-              ? 'Checkout'
-              : activeTab === 'orders'
-              ? 'Your Orders'
-              : activeTab === 'orderhistory'
-              ? 'Order History'
-              : activeTab === 'track'
-              ? 'Track Delivery'
-              : activeTab === 'offers'
-              ? 'Deals & Offers'
-              : activeTab === 'stores' || activeTab === 'shops'
-              ? 'Local Verified Shops'
-              : activeTab === 'browse'
-              ? 'Browse Products'
-              : activeTab === 'brands'
-              ? 'All Brands'
-              : activeTab.startsWith('brands/')
-              ? 'Brand Store'
-              : activeTab === 'categories'
-              ? 'Shop by Category'
-              : activeTab === 'notifications'
-              ? 'Notifications'
-              : activeTab === 'stores' || activeTab === 'browse'
-              ? 'Browse Products'
-              : activeTab === 'account'
-              ? 'My Account'
-              : activeTab.startsWith('product/')
-              ? 'Product Details'
-              : activeTab}
-          </h1>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Main Dynamic Content Area */}
       <main
-        className={`page flex-1 w-full max-w-full ${
-          activeTab === 'browse'
+        className={`page flex-1 w-full max-w-full ${activeTab === 'browse'
             ? `px-3 sm:px-4 min-[900px]:px-5 xl:px-8 pt-2 sm:pt-3 ${hasFloatingCartBar ? 'pb-36 min-[900px]:pb-6' : 'pb-24 min-[900px]:pb-6'}`
             : activeTab === 'cart' || activeTab === 'checkout' || activeTab === 'order-success' || activeTab === 'ordersuccess' || activeTab === 'track' || activeTab === 'points' || activeTab === 'rewards'
-            ? 'px-3 sm:px-5 min-[900px]:px-6 xl:px-8 pt-3 pb-24 min-[900px]:pb-8'
-            : activeTab.startsWith('product/')
-            ? `px-3 sm:px-5 min-[900px]:px-6 xl:px-8 pt-4 ${hasFloatingCartBar ? 'pb-44 min-[900px]:pb-8' : 'pb-36 min-[900px]:pb-8'}`
-            : `px-3 sm:px-5 min-[900px]:px-6 xl:px-8 pt-4 ${hasFloatingCartBar ? 'pb-36 min-[900px]:pb-8' : 'pb-24 min-[900px]:pb-8'}`
-        }`}
+              ? 'px-3 sm:px-5 min-[900px]:px-6 xl:px-8 pt-3 pb-24 min-[900px]:pb-8'
+              : activeTab.startsWith('product/')
+                ? `px-3 sm:px-5 min-[900px]:px-6 xl:px-8 pt-4 ${hasFloatingCartBar ? 'pb-44 min-[900px]:pb-8' : 'pb-36 min-[900px]:pb-8'}`
+                : `px-3 sm:px-5 min-[900px]:px-6 xl:px-8 pt-4 ${hasFloatingCartBar ? 'pb-36 min-[900px]:pb-8' : 'pb-24 min-[900px]:pb-8'}`
+          }`}
       >
         {/* Home Screen (Catalog, Deals, Stores, Trending by Mahi) */}
         {(activeTab === 'home' || isAuthPage) && (
@@ -1938,7 +1446,6 @@ export default function App() {
           (currentUser || typeof window === 'undefined') ? (
             renderAccountSharedView(
               <NotificationsView
-                onBack={() => (isFromAccount ? setActiveTab('account') : setActiveTab('home'))}
                 onNavigate={async (url) => {
                   if (!url) return;
                   const [pathPart, queryString] = url.split('?');
@@ -2031,7 +1538,6 @@ export default function App() {
           currentUser ? (
             renderAccountSharedView(
               <ReturnsView
-                onBack={() => (isFromAccount ? setActiveTab('account') : setActiveTab('home'))}
                 onNavigate={(tab, opts) => setActiveTab(tab, isFromAccount ? { state: { fromAccount: true }, ...opts } : opts)}
                 showToast={showToast}
                 preselectedOrder={returnTargetOrder}
@@ -2062,7 +1568,6 @@ export default function App() {
           currentUser ? (
             renderAccountSharedView(
               <ReviewsView
-                onBack={() => (isFromAccount ? setActiveTab('account') : setActiveTab('home'))}
                 onNavigate={(tab, opts) => setActiveTab(tab, isFromAccount ? { state: { fromAccount: true }, ...opts } : opts)}
                 showToast={showToast}
                 preselectedPendingItem={reviewTargetItem}
@@ -2092,7 +1597,6 @@ export default function App() {
         {(activeTab === 'help' || activeTab === 'messages' || activeTab === 'support') && (
           renderAccountSharedView(
             <HelpSupportView
-              onBack={() => (isFromAccount ? setActiveTab('account') : setActiveTab('home'))}
               onNavigate={(tab, opts) => setActiveTab(tab, isFromAccount ? { state: { fromAccount: true }, ...opts } : opts)}
               showToast={showToast}
               preselectedOrder={supportTargetOrder}
@@ -2108,7 +1612,6 @@ export default function App() {
           currentUser ? (
             renderAccountSharedView(
               <PointsView
-                onBack={() => (isFromAccount ? setActiveTab('account') : setActiveTab('home'))}
                 onNavigate={(tab, opts) => setActiveTab(tab, isFromAccount ? { state: { fromAccount: true }, ...opts } : opts)}
                 showToast={showToast}
                 pointsBalance={points}
@@ -2181,46 +1684,13 @@ export default function App() {
           )}
       </main>
 
-      {/* Website Footer (Desktop >= 900px matching unified-customer-portal-demo.html) */}
-      <footer className="site-footer">
-        <div className="site-footer-inner">
-          <div>
-            <BrandLogo
-              variant="onDark"
-              imgClassName="h-9 w-auto"
-              plateClassName="px-3.5 py-2 rounded-2xl bg-white/95 shadow-sm"
-              className="mb-3.5"
-            />
-            <p style={{ fontSize: '13px', lineHeight: '1.7', maxWidth: '320px' }}>
-              Your local stores, one place. Supporting neighbourhood businesses with fast, reliable delivery.
-            </p>
-          </div>
-          <div>
-            <h4>Shop</h4>
-            <a onClick={() => setActiveTab('stores')}>All shops</a>
-            <a onClick={() => setActiveTab('categories')}>Categories</a>
-            <a onClick={() => setActiveTab('offers')}>Offers</a>
-          </div>
-          <div>
-            <h4>Account</h4>
-            <a onClick={() => setActiveTab('orders')}>My orders</a>
-            <a onClick={() => setActiveTab('orderhistory')}>Order history</a>
-            <a onClick={() => setActiveTab('account', { state: { view: 'wallet', fromAccount: true } })}>Wallet</a>
-            <a onClick={() => setActiveTab('points')}>Rewards</a>
-          </div>
-          <div>
-            <h4>Support</h4>
-            <a onClick={() => setActiveTab('help')}>Help centre</a>
-            <a onClick={() => setActiveTab('help', { state: { scrollTo: 'faqs' } })}>FAQs</a>
-            <a onClick={() => setActiveTab('returns')}>Returns</a>
-          </div>
-          <div className="copy">
-            © 2026 ADAB · {selectedAddress?.city ? `${selectedAddress.city} · ` : ''}Made for local businesses
-          </div>
-        </div>
-      </footer>
+      {/* Extracted Footer Shell */}
+      <SiteFooter
+        city={selectedAddress?.city || guestLocation?.city || ''}
+        onNavigate={(tab, opts) => setActiveTab(tab, opts)}
+      />
 
-      {/* Floating Cart Bar (Task 2) */}
+      {/* Floating Cart Bar */}
       {activeTab !== 'cart' && activeTab !== 'checkout' && activeTab !== 'order-success' && activeTab !== 'ordersuccess' && !isAuthPage && (
         <FloatingCartBar
           itemCount={totalItemCount}
@@ -2231,84 +1701,30 @@ export default function App() {
         />
       )}
 
-      {/* Bottom Navigation matching unified-customer-portal-demo.html */}
-      <nav className="bottom-nav">
-        <div className="page flex justify-around py-1.5">
-          <button
-            type="button"
-            onClick={() => setActiveTab('home')}
-            className={`nav-tab flex flex-col items-center gap-0.5 py-1.5 px-3 cursor-pointer ${
-              activeTab === 'home' || isAuthPage ? 'nav-tab-on' : 'nav-tab-off'
-            }`}
-          >
-              <i className="fa-solid fa-compass text-[22px]"></i>
-              <span className="text-[10px] font-bold">Explore</span>
-              <span className="nav-dot"></span>
-            </button>
+      {/* Extracted Mobile 5-Tab Bottom Navigation */}
+      <BottomNav
+        activeTab={activeTab}
+        isAuthPage={isAuthPage}
+        hasActiveOrder={hasActiveOrder}
+        unreadNotifications={unreadNotifications}
+        onNavigate={(tab) => setActiveTab(tab)}
+      />
 
-            <button
-              type="button"
-              onClick={() => setActiveTab('browse')}
-              className={`nav-tab flex flex-col items-center gap-0.5 py-1.5 px-3 cursor-pointer ${
-                activeTab === 'browse' ? 'nav-tab-on' : 'nav-tab-off'
-              }`}
-            >
-              <i className="fa-solid fa-layer-group text-[22px]"></i>
-              <span className="text-[10px] font-bold">Browse</span>
-              <span className="nav-dot"></span>
-            </button>
+      {/* Guest-friendly Pincode-First Location Modal (no login required) */}
+      <LocationModal
+        isOpen={isLocationModalOpen}
+        onClose={() => setIsLocationModalOpen(false)}
+        currentLocation={selectedAddress || guestLocation}
+        isLoggedIn={Boolean(currentUser)}
+        onSelectGuestLocation={handleSelectGuestLocation}
+        onOpenSavedAddresses={() => setIsAddressModalOpen(true)}
+        onLoginRedirect={() => {
+          setAuthMode('login');
+          setActiveTab('login');
+        }}
+      />
 
-            <button
-              type="button"
-              onClick={() => setActiveTab('stores')}
-              className={`nav-tab flex flex-col items-center gap-0.5 py-1.5 px-3 cursor-pointer ${
-                activeTab === 'stores' ? 'nav-tab-on' : 'nav-tab-off'
-              }`}
-            >
-              <i className="fa-solid fa-store text-[22px]"></i>
-              <span className="text-[10px] font-bold">Shops</span>
-              <span className="nav-dot"></span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('orders')}
-              className={`nav-tab flex flex-col items-center gap-0.5 py-1.5 px-3 relative cursor-pointer ${
-                activeTab === 'orders' ? 'nav-tab-on' : 'nav-tab-off'
-              }`}
-            >
-              <i className="fa-solid fa-bag-shopping text-[22px]"></i>
-              <span className="text-[10px] font-bold">Orders</span>
-              <span className="nav-dot"></span>
-              {hasActiveOrder && (
-                <span className="absolute top-1 right-1 w-2 h-2 bg-brand-coral rounded-full"></span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('account')}
-              className={`nav-tab flex flex-col items-center gap-0.5 py-1.5 px-3 relative cursor-pointer ${
-                activeTab === 'account' ? 'nav-tab-on' : 'nav-tab-off'
-              }`}
-            >
-              <i className="fa-solid fa-circle-user text-[22px]"></i>
-              <span className="text-[10px] font-bold">You</span>
-              <span className="nav-dot"></span>
-              {unreadNotifications > 0 && (
-                <span
-                  id="navNotifBadge"
-                  data-testid="bottom-nav-notif-badge"
-                  className="absolute top-1 right-2 min-w-[15px] h-3.5 px-1 bg-brand-coral text-white rounded-full text-[8px] font-extrabold flex items-center justify-center shadow-xs"
-                >
-                  {unreadNotifications > 99 ? '99+' : unreadNotifications}
-                </span>
-              )}
-            </button>
-          </div>
-        </nav>
-
-        {/* Global Delivery Address Selector Modal */}
+      {/* Global Delivery Address Selector Modal */}
       <AddressModal
         isOpen={isAddressModalOpen}
         onClose={() => setIsAddressModalOpen(false)}

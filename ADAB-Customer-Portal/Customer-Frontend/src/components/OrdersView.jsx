@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { OrderAPI } from '../services/api';
 import PaginationBar from './PaginationBar';
 
+import Icon from './ui/Icon';
 const ORDERS_PAGE_SIZE = 10;
 
 /**
@@ -217,7 +218,7 @@ export default function OrdersView({
           onClick={() => handleSwitchView('orders')}
           className={`flex items-center gap-2 py-2 px-4 rounded-xl font-extrabold text-sm transition-all cursor-pointer ${
             currentView === 'orders'
-              ? 'bg-[#18753C] text-white shadow-sm'
+              ? 'bg-brand-700 text-white shadow-sm'
               : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
           }`}
         >
@@ -225,7 +226,7 @@ export default function OrdersView({
           {activeOrders.length > 0 && (
             <span
               className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
-                currentView === 'orders' ? 'bg-white text-[#18753C]' : 'bg-green-100 text-[#18753C]'
+                currentView === 'orders' ? 'bg-white text-brand-700' : 'bg-green-100 text-brand-700'
               }`}
             >
               {activeOrders.length}
@@ -238,7 +239,7 @@ export default function OrdersView({
           onClick={() => handleSwitchView('orderhistory')}
           className={`flex items-center gap-2 py-2 px-4 rounded-xl font-extrabold text-sm transition-all cursor-pointer ${
             currentView === 'orderhistory'
-              ? 'bg-[#18753C] text-white shadow-sm'
+              ? 'bg-brand-700 text-white shadow-sm'
               : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
           }`}
         >
@@ -246,7 +247,7 @@ export default function OrdersView({
           {pastOrders.length > 0 && (
             <span
               className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                currentView === 'orderhistory' ? 'bg-white text-[#18753C]' : 'bg-gray-200 text-gray-700'
+                currentView === 'orderhistory' ? 'bg-white text-brand-700' : 'bg-gray-200 text-gray-700'
               }`}
             >
               {pastOrders.length}
@@ -259,11 +260,11 @@ export default function OrdersView({
           type="button"
           onClick={onRefresh}
           disabled={loading}
-          className="ml-auto p-2 rounded-xl text-gray-500 hover:text-[#18753C] hover:bg-gray-100 transition cursor-pointer disabled:opacity-50"
+          className="ml-auto p-2 rounded-xl text-gray-500 hover:text-brand-700 hover:bg-gray-100 transition cursor-pointer disabled:opacity-50"
           title="Refresh orders from live database"
           aria-label="Refresh orders"
         >
-          <i className={`fa-solid fa-arrows-rotate text-sm ${loading ? 'animate-spin text-[#18753C]' : ''}`}></i>
+          <Icon name={`fa-solid fa-arrows-rotate text-sm ${loading ? 'animate-spin text-brand-700' : ''}`} />
         </button>
       </div>
 
@@ -283,7 +284,7 @@ export default function OrdersView({
           {activeOrders.length === 0 ? (
             <div className="bg-white border border-gray-200 rounded-3xl p-8 text-center space-y-3">
               <div className="w-16 h-16 bg-green-50 rounded-full flex items-center justify-center text-brand-green mx-auto text-2xl">
-                <i className="fa-solid fa-bag-shopping"></i>
+                <Icon name="bag-shopping" />
               </div>
               <h3 className="font-extrabold text-base text-gray-900">No Active Orders</h3>
               <p className="text-xs text-gray-500 max-w-sm mx-auto">
@@ -293,7 +294,7 @@ export default function OrdersView({
                 <button
                   type="button"
                   onClick={onBrowseShops}
-                  className="px-5 py-2.5 bg-[#18753C] text-white font-bold text-xs rounded-xl hover:bg-[#156030] transition cursor-pointer"
+                  className="px-5 py-2.5 bg-brand-700 text-white font-bold text-xs rounded-xl hover:bg-brand-800 transition cursor-pointer"
                 >
                   Browse Products
                 </button>
@@ -360,11 +361,11 @@ export default function OrdersView({
                         {/* Live ETA and Rider */}
                         <div className="text-xs text-brand-green font-bold flex items-center justify-between">
                           <div className="flex items-center gap-1.5">
-                            <i className="fa-solid fa-motorcycle text-sm"></i>
+                            <Icon name="motorcycle" className="text-sm" />
                             <span>{`Arriving in ${etaMins} min · Ramesh`}</span>
                           </div>
-                          <span className="text-[11px] font-extrabold flex items-center gap-1 text-[#047857] hover:underline">
-                            Track live <i className="fa-solid fa-arrow-right text-[10px]"></i>
+                          <span className="text-[11px] font-extrabold flex items-center gap-1 text-brand-800 hover:underline">
+                            Track live <Icon name="arrow-right" className="text-[10px]" />
                           </span>
                         </div>
                       </div>
@@ -462,14 +463,14 @@ export default function OrdersView({
               placeholder="Search orders..."
               className="w-full px-4 py-3 pl-10 rounded-xl border border-gray-200 text-sm outline-none focus:border-brand-green bg-white shadow-xs transition"
             />
-            <i className="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
+            <Icon name="magnifying-glass" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs" />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
                 className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-xs"
               >
-                <i className="fa-solid fa-xmark"></i>
+                <Icon name="xmark" />
               </button>
             )}
           </div>
@@ -477,7 +478,7 @@ export default function OrdersView({
           {/* Past Orders Rows */}
           {filteredPastOrders.length === 0 ? (
             <div className="bg-white border border-gray-200 rounded-2xl p-8 text-center space-y-2">
-              <i className="fa-solid fa-receipt text-2xl text-gray-400"></i>
+              <Icon name="receipt" className="text-2xl text-gray-400" />
               <div className="font-bold text-sm text-gray-800">
                 {searchQuery ? 'No orders match your search' : 'No past orders found'}
               </div>
@@ -549,7 +550,7 @@ export default function OrdersView({
                       >
                         {reorderingOrderId === order.id ? (
                           <>
-                            <i className="fa-solid fa-spinner fa-spin text-xs"></i>
+                            <Icon name="spinner" className="animate-spin text-xs" />
                             <span>Adding...</span>
                           </>
                         ) : (
@@ -567,7 +568,7 @@ export default function OrdersView({
                           className="text-amber-800 hover:bg-amber-50 font-bold text-xs border border-amber-300 bg-amber-50/50 px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer flex items-center gap-1"
                           title="Rate & Review this order"
                         >
-                          <i className="fa-solid fa-star text-amber-500 text-[10px]"></i>
+                          <Icon name="star" className="text-amber-500 text-[10px] fill-current" />
                           <span>Rate</span>
                         </button>
                       )}
@@ -582,7 +583,7 @@ export default function OrdersView({
                           className="text-gray-700 hover:bg-gray-100 font-bold text-xs border border-gray-200 px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer flex items-center gap-1"
                           title="Initiate Return / Replacement"
                         >
-                          <i className="fa-solid fa-rotate-left text-gray-500 text-[10px]"></i>
+                          <Icon name="rotate-left" className="text-gray-500 text-[10px]" />
                           <span>Return</span>
                         </button>
                       )}
@@ -629,7 +630,7 @@ export default function OrdersView({
         <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4 animate-scaleIn">
             <div className="w-12 h-12 bg-red-50 text-red-600 rounded-full flex items-center justify-center text-xl mx-auto">
-              <i className="fa-solid fa-triangle-exclamation"></i>
+              <Icon name="triangle-exclamation" />
             </div>
             <div className="text-center">
               <h3 className="font-black text-base text-gray-900">Cancel This Order?</h3>
@@ -640,7 +641,7 @@ export default function OrdersView({
 
             {loadingCancelPreview ? (
               <div className="py-4 text-center text-xs text-gray-500 flex items-center justify-center gap-2">
-                <i className="fa-solid fa-spinner fa-spin text-emerald-700"></i>
+                <Icon name="spinner" className="animate-spin text-emerald-700" />
                 <span>Calculating refund &amp; fees...</span>
               </div>
             ) : cancelPreviewData && (
@@ -692,7 +693,7 @@ export default function OrdersView({
               >
                 {cancellingOrderId === cancelModalOrder.id ? (
                   <>
-                    <i className="fa-solid fa-spinner fa-spin text-xs"></i>
+                    <Icon name="spinner" className="animate-spin text-xs" />
                     <span>Cancelling...</span>
                   </>
                 ) : (

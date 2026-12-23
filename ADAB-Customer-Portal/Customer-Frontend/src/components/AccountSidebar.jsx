@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import Icon from './ui/Icon';
 function SidebarNavItem({ icon, label, badge, badgeColor = 'bg-red-100 text-red-600', active, onClick }) {
   return (
     <button
@@ -10,16 +11,16 @@ function SidebarNavItem({ icon, label, badge, badgeColor = 'bg-red-100 text-red-
       }}
       className={`w-full text-left flex items-center gap-3 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer select-none group ${
         active
-          ? 'bg-[#E8F5E9] text-[#18753C] shadow-2xs font-extrabold'
+          ? 'bg-brand-50 text-brand-700 shadow-2xs font-extrabold'
           : 'text-gray-600 hover:bg-gray-50 hover:text-gray-950'
       }`}
     >
       <div
         className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs shrink-0 transition-colors ${
-          active ? 'bg-[#18753C] text-white' : 'bg-gray-100 text-gray-500 group-hover:bg-gray-200'
+          active ? 'bg-brand-700 text-white' : 'bg-gray-100 text-gray-500 group-hover:bg-gray-200'
         }`}
       >
-        <i className={`fa-solid ${icon}`}></i>
+        <Icon name={`fa-solid ${icon}`} />
       </div>
       <span className="flex-1 truncate">{label}</span>
       {badge && (
@@ -138,7 +139,7 @@ export default function AccountSidebar({
       <div className="bg-white rounded-2xl border border-gray-100/90 p-4 shadow-2xs">
         <div className="flex items-center gap-3">
           <div className="relative">
-            <div className="w-12 h-12 rounded-xl bg-[#18753C] text-white flex items-center justify-center text-lg font-black overflow-hidden shadow-2xs shrink-0">
+            <div className="w-12 h-12 rounded-xl bg-brand-700 text-white flex items-center justify-center text-lg font-black overflow-hidden shadow-2xs shrink-0">
               {showAvatarImage ? (
                 <img
                   src={activeAvatarUrl}
@@ -161,7 +162,7 @@ export default function AccountSidebar({
             </p>
             {effectiveUser?.loyalty_tier && (
               <span className="inline-block mt-0.5 bg-amber-50 text-amber-700 border border-amber-200 text-[9px] font-black px-1.5 py-0.5 rounded uppercase tracking-wider">
-                <i className="fa-solid fa-crown text-[8px] mr-0.5 text-amber-500"></i>
+                <Icon name="crown" className="text-[8px] mr-0.5 text-amber-500" />
                 {effectiveUser.loyalty_tier}
               </span>
             )}
@@ -172,9 +173,9 @@ export default function AccountSidebar({
           <button
             type="button"
             onClick={() => handleSelectView('profile')}
-            className="text-[#18753C] hover:text-[#156030] font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+            className="text-brand-700 hover:text-brand-800 font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
           >
-            <i className="fa-solid fa-pen-to-square text-[10px]"></i>
+            <Icon name="pen-to-square" className="text-[10px]" />
             <span>Edit Profile</span>
           </button>
           {displayRegion ? (
@@ -182,16 +183,16 @@ export default function AccountSidebar({
               className="text-xs text-gray-500 font-medium truncate max-w-[130px] flex items-center gap-1"
               title={displayRegion}
             >
-              <i className="fa-solid fa-location-dot text-[10px] text-[#18753C]"></i>
+              <Icon name="location-dot" className="text-[10px] text-brand-700" />
               <span className="truncate">{displayRegion}</span>
             </span>
           ) : (
             <button
               type="button"
               onClick={() => handleSelectView('addresses')}
-              className="text-xs text-gray-400 hover:text-[#18753C] font-medium flex items-center gap-1 cursor-pointer transition-colors"
+              className="text-xs text-gray-400 hover:text-brand-700 font-medium flex items-center gap-1 cursor-pointer transition-colors"
             >
-              <i className="fa-solid fa-plus text-[9px]"></i>
+              <Icon name="plus" className="text-[9px]" />
               <span>Add Location</span>
             </button>
           )}
@@ -344,7 +345,7 @@ export default function AccountSidebar({
               className="w-full text-left flex items-center gap-3 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold text-red-600 hover:bg-red-50 transition-all cursor-pointer"
             >
               <div className="w-7 h-7 rounded-lg bg-red-50 text-red-600 flex items-center justify-center text-xs shrink-0">
-                <i className="fa-solid fa-arrow-right-from-bracket"></i>
+                <Icon name="arrow-right-from-bracket" />
               </div>
               <span>Sign Out</span>
             </button>
@@ -356,10 +357,10 @@ export default function AccountSidebar({
                 if (onOpenLogin) onOpenLogin();
                 else if (onNavigate) onNavigate('login');
               }}
-              className="w-full text-left flex items-center gap-3 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold text-[#18753C] hover:bg-emerald-50 transition-all cursor-pointer"
+              className="w-full text-left flex items-center gap-3 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold text-brand-700 hover:bg-emerald-50 transition-all cursor-pointer"
             >
-              <div className="w-7 h-7 rounded-lg bg-emerald-50 text-[#18753C] flex items-center justify-center text-xs shrink-0">
-                <i className="fa-solid fa-arrow-right-to-bracket"></i>
+              <div className="w-7 h-7 rounded-lg bg-emerald-50 text-brand-700 flex items-center justify-center text-xs shrink-0">
+                <Icon name="arrow-right-to-bracket" />
               </div>
               <span>Login / Register</span>
             </button>

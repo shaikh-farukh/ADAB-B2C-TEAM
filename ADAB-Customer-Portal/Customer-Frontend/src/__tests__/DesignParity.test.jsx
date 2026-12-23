@@ -38,7 +38,7 @@ describe('Day 2 Frontend Task 4: UI Design Parity with unified-customer-portal-d
     }
   });
 
-  it('1. Renders Website Top Navigation (.site-nav) with logo, navigation links, and desktop actions', () => {
+  it('1. Renders Website Top Navigation (.site-nav) with logo, location/ETA, persistent search, secondary category row, and right actions', () => {
     const html = renderToString(
       <MemoryRouter>
         <App />
@@ -47,45 +47,42 @@ describe('Day 2 Frontend Task 4: UI Design Parity with unified-customer-portal-d
 
     // Top Navigation Header
     expect(html).toContain('id="siteNav"');
-    expect(html).toContain('class="site-nav"');
+    expect(html).toContain('site-nav');
     expect(html).toContain('site-nav-inner');
     expect(html).toContain('site-logo');
     expect(html).toContain('/images/adab-logo.png');
 
-    // Navigation Links
-    expect(html).toContain('Explore');
-    expect(html).toContain('Shops');
+    // Location & ETA + persistent search
+    expect(html).toContain('14–45 min');
+    expect(html).toContain('id="global-search-input"');
+
+    // Secondary row (CategoryBar): Categories, Offers, Shops, Brands
     expect(html).toContain('Categories');
     expect(html).toContain('Offers');
-    expect(html).toContain('Orders');
-    expect(html).toContain('Account');
+    expect(html).toContain('Shops');
+    expect(html).toContain('Brands');
 
-    // Action Buttons
+    // Primary right actions
     expect(html).toContain('site-actions');
-    expect(html).toContain('id="navPoints"');
+    expect(html).toContain('Wishlist');
     expect(html).toContain('id="navAuth"');
     expect(html).toContain('Login');
+    expect(html).toContain('Cart');
   });
 
-  it('2. Renders Hero Copy and Hero Stats in App Header matching updated demo UI', () => {
+  it('2. Renders clean 5-tab mobile bottom nav without clipped legacy You label', () => {
     const html = renderToString(
       <MemoryRouter>
         <App />
       </MemoryRouter>
     );
 
-    // Hero Copy
-    expect(html).toContain('class="hero-copy"');
-    expect(html).toContain('Your neighbourhood shops');
-    const cleanHtml = html.replace(/<!--[\s\S]*?-->/g, '');
-    expect(cleanHtml).toContain('48 trusted local stores');
-
-    // Hero Stats
-    expect(html).toContain('class="hero-stats"');
-    expect(cleanHtml).toContain('48 local stores');
-    expect(html).toContain('14–45 min delivery');
-    expect(html).toContain('Earn rewards on every order');
-    expect(html).toContain('Secure payments');
+    expect(html).toContain('grid-cols-5');
+    expect(html).toContain('Home');
+    expect(html).toContain('Categories');
+    expect(html).toContain('Shops');
+    expect(html).toContain('Orders');
+    expect(html).toContain('Account');
   });
 
   it('3. Renders Desktop Footer (.site-footer) with columns and copyright', () => {
@@ -113,7 +110,7 @@ describe('Day 2 Frontend Task 4: UI Design Parity with unified-customer-portal-d
 
     expect(html).toContain('id="floatCart"');
     expect(html).toContain('float-cart');
-    expect(html).toContain('fa-bag-shopping');
+    expect(html).toContain('lucide-shopping-bag');
     expect(html).toContain('id="floatCartCount"');
     expect(html).toContain('2 items');
     expect(html).toContain('id="floatCartStore"');

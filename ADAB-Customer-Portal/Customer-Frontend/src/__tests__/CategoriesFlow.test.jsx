@@ -146,7 +146,7 @@ describe('Category Merchandising & Navigation Flow', () => {
     fireEvent.click(screen.getByText('Parent 1'));
     expect(onNavigate.mock.calls[0][0]).toBe('browse?category=parent-1');
 
-    fireEvent.click(screen.getByText('View All Categories →'));
+    fireEvent.click(screen.getByText('See all →'));
     expect(onNavigate.mock.calls[1][0]).toBe('categories');
   });
 

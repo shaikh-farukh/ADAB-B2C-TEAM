@@ -11,7 +11,7 @@ describe('Day 1 Tests: Mahi Tasks', () => {
         <App />
       </MemoryRouter>
     );
-    expect(html).toContain('Explore');
+    expect(html).toContain('Home');
     expect(html).toContain('Shops');
   });
 

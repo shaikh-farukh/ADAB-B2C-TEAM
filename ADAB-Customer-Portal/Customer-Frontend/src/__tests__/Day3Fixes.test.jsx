@@ -88,10 +88,10 @@ describe('User Feedback Fixes Validation', () => {
     expect(html).toContain('395002');
     expect(html).toContain('Express Delivery (14–45 mins)');
 
-    // Actions
+    // Actions (shell sub-header owns the single back button on /track)
     expect(html).toContain('Call Rider Ramesh');
     expect(html).toContain('Download Order Receipt');
-    expect(html).toContain('Back to Orders');
+    expect(html).not.toContain('← Back to Orders');
   });
 
   it('2. OrderStatusView handles empty order state gracefully', () => {

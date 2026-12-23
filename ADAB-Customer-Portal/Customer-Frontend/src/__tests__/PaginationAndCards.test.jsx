@@ -25,7 +25,11 @@ describe('ProductCard & Pagination Across All Pages', () => {
   it('1. ProductCard renders compact live e-commerce layout with lazy images and single-line ADD', () => {
     const html = renderToString(
       <MemoryRouter>
-        <ProductCard product={sampleProduct} onAddToCart={() => {}} wishlist={[]} />
+        <ProductCard
+          product={{ ...sampleProduct, image: 'https://example.com/fish.jpg' }}
+          onAddToCart={() => {}}
+          wishlist={[]}
+        />
       </MemoryRouter>
     );
 
@@ -34,6 +38,14 @@ describe('ProductCard & Pagination Across All Pages', () => {
     expect(html).toContain('whitespace-nowrap');
     expect(html.replace(/<!--[\s\S]*?-->/g, '')).toContain('Save ₹5');
     expect(html).toContain('ADD');
+
+    const htmlNoImage = renderToString(
+      <MemoryRouter>
+        <ProductCard product={sampleProduct} onAddToCart={() => {}} wishlist={[]} />
+      </MemoryRouter>
+    );
+    expect(htmlNoImage).toContain('image unavailable');
+    expect(htmlNoImage).not.toContain('unsplash.com');
   });
 
   it('2. ProductCard with onRemove (Wishlist) prevents wrapping of ADD TO CART button', () => {

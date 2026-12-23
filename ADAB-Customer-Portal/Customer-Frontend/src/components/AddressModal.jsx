@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { CustomerAPI } from '../services/api';
 import { lookupPincode, getOfflinePincodeHint } from '../utils/pincode';
 
+import Icon from './ui/Icon';
 const COUNTRY_CODES = [
   { code: '+91', country: 'India', flag: '🇮🇳' },
   { code: '+971', country: 'UAE', flag: '🇦🇪' },
@@ -273,7 +274,7 @@ export default function AddressModal({
     if (l === 'work' || l === 'office') {
       return (
         <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-blue-100 text-blue-700 border border-blue-200 inline-flex items-center gap-1">
-          <i className="fa-solid fa-briefcase text-[9px]"></i>
+          <Icon name="briefcase" className="text-[9px]" />
           <span>Work</span>
         </span>
       );
@@ -281,14 +282,14 @@ export default function AddressModal({
     if (l === 'other') {
       return (
         <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-purple-100 text-purple-700 border border-purple-200 inline-flex items-center gap-1">
-          <i className="fa-solid fa-location-dot text-[9px]"></i>
+          <Icon name="location-dot" className="text-[9px]" />
           <span>Other</span>
         </span>
       );
     }
     return (
       <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200 inline-flex items-center gap-1">
-        <i className="fa-solid fa-house text-[9px]"></i>
+        <Icon name="house" className="text-[9px]" />
         <span>Home</span>
       </span>
     );
@@ -333,7 +334,7 @@ export default function AddressModal({
                 }}
                 className="w-8 h-8 rounded-full hover:bg-gray-100 flex items-center justify-center text-gray-600 hover:text-black -ml-1.5 cursor-pointer"
               >
-                <i className="fa-solid fa-arrow-left text-sm"></i>
+                <Icon name="arrow-left" className="text-sm" />
               </button>
             )}
             <div>
@@ -356,7 +357,7 @@ export default function AddressModal({
             onClick={onClose}
             className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-500 hover:text-gray-900 transition cursor-pointer"
           >
-            <i className="fa-solid fa-xmark text-sm"></i>
+            <Icon name="xmark" className="text-sm" />
           </button>
         </div>
 
@@ -364,7 +365,7 @@ export default function AddressModal({
         <div className="p-5 overflow-y-auto space-y-3.5 hide-scroll flex-1">
           {addressModalError && (
             <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs flex items-center gap-2">
-              <i className="fa-solid fa-circle-exclamation shrink-0"></i>
+              <Icon name="circle-exclamation" className="shrink-0" />
               <span>{addressModalError}</span>
             </div>
           )}
@@ -374,13 +375,13 @@ export default function AddressModal({
             <div className="space-y-3">
               {loadingAddresses ? (
                 <div className="p-8 text-center text-gray-400 space-y-2">
-                  <i className="fa-solid fa-spinner fa-spin text-2xl text-emerald-600"></i>
+                  <Icon name="spinner" className="animate-spin text-2xl text-emerald-600" />
                   <div className="text-xs font-bold text-gray-600">Loading saved addresses...</div>
                 </div>
               ) : savedAddresses.length === 0 ? (
                 <div className="p-6 text-center text-gray-500 space-y-3">
                   <div className="w-12 h-12 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center text-xl mx-auto">
-                    <i className="fa-solid fa-location-dot"></i>
+                    <Icon name="location-dot" />
                   </div>
                   <div className="text-xs font-bold text-gray-700">No saved addresses found.</div>
                   <p className="text-[11px] text-gray-500">
@@ -423,7 +424,7 @@ export default function AddressModal({
                             }}
                             className="text-[11px] font-bold text-gray-500 hover:text-black cursor-pointer px-2 py-0.5 rounded hover:bg-gray-100"
                           >
-                            <i className="fa-solid fa-pen-to-square mr-1"></i>Edit
+                            <Icon name="pen-to-square" className="mr-1" />Edit
                           </button>
                           <div
                             className={`w-5 h-5 rounded-full flex items-center justify-center transition ${
@@ -432,7 +433,7 @@ export default function AddressModal({
                                 : 'border-2 border-gray-300'
                             }`}
                           >
-                            {isSelected && <i className="fa-solid fa-check text-[10px]"></i>}
+                            {isSelected && <Icon name="check" className="text-[10px]" />}
                           </div>
                         </div>
                       </div>
@@ -465,9 +466,9 @@ export default function AddressModal({
                     onClose();
                     if (onLoginRedirect) onLoginRedirect();
                   }}
-                  className="w-full py-3.5 bg-[#18753C] hover:bg-[#156030] text-white rounded-2xl text-xs font-extrabold flex items-center justify-center gap-2 transition cursor-pointer shadow-sm"
+                  className="w-full py-3.5 bg-brand-700 hover:bg-brand-800 text-white rounded-2xl text-xs font-extrabold flex items-center justify-center gap-2 transition cursor-pointer shadow-sm"
                 >
-                  <i className="fa-solid fa-user text-sm"></i>
+                  <Icon name="user" className="text-sm" />
                   <span>Login to Add Address</span>
                 </button>
               ) : (
@@ -476,7 +477,7 @@ export default function AddressModal({
                   onClick={handleOpenAdd}
                   className="w-full py-3.5 border-2 border-dashed border-emerald-400 bg-emerald-50/40 hover:bg-emerald-50 rounded-2xl text-emerald-800 text-xs font-extrabold flex items-center justify-center gap-2 transition cursor-pointer"
                 >
-                  <i className="fa-solid fa-plus text-sm"></i>
+                  <Icon name="plus" className="text-sm" />
                   <span>Add New Delivery Address</span>
                 </button>
               )}
@@ -511,7 +512,7 @@ export default function AddressModal({
                             : 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100'
                         }`}
                       >
-                        <i className={`fa-solid ${icon} text-[10px]`}></i>
+                        <Icon name={`fa-solid ${icon} text-[10px]`} />
                         <span>{lbl}</span>
                       </button>
                     );
@@ -556,7 +557,7 @@ export default function AddressModal({
                           </option>
                         ))}
                       </select>
-                      <i className="fa-solid fa-chevron-down absolute right-2 text-[9px] text-gray-400 pointer-events-none"></i>
+                      <Icon name="chevron-down" className="absolute right-2 text-[9px] text-gray-400 pointer-events-none" />
                     </div>
 
                     {/* 10-Digit Mobile Number Input */}
@@ -592,7 +593,7 @@ export default function AddressModal({
                 </label>
                 <div className="relative">
                   <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
-                    <i className="fa-solid fa-house-chimney text-xs"></i>
+                    <Icon name="house-chimney" className="text-xs" />
                   </span>
                   <input
                     type="text"
@@ -614,7 +615,7 @@ export default function AddressModal({
                 </label>
                 <div className="relative">
                   <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
-                    <i className="fa-solid fa-building text-xs"></i>
+                    <Icon name="building" className="text-xs" />
                   </span>
                   <input
                     type="text"
@@ -636,7 +637,7 @@ export default function AddressModal({
                 </label>
                 <div className="relative">
                   <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
-                    <i className="fa-solid fa-road text-xs"></i>
+                    <Icon name="road" className="text-xs" />
                   </span>
                   <input
                     type="text"
@@ -673,7 +674,7 @@ export default function AddressModal({
                   <span>Pincode *</span>
                   {isDetectingPin && (
                     <span className="text-[10px] text-emerald-600 font-semibold flex items-center gap-1">
-                      <i className="fa-solid fa-spinner fa-spin text-[9px]"></i> Detecting City & State...
+                      <Icon name="spinner" className="animate-spin text-[9px]" /> Detecting City & State...
                     </span>
                   )}
                 </label>
@@ -688,12 +689,12 @@ export default function AddressModal({
                     className="w-full px-3 py-2 text-xs border border-gray-200 rounded-xl focus:border-emerald-600 focus:outline-none font-mono"
                   />
                   {addressForm.pincode.length === 6 && !isDetectingPin && (
-                    <i className="fa-solid fa-circle-check text-emerald-600 absolute right-3 top-2.5 text-xs"></i>
+                    <Icon name="circle-check" className="text-emerald-600 absolute right-3 top-2.5 text-xs" />
                   )}
                 </div>
                 {pinHint && (
                   <p className="text-[10px] text-emerald-700 font-semibold mt-1 flex items-center gap-1">
-                    <i className="fa-solid fa-location-dot text-[9px]"></i> {pinHint}
+                    <Icon name="location-dot" className="text-[9px]" /> {pinHint}
                   </p>
                 )}
               </div>
@@ -756,7 +757,7 @@ export default function AddressModal({
                 >
                   {savingAddress ? (
                     <>
-                      <i className="fa-solid fa-spinner fa-spin"></i>
+                      <Icon name="spinner" className="animate-spin" />
                       <span>Saving Address...</span>
                     </>
                   ) : (

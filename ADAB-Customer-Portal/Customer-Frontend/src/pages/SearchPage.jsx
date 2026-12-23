@@ -333,18 +333,26 @@ export default function SearchPage({ onAddToCart, onToggleWishlist, wishlist }) 
 
   return (
     <div className="flex flex-col gap-4 w-full">
-      <div className="sticky top-0 min-[900px]:top-[66px] z-20 bg-[#F6F9F6] pt-2 pb-3">
+      <div className="sticky top-[56px] min-[900px]:top-[109px] z-20 bg-surface-bg pt-2 pb-3">
         <div className="relative">
-          <div className="flex items-center gap-3 bg-white border border-gray-200 rounded-2xl px-4 py-3 shadow-sm">
-            <button onClick={() => navigate('/home')} className="text-gray-500 hover:text-black cursor-pointer">
+          <div className="flex items-center gap-2.5 sm:gap-3 bg-white border border-gray-200 rounded-2xl px-3.5 sm:px-4 py-2.5 sm:py-3 shadow-sm transition focus-within:border-brand-600 focus-within:ring-2 focus-within:ring-brand-500/20">
+            <button
+              type="button"
+              onClick={() => navigate('/home')}
+              aria-label="Back to home"
+              className="text-gray-500 hover:text-black cursor-pointer shrink-0"
+            >
               <ArrowLeft className="w-5 h-5" />
             </button>
-            <Search className="w-5 h-5 text-brand-green" />
+            <Search className="w-5 h-5 text-brand-700 shrink-0" />
             <input
+              id="search-page-input"
+              name="q"
               type="text"
               autoFocus
-              className="w-full bg-transparent border-none focus:outline-none text-sm font-medium text-gray-900 placeholder-gray-400"
-              placeholder="Search shops, products, brands..."
+              aria-label="Search shops, products, or brands"
+              className="flex-1 min-w-0 bg-transparent border-none outline-none focus:outline-none focus-visible:outline-none text-sm font-medium text-gray-900 placeholder-gray-400"
+              placeholder="Search products, shops, brands..."
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
@@ -354,10 +362,11 @@ export default function SearchPage({ onAddToCart, onToggleWishlist, wishlist }) 
               onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
             />
             <button
+              type="button"
               onClick={() => setShowFilters(!showFilters)}
-              className={`text-sm font-semibold px-3.5 py-1.5 rounded-full cursor-pointer transition flex items-center gap-1.5 ${
+              className={`shrink-0 text-sm font-semibold px-3 sm:px-3.5 py-1.5 rounded-full cursor-pointer transition flex items-center gap-1.5 ${
                 showFilters
-                  ? 'bg-brand-green text-white shadow-sm'
+                  ? 'bg-brand-700 text-white shadow-sm'
                   : (filters.category || filters.brand || filters.minPrice || filters.maxPrice || filters.minRating || filters.inStockOnly)
                     ? 'bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold'
                     : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
@@ -633,8 +642,9 @@ export default function SearchPage({ onAddToCart, onToggleWishlist, wishlist }) 
             itemLabel="results"
           />
 
-          {/* Search Feedback Widget */}
-          <div className="mt-8 py-3.5 px-5 bg-white border border-gray-100 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3 shadow-2xs">
+          {/* Search Feedback Widget (shown only after a query is searched) */}
+          {query.trim().length > 0 && (
+          <div className="mt-8 py-3.5 px-5 bg-white border border-slate-200/80 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3 shadow-2xs">
             <div className="text-xs text-gray-600 font-semibold text-center sm:text-left">
               Did you find what you were looking for?
             </div>
@@ -666,6 +676,7 @@ export default function SearchPage({ onAddToCart, onToggleWishlist, wishlist }) 
               </div>
             )}
           </div>
+          )}
         </>
       ) : searchLoaded && query.trim() ? (
         <div className="text-center py-20 text-gray-500 bg-white border border-gray-100 rounded-3xl p-8">

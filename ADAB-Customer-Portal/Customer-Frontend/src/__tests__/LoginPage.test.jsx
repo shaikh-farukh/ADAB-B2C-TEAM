@@ -14,13 +14,13 @@ describe('LoginPage Component', () => {
     expect(html).toContain('Not a user?');
     expect(html).toContain('Register here');
     // Check see password toggle button
-    expect(html).toContain('fa-eye');
+    expect(html).toContain('lucide-eye');
   });
 
   it('contains full ADAB brand theme styling', () => {
     const html = renderToString(<LoginPage onLoginSuccess={() => {}} onNavigate={() => {}} />);
 
-    expect(html).toContain('#18753C'); // Brand green
+    expect(html).toContain('brand-700'); // ADAB Brand Green token // Brand green
     expect(html).toContain('ADAB');
     expect(html).toContain('Neighbourhood shops delivered in minutes');
   });
