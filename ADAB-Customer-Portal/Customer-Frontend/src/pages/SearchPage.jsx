@@ -644,38 +644,38 @@ export default function SearchPage({ onAddToCart, onToggleWishlist, wishlist }) 
 
           {/* Search Feedback Widget (shown only after a query is searched) */}
           {query.trim().length > 0 && (
-          <div className="mt-8 py-3.5 px-5 bg-white border border-slate-200/80 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3 shadow-2xs">
-            <div className="text-xs text-gray-600 font-semibold text-center sm:text-left">
-              Did you find what you were looking for?
+            <div className="mt-8 py-3.5 px-5 bg-white border border-slate-200/80 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3 shadow-2xs">
+              <div className="text-xs text-gray-600 font-semibold text-center sm:text-left">
+                Did you find what you were looking for?
+              </div>
+              {feedbackSent ? (
+                <div className="text-xs font-bold text-emerald-700 flex items-center gap-1.5 animate-fade-in">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                  <span>Thank you for your feedback!</span>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={feedbackSubmitting}
+                    onClick={() => handleSearchFeedback(true)}
+                    className="px-3 py-1.5 rounded-xl border border-gray-200 hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-800 text-xs font-bold text-gray-700 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <ThumbsUp className="w-3.5 h-3.5" />
+                    <span>Yes</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={feedbackSubmitting}
+                    onClick={() => handleSearchFeedback(false)}
+                    className="px-3 py-1.5 rounded-xl border border-gray-200 hover:bg-rose-50 hover:border-rose-300 hover:text-rose-800 text-xs font-bold text-gray-700 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <ThumbsDown className="w-3.5 h-3.5" />
+                    <span>No</span>
+                  </button>
+                </div>
+              )}
             </div>
-            {feedbackSent ? (
-              <div className="text-xs font-bold text-emerald-700 flex items-center gap-1.5 animate-fade-in">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                <span>Thank you for your feedback!</span>
-              </div>
-            ) : (
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={feedbackSubmitting}
-                  onClick={() => handleSearchFeedback(true)}
-                  className="px-3 py-1.5 rounded-xl border border-gray-200 hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-800 text-xs font-bold text-gray-700 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <ThumbsUp className="w-3.5 h-3.5" />
-                  <span>Yes</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={feedbackSubmitting}
-                  onClick={() => handleSearchFeedback(false)}
-                  className="px-3 py-1.5 rounded-xl border border-gray-200 hover:bg-rose-50 hover:border-rose-300 hover:text-rose-800 text-xs font-bold text-gray-700 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <ThumbsDown className="w-3.5 h-3.5" />
-                  <span>No</span>
-                </button>
-              </div>
-            )}
-          </div>
           )}
         </>
       ) : searchLoaded && query.trim() ? (
