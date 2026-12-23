@@ -418,16 +418,6 @@ Interactive API Explorer and Reference for **ADAB Kirana Merchant Platform**.
         responses: { 200: { description: 'Order state updated' } }
       }
     },
-    '/api/v1/orders/{orderId}/invoice/pdf': {
-      get: {
-        tags: ['3. Orders, Returns & Invoices'],
-        summary: 'Generate Printable GST Tax Invoice',
-        parameters: [{ name: 'orderId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
-        responses: {
-          200: { description: 'Returns formatted HTML/PDF invoice with CGST/SGST breakdown' }
-        }
-      }
-    },
     '/api/v1/seller/returns': {
       get: {
         tags: ['3. Orders, Returns & Invoices'],

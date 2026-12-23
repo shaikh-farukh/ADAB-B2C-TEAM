@@ -4,6 +4,15 @@ import { useTranslation } from '../../context/LanguageContext';
 import { sellerApi } from '../../api/sellerApi';
 import L from 'leaflet';
 
+function escapeHtml(val) {
+  return String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 export default function OrderItemsModal({ order, store: propStore, onClose, onUpdateStatus, onDecline, isUpdating = false }) {
   if (!order) return null;
   const { t } = useTranslation();
@@ -72,19 +81,24 @@ export default function OrderItemsModal({ order, store: propStore, onClose, onUp
   const cgst = (taxAmount / 2).toFixed(2);
   const sgst = (taxAmount / 2).toFixed(2);
   const invoiceNumber = order.invoice_number || null;
-  const invoicePdfUrl = order.invoice_pdf_url || null;
   const invoiceDate = order.invoice_date 
     ? new Date(order.invoice_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) 
     : (order.created_at ? new Date(order.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : null);
 
   const handleDownloadInvoice = () => {
-    const invNum = invoiceNumber || `INV-${(order.order_number || order.id || 'ORD').toString().replace('#', '')}`;
-    const invDt = invoiceDate || new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
-    const custName = addr.full_name || displayCustomer;
-    const sName = store?.store_name || store?.name || 'Mahadev Supermart';
-    const sGst = store?.gstin || store?.gst_number || '24AAACH7409R1ZZ';
-    const sAddr = [store?.address_line, store?.city, store?.state, store?.pincode].filter(Boolean).join(', ') || 'Gujarat, India';
-    const sPhone = store?.phone || store?.contact_phone || '';
+    const invNum = escapeHtml(invoiceNumber || `INV-${(order.order_number || order.id || 'ORD').toString().replace('#', '')}`);
+    const invDt = escapeHtml(invoiceDate || new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }));
+    const custName = escapeHtml(addr.full_name || displayCustomer);
+    const safeAddr = escapeHtml(addressString);
+    const safeDisplayId = escapeHtml(displayId);
+    const safeCustPhone = order.customer_phone ? escapeHtml(order.customer_phone) : '';
+    const safeDeliveryMode = escapeHtml(order.delivery_mode || 'Normal');
+    const safePaymentMethod = escapeHtml((order.payment_method || 'PREPAID').toUpperCase());
+    const safePaymentStatus = escapeHtml((order.payment_status || 'PAID').toUpperCase());
+    const sName = escapeHtml(store?.store_name || store?.name || 'ADAB Merchant Store');
+    const sGst = escapeHtml(store?.gstin || store?.gst_number || 'Not Provided');
+    const sAddr = escapeHtml([store?.address_line, store?.city, store?.state, store?.pincode].filter(Boolean).join(', ') || 'Gujarat, India');
+    const sPhone = store?.phone || store?.contact_phone ? escapeHtml(store?.phone || store?.contact_phone) : '';
 
     const itemsRows = items.map((it, idx) => {
       const q = Number(it.quantity) || 1;
@@ -94,7 +108,7 @@ export default function OrderItemsModal({ order, store: propStore, onClose, onUp
       return `
         <tr>
           <td style="padding: 10px; border-bottom: 1px solid #e5e7eb; text-align: center;">${idx + 1}</td>
-          <td style="padding: 10px; border-bottom: 1px solid #e5e7eb; font-weight: 600; color: #111827;">${it.name || 'Item'}</td>
+          <td style="padding: 10px; border-bottom: 1px solid #e5e7eb; font-weight: 600; color: #111827;">${escapeHtml(it.name || 'Item')}</td>
           <td style="padding: 10px; border-bottom: 1px solid #e5e7eb; text-align: center;">${q}</td>
           <td style="padding: 10px; border-bottom: 1px solid #e5e7eb; text-align: right;">₹${up.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
           <td style="padding: 10px; border-bottom: 1px solid #e5e7eb; text-align: right;">₹${itTaxable.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
@@ -159,7 +173,7 @@ export default function OrderItemsModal({ order, store: propStore, onClose, onUp
           <div class="tax-badge">Tax Invoice • GST Compliant</div>
           <div style="font-size: 18px; font-weight: 800; font-family: monospace; color: #111827; margin-top: 6px;">${invNum}</div>
           <div style="font-size: 12px; color: #6b7280; margin-top: 2px;">Date: <b>${invDt}</b></div>
-          <div style="font-size: 12px; color: #6b7280;">Order: <b>${displayId}</b></div>
+          <div style="font-size: 12px; color: #6b7280;">Order: <b>${safeDisplayId}</b></div>
         </td>
       </tr>
     </table>
@@ -168,14 +182,14 @@ export default function OrderItemsModal({ order, store: propStore, onClose, onUp
       <div class="info-box">
         <h4>Billed / Shipped To:</h4>
         <div style="font-weight: 700; color: #111827; font-size: 13px;">${custName}</div>
-        <div style="color: #4b5563; margin-top: 3px;">${addressString}</div>
-        ${order.customer_phone ? `<div style="color: #4b5563; margin-top: 3px; font-family: monospace;">Phone: ${order.customer_phone}</div>` : ''}
+        <div style="color: #4b5563; margin-top: 3px;">${safeAddr}</div>
+        ${safeCustPhone ? `<div style="color: #4b5563; margin-top: 3px; font-family: monospace;">Phone: ${safeCustPhone}</div>` : ''}
       </div>
       <div class="info-box">
         <h4>Order & Delivery Details:</h4>
-        <div style="color: #4b5563;">Delivery Mode: <b style="text-transform: capitalize; color: #111827;">${order.delivery_mode || 'Normal'}</b></div>
-        <div style="color: #4b5563; margin-top: 3px;">Payment Method: <b>${(order.payment_method || 'PREPAID').toUpperCase()}</b></div>
-        <div style="color: #4b5563; margin-top: 3px;">Payment Status: <b style="color: #059669;">${(order.payment_status || 'PAID').toUpperCase()}</b></div>
+        <div style="color: #4b5563;">Delivery Mode: <b style="text-transform: capitalize; color: #111827;">${safeDeliveryMode}</b></div>
+        <div style="color: #4b5563; margin-top: 3px;">Payment Method: <b>${safePaymentMethod}</b></div>
+        <div style="color: #4b5563; margin-top: 3px;">Payment Status: <b style="color: #059669;">${safePaymentStatus}</b></div>
       </div>
     </div>
 
