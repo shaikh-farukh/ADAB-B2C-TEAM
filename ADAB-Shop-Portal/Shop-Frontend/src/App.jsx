@@ -3,12 +3,11 @@ import { BrowserRouter, Routes, Route, Link, Navigate, useNavigate, useInRouterC
 import Products from './pages/Products';
 import Marketing from './pages/Marketing';
 import Pricing from './pages/Pricing';
-import Settings from './pages/Settings';
+import SettingsPage from './pages/SettingsPage';
 import HomePage from './pages/HomePage';
 import SignInPage from './pages/SignInPage';
 import SignUpPage from './pages/SignUpPage';
 import NotificationBell from './components/NotificationBell';
-import PlaceholderPage from './components/common/PlaceholderPage';
 import KycGate from './components/common/KycGate';
 import { SellerProvider, useSeller } from './context/SellerContext';
 import { SocketProvider } from './context/SocketProvider';
@@ -20,7 +19,6 @@ import OrdersPage from './pages/OrdersPage';
 import POSPage from './pages/POSPage';
 import PartnerPage from './pages/PartnerPage';
 import DeliveryPage from './pages/DeliveryPage';
-import ZonesPage from './pages/ZonesPage';
 import FinancePage from './pages/FinancePage';
 import CreditApplyPage from './pages/CreditApplyPage';
 import OnboardingPage from './pages/OnboardingPage';
@@ -231,7 +229,7 @@ function PortalContent() {
         <Route path="/pricing" element={<Pricing />} />
         <Route path="/marketing" element={<Marketing />} />
         <Route path="/offers" element={<Marketing />} />
-        <Route path="/settings" element={<Settings />} />
+        <Route path="/settings" element={<SettingsPage />} />
 
         {/* Mayank's Routes (with feature-specific KYC step gates) */}
         <Route

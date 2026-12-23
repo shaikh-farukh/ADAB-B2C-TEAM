@@ -1,83 +1,117 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useSeller } from '../context/SellerContext';
 import { useTranslation } from '../context/LanguageContext';
 import sellerService from '../services/sellerService';
 import { playNotificationChime } from '../utils/audioAlert';
 
+const DEFAULT_CATEGORIES = [
+  'Grocery & General',
+  'Supermarket',
+  'Dairy & Bakery',
+  'Clothing & Fashion',
+  'Pharmacy & Health',
+  'FMCG Wholesaler',
+];
+
+const DEFAULT_ENTITY_TYPES = [
+  'Sole Proprietorship',
+  'Partnership',
+  'LLP',
+  'Private Limited',
+];
+
 export default function SettingsPage() {
-  const { profile, store, refreshSellerData } = useSeller();
+  const { profile, store, refreshSellerData, updateStoreSettings } = useSeller();
   const { t, language, setLanguage, languages } = useTranslation();
 
-  // 1. Store Profile & Contact
-  const [storeName, setStoreName] = useState('');
-  const [ownerName, setOwnerName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [address, setAddress] = useState('');
-  const [category, setCategory] = useState('Grocery & General');
+  // Dirty user edits layered over context/backend values (avoids cascading setState in effects)
+  const [draft, setDraft] = useState({});
+  const [loadedSettings, setLoadedSettings] = useState(null);
+
   const [savingProfile, setSavingProfile] = useState(false);
-
-  // 2. Operations & Timing
-  const [isOnline, setIsOnline] = useState(true);
-  const [openTime, setOpenTime] = useState('08:00');
-  const [closeTime, setCloseTime] = useState('22:00');
-  const [deliveryRadius, setDeliveryRadius] = useState(10);
+  const [savingCompliance, setSavingCompliance] = useState(false);
   const [savingOps, setSavingOps] = useState(false);
+  const [savingPrefs, setSavingPrefs] = useState(false);
 
-  // 3. Hardware & POS Thermal Printer
   const [paperSize, setPaperSize] = useState(() => {
     return localStorage.getItem('adab_pos_paper_size') || '58mm';
   });
-  const [soundEnabled, setSoundEnabled] = useState(() => {
-    return localStorage.getItem('adab_sound_enabled') !== 'false';
-  });
-  const [notifOrders, setNotifOrders] = useState(true);
-  const [notifStock, setNotifStock] = useState(true);
-  const [notifSettlements, setNotifSettlements] = useState(true);
-  const [savingPrefs, setSavingPrefs] = useState(false);
 
   // Feedback banner
   const [feedback, setFeedback] = useState(null);
-
-  const showToast = (message, type = 'success') => {
-    setFeedback({ message, type });
-    setTimeout(() => setFeedback(null), 4000);
-  };
+  const toastTimerRef = useRef(null);
 
   useEffect(() => {
-    if (store || profile) {
-      setStoreName(store?.store_name || '');
-      setOwnerName(profile?.legal_name || profile?.full_name || '');
-      setPhone(store?.phone || profile?.phone || '');
-      setAddress(store?.address_line || '');
-      setCategory(store?.category || 'Grocery & General');
-      setIsOnline(store?.is_online !== false);
-      setOpenTime(store?.open_time || '08:00');
-      setCloseTime(store?.close_time || '22:00');
-      setDeliveryRadius(Number(store?.delivery_radius_km) || 10);
-    }
-  }, [store, profile]);
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  const showToast = (message, type = 'success') => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setFeedback({ message, type });
+    toastTimerRef.current = setTimeout(() => setFeedback(null), 4000);
+  };
+
+  const setField = (key, value) => {
+    setDraft((prev) => ({ ...prev, [key]: value }));
+  };
 
   // Load live settings from backend
   useEffect(() => {
+    let active = true;
     async function loadSettings() {
       try {
         const res = await sellerService.getSettings();
         const data = res?.data || res;
-        if (data) {
+        if (active && data) {
+          setLoadedSettings(data);
           if (data.soundbox_enabled !== undefined) {
-            setSoundEnabled(Boolean(data.soundbox_enabled));
+            localStorage.setItem('adab_sound_enabled', String(Boolean(data.soundbox_enabled)));
           }
-          if (data.open_time) setOpenTime(data.open_time);
-          if (data.close_time) setCloseTime(data.close_time);
-          if (data.delivery_radius_km) setDeliveryRadius(Number(data.delivery_radius_km));
-          if (data.is_online !== undefined) setIsOnline(Boolean(data.is_online));
         }
       } catch (err) {
         console.error('Failed to load settings:', err);
       }
     }
     loadSettings();
+    return () => { active = false; };
   }, []);
+
+  // Derived current values (draft overrides -> live backend settings -> context)
+  const storeName = draft.store_name ?? store?.store_name ?? '';
+  const phone = draft.phone ?? store?.phone ?? profile?.phone ?? '';
+  const address = draft.address_line ?? store?.address_line ?? '';
+  const city = draft.city ?? store?.city ?? '';
+  const category = draft.category ?? store?.category ?? 'Grocery & General';
+
+  const legalName = draft.legal_name ?? profile?.legal_name ?? profile?.full_name ?? '';
+  const entityType = draft.entity_type ?? profile?.entity_type ?? '';
+  const gstin = draft.gstin ?? profile?.gstin ?? store?.gstin ?? '';
+  const pan = draft.pan ?? profile?.pan ?? '';
+
+  const isOnline = draft.is_online ?? (
+    loadedSettings?.is_online !== undefined
+      ? Boolean(loadedSettings.is_online)
+      : store?.is_online !== false
+  );
+  const openTime = draft.open_time ?? loadedSettings?.open_time ?? store?.open_time ?? '08:00';
+  const closeTime = draft.close_time ?? loadedSettings?.close_time ?? store?.close_time ?? '22:00';
+  const deliveryRadius = Number(
+    draft.delivery_radius_km ?? loadedSettings?.delivery_radius_km ?? (Number(store?.delivery_radius_km) || 10)
+  );
+  const soundEnabled = draft.soundbox_enabled ?? (
+    loadedSettings?.soundbox_enabled !== undefined
+      ? Boolean(loadedSettings.soundbox_enabled)
+      : localStorage.getItem('adab_sound_enabled') !== 'false'
+  );
+
+  const persistSettings = async (payload) => {
+    if (typeof updateStoreSettings === 'function') {
+      return await updateStoreSettings(payload);
+    }
+    return await sellerService.updateSettings(payload);
+  };
 
   // Save Store Profile
   const handleSaveProfile = async (e) => {
@@ -88,22 +122,41 @@ export default function SettingsPage() {
         store_name: storeName,
         phone,
         address_line: address,
-        category
+        city,
+        category,
       });
-      if (ownerName) {
-        await sellerService.updateProfile({
-          legal_name: ownerName
-        });
-      }
       if (refreshSellerData) {
         await refreshSellerData(true);
       }
       showToast(t('profileSavedSuccess', 'Store profile updated in database successfully!'));
     } catch (err) {
       console.error('Failed to update profile:', err);
-      showToast(err.response?.data?.error || err.message || 'Failed to update profile', 'error');
+      showToast(err.response?.data?.error || err.message || 'Failed to update store profile', 'error');
     } finally {
       setSavingProfile(false);
+    }
+  };
+
+  // Save Business & Tax Compliance (Legal Entity)
+  const handleSaveCompliance = async (e) => {
+    e.preventDefault();
+    setSavingCompliance(true);
+    try {
+      await sellerService.updateProfile({
+        legal_name: legalName.trim(),
+        entity_type: entityType,
+        gstin: gstin.trim().toUpperCase(),
+        pan: pan.trim().toUpperCase(),
+      });
+      if (refreshSellerData) {
+        await refreshSellerData(true);
+      }
+      showToast(t('legalSavedSuccess', 'Business & legal compliance details updated successfully!'));
+    } catch (err) {
+      console.error('Failed to update legal details:', err);
+      showToast(err.response?.data?.error || err.message || 'Failed to update legal details', 'error');
+    } finally {
+      setSavingCompliance(false);
     }
   };
 
@@ -112,12 +165,14 @@ export default function SettingsPage() {
     e.preventDefault();
     setSavingOps(true);
     try {
-      await sellerService.updateSettings({
+      const payload = {
         is_online: isOnline,
         open_time: openTime,
         close_time: closeTime,
-        delivery_radius_km: Number(deliveryRadius)
-      });
+        delivery_radius_km: Number(deliveryRadius),
+      };
+      await persistSettings(payload);
+      setLoadedSettings((prev) => ({ ...(prev || {}), ...payload }));
       if (refreshSellerData) {
         await refreshSellerData(true);
       }
@@ -130,18 +185,18 @@ export default function SettingsPage() {
     }
   };
 
-  // Save Hardware & Notification Preferences
+  // Save Hardware Preferences
   const handleSavePreferences = async () => {
     setSavingPrefs(true);
     try {
       localStorage.setItem('adab_pos_paper_size', paperSize);
       localStorage.setItem('adab_sound_enabled', String(soundEnabled));
-      localStorage.setItem('adab_notif_prefs', JSON.stringify({ notifOrders, notifStock, notifSettlements }));
 
-      await sellerService.updateSettings({
-        soundbox_enabled: soundEnabled
+      await persistSettings({
+        soundbox_enabled: soundEnabled,
       });
-      showToast(t('preferencesSavedSuccess', 'Hardware and notification preferences updated!'));
+      setLoadedSettings((prev) => ({ ...(prev || {}), soundbox_enabled: soundEnabled }));
+      showToast(t('preferencesSavedSuccess', 'Hardware and audio alert preferences updated!'));
     } catch (err) {
       console.error('Failed to update preferences:', err);
       showToast(err.response?.data?.error || err.message || 'Failed to update preferences', 'error');
@@ -152,22 +207,29 @@ export default function SettingsPage() {
 
   const handleSelectPaperSize = (size) => {
     setPaperSize(size);
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem('adab_pos_paper_size', size);
-    }
+    localStorage.setItem('adab_pos_paper_size', size);
   };
 
   const handleToggleSound = () => {
     const next = !soundEnabled;
-    setSoundEnabled(next);
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem('adab_sound_enabled', String(next));
-    }
+    setField('soundbox_enabled', next);
+    localStorage.setItem('adab_sound_enabled', String(next));
   };
 
   const handleTestSound = () => {
     playNotificationChime(true);
   };
+
+  const categoryOptions = category && !DEFAULT_CATEGORIES.includes(category)
+    ? [...DEFAULT_CATEGORIES, category]
+    : DEFAULT_CATEGORIES;
+
+  const entityOptions = entityType && !DEFAULT_ENTITY_TYPES.includes(entityType)
+    ? [...DEFAULT_ENTITY_TYPES, entityType]
+    : DEFAULT_ENTITY_TYPES;
+
+  const kycStatus = (profile?.kyc_status || 'PENDING').toUpperCase();
+  const isKycVerified = kycStatus === 'VERIFIED' || kycStatus === 'APPROVED';
 
   return (
     <section id="sec-settings" className="space-y-5 pb-10">
@@ -222,40 +284,44 @@ export default function SettingsPage() {
             <label htmlFor="input-store-name" className="text-[11px] font-bold text-gray-500 uppercase block mb-1">
               {t('storeNameLabel', 'Store Name')}
             </label>
-            <input 
+            <input
               id="input-store-name"
               type="text"
               required
-              value={storeName} 
-              onChange={(e) => setStoreName(e.target.value)} 
-              className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs font-semibold outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 bg-white" 
+              value={storeName}
+              onChange={(e) => setField('store_name', e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs font-semibold outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 bg-white"
             />
           </div>
 
           <div className="grid sm:grid-cols-2 gap-3">
             <div>
-              <label htmlFor="input-owner-name" className="text-[11px] font-bold text-gray-500 uppercase block mb-1">
-                {t('ownerNameLabel', 'Owner / Legal Name')}
-              </label>
-              <input 
-                id="input-owner-name"
-                type="text"
-                value={ownerName} 
-                onChange={(e) => setOwnerName(e.target.value)} 
-                className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs font-semibold outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 bg-white" 
-              />
-            </div>
-            <div>
               <label htmlFor="input-phone" className="text-[11px] font-bold text-gray-500 uppercase block mb-1">
                 {t('phoneLabel', 'Contact Phone')}
               </label>
-              <input 
+              <input
                 id="input-phone"
                 type="tel"
-                value={phone} 
-                onChange={(e) => setPhone(e.target.value)} 
-                className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs font-semibold outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 bg-white" 
+                value={phone}
+                onChange={(e) => setField('phone', e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs font-semibold outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 bg-white"
               />
+            </div>
+
+            <div>
+              <label htmlFor="input-category" className="text-[11px] font-bold text-gray-500 uppercase block mb-1">
+                {t('storeCategoryLabel', 'Store Category')}
+              </label>
+              <select
+                id="input-category"
+                value={category}
+                onChange={(e) => setField('category', e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs font-semibold bg-white outline-none focus:border-indigo-600"
+              >
+                {categoryOptions.map((cat) => (
+                  <option key={cat} value={cat}>{cat}</option>
+                ))}
+              </select>
             </div>
           </div>
 
@@ -263,35 +329,32 @@ export default function SettingsPage() {
             <label htmlFor="input-address" className="text-[11px] font-bold text-gray-500 uppercase block mb-1">
               {t('addressLabel', 'Store Address')}
             </label>
-            <textarea 
+            <textarea
               id="input-address"
-              value={address} 
-              onChange={(e) => setAddress(e.target.value)} 
-              className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs font-semibold outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 bg-white" 
-              rows="2" 
+              value={address}
+              onChange={(e) => setField('address_line', e.target.value)}
+              placeholder="Street address"
+              className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs font-semibold outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 bg-white"
+              rows="2"
             />
           </div>
 
           <div>
-            <label className="text-[11px] font-bold text-gray-500 uppercase block mb-1">
-              {t('storeCategoryLabel', 'Store Category')}
+            <label htmlFor="input-city" className="text-[11px] font-bold text-gray-500 uppercase block mb-1">
+              {t('cityLabel', 'City')}
             </label>
-            <select 
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs font-semibold bg-white outline-none focus:border-indigo-600"
-            >
-              <option value="Grocery & General">Grocery & General</option>
-              <option value="Supermarket">Supermarket</option>
-              <option value="Dairy & Bakery">Dairy & Bakery</option>
-              <option value="Clothing & Fashion">Clothing & Fashion</option>
-              <option value="Pharmacy & Health">Pharmacy & Health</option>
-              <option value="FMCG Wholesaler">FMCG Wholesaler</option>
-            </select>
+            <input
+              id="input-city"
+              type="text"
+              value={city}
+              onChange={(e) => setField('city', e.target.value)}
+              placeholder="City"
+              className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs font-semibold outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 bg-white"
+            />
           </div>
 
-          <button 
-            type="submit" 
+          <button
+            type="submit"
             disabled={savingProfile}
             className="btn-primary !bg-indigo-600 hover:!bg-indigo-700 !text-xs !py-2 px-4 cursor-pointer flex items-center justify-center gap-1.5"
           >
@@ -300,46 +363,91 @@ export default function SettingsPage() {
           </button>
         </form>
 
-        {/* CARD 2: Business & Tax Verification (Read-only Compliance) */}
-        <div className="card p-5 space-y-4">
-          <div className="flex items-center gap-2 border-b border-gray-100 pb-3">
-            <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-sm font-bold">
-              <i className="fa-solid fa-shield-halved"></i>
+        {/* CARD 2: Business & Tax Compliance (Editable Legal Entity + Verified KYC Status) */}
+        <form onSubmit={handleSaveCompliance} className="card p-5 space-y-4">
+          <div className="flex items-center justify-between gap-2 border-b border-gray-100 pb-3">
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-sm font-bold">
+                <i className="fa-solid fa-shield-halved"></i>
+              </div>
+              <div>
+                <h3 className="font-bold text-gray-900 text-sm">{t('businessTaxHeading', 'Business & Tax Compliance')}</h3>
+                <p className="text-[11px] text-gray-400">Government identity &amp; registered tax details</p>
+              </div>
             </div>
-            <div>
-              <h3 className="font-bold text-gray-900 text-sm">{t('businessTaxHeading', 'Business & Tax Compliance')}</h3>
-              <p className="text-[11px] text-gray-400">Government identity & verified KYC records</p>
-            </div>
+            <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase flex items-center gap-1 ${
+              isKycVerified
+                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                : 'bg-amber-50 text-amber-700 border border-amber-200'
+            }`}>
+              <i className={`fa-solid ${isKycVerified ? 'fa-circle-check text-emerald-600' : 'fa-clock text-amber-500'}`}></i>
+              {kycStatus}
+            </span>
           </div>
 
-          <div>
-            <label className="text-[11px] font-bold text-gray-500 uppercase block mb-1">
-              {t('gstinLabel', 'GSTIN (Tax ID)')}
-            </label>
-            <div className="flex items-center justify-between px-3 py-2 rounded-xl border border-gray-200 bg-gray-50 font-mono text-xs font-bold text-gray-800">
-              <span>{profile?.gstin || store?.gstin || '24AAACH7409R1ZZ'}</span>
-              <span className="text-[10px] bg-emerald-100 text-emerald-800 font-sans px-2 py-0.5 rounded-full uppercase">Active</span>
+          <div className="grid sm:grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="input-legal-name" className="text-[11px] font-bold text-gray-500 uppercase block mb-1">
+                {t('legalNameLabel', 'Legal / Company Name')}
+              </label>
+              <input
+                id="input-legal-name"
+                type="text"
+                required
+                value={legalName}
+                onChange={(e) => setField('legal_name', e.target.value)}
+                placeholder="Registered legal name"
+                className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs font-semibold outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 bg-white"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="input-entity-type" className="text-[11px] font-bold text-gray-500 uppercase block mb-1">
+                {t('entityTypeLabel', 'Entity Type')}
+              </label>
+              <select
+                id="input-entity-type"
+                value={entityType}
+                onChange={(e) => setField('entity_type', e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs font-semibold bg-white outline-none focus:border-emerald-600"
+              >
+                <option value="">Select Entity Type</option>
+                {entityOptions.map((type) => (
+                  <option key={type} value={type}>{type}</option>
+                ))}
+              </select>
             </div>
           </div>
 
           <div className="grid sm:grid-cols-2 gap-3">
             <div>
-              <label className="text-[11px] font-bold text-gray-500 uppercase block mb-1">
-                {t('panLabel', 'Permanent Account Number (PAN)')}
+              <label htmlFor="input-gstin" className="text-[11px] font-bold text-gray-500 uppercase block mb-1">
+                {t('gstinLabel', 'GSTIN (Tax ID)')}
               </label>
-              <div className="px-3 py-2 rounded-xl border border-gray-200 bg-gray-50 font-mono text-xs font-bold text-gray-800">
-                {profile?.pan || 'AAACH7409R'}
-              </div>
+              <input
+                id="input-gstin"
+                type="text"
+                maxLength={15}
+                value={gstin}
+                onChange={(e) => setField('gstin', e.target.value.toUpperCase())}
+                placeholder="e.g. 24AAAAA0000A1Z5"
+                className="w-full px-3 py-2 rounded-xl border border-gray-200 font-mono text-xs font-bold uppercase outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 bg-white"
+              />
             </div>
 
             <div>
-              <label className="text-[11px] font-bold text-gray-500 uppercase block mb-1">
-                {t('kycStatusLabel', 'KYC Status')}
+              <label htmlFor="input-pan" className="text-[11px] font-bold text-gray-500 uppercase block mb-1">
+                {t('panLabel', 'Permanent Account Number (PAN)')}
               </label>
-              <div className="px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50 font-bold text-xs text-emerald-700 flex items-center gap-1.5">
-                <i className="fa-solid fa-circle-check text-emerald-600"></i>
-                <span>{profile?.kyc_status || 'VERIFIED'}</span>
-              </div>
+              <input
+                id="input-pan"
+                type="text"
+                maxLength={10}
+                value={pan}
+                onChange={(e) => setField('pan', e.target.value.toUpperCase())}
+                placeholder="e.g. ABCDE1234F"
+                className="w-full px-3 py-2 rounded-xl border border-gray-200 font-mono text-xs font-bold uppercase outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 bg-white"
+              />
             </div>
           </div>
 
@@ -348,10 +456,19 @@ export default function SettingsPage() {
               Merchant Store UUID
             </label>
             <div className="px-3 py-2 rounded-xl border border-gray-200 bg-gray-50 font-mono text-[11px] text-gray-500 truncate">
-              {store?.id || 'store-uuid-placeholder'}
+              {store?.id || 'Not assigned yet'}
             </div>
           </div>
-        </div>
+
+          <button
+            type="submit"
+            disabled={savingCompliance}
+            className="btn-primary !bg-emerald-600 hover:!bg-emerald-700 !text-xs !py-2 px-4 cursor-pointer flex items-center justify-center gap-1.5"
+          >
+            <i className="fa-solid fa-file-shield"></i>
+            {savingCompliance ? t('savingText', 'Saving...') : t('saveLegalBtn', 'Save Legal & Tax Details')}
+          </button>
+        </form>
 
         {/* CARD 3: Store Operations & Hours */}
         <form onSubmit={handleSaveOperations} className="card p-5 space-y-4">
@@ -372,7 +489,8 @@ export default function SettingsPage() {
             </div>
             <button
               type="button"
-              onClick={() => setIsOnline(!isOnline)}
+              onClick={() => setField('is_online', !isOnline)}
+              aria-label="Toggle store online status"
               className={`w-11 h-6 flex items-center rounded-full p-1 cursor-pointer transition-colors ${
                 isOnline ? 'bg-emerald-600 justify-end' : 'bg-gray-300 justify-start'
               }`}
@@ -383,25 +501,27 @@ export default function SettingsPage() {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-[11px] font-bold text-gray-500 uppercase block mb-1">
+              <label htmlFor="input-open-time" className="text-[11px] font-bold text-gray-500 uppercase block mb-1">
                 {t('openTimeLabel', 'Opening Time')}
               </label>
-              <input 
-                type="time" 
+              <input
+                id="input-open-time"
+                type="time"
                 value={openTime}
-                onChange={(e) => setOpenTime(e.target.value)}
+                onChange={(e) => setField('open_time', e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs font-semibold bg-white outline-none focus:border-indigo-600"
               />
             </div>
 
             <div>
-              <label className="text-[11px] font-bold text-gray-500 uppercase block mb-1">
+              <label htmlFor="input-close-time" className="text-[11px] font-bold text-gray-500 uppercase block mb-1">
                 {t('closeTimeLabel', 'Closing Time')}
               </label>
-              <input 
-                type="time" 
+              <input
+                id="input-close-time"
+                type="time"
                 value={closeTime}
-                onChange={(e) => setCloseTime(e.target.value)}
+                onChange={(e) => setField('close_time', e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs font-semibold bg-white outline-none focus:border-indigo-600"
               />
             </div>
@@ -409,23 +529,24 @@ export default function SettingsPage() {
 
           <div>
             <div className="flex justify-between items-center mb-1">
-              <label className="text-[11px] font-bold text-gray-500 uppercase">
+              <label htmlFor="input-delivery-radius" className="text-[11px] font-bold text-gray-500 uppercase">
                 {t('deliveryRadiusLabel', 'Delivery Radius (km)')}
               </label>
               <span className="text-xs font-extrabold text-indigo-700">{deliveryRadius} km</span>
             </div>
-            <input 
+            <input
+              id="input-delivery-radius"
               type="range"
               min="1"
               max="25"
               value={deliveryRadius}
-              onChange={(e) => setDeliveryRadius(e.target.value)}
+              onChange={(e) => setField('delivery_radius_km', Number(e.target.value))}
               className="w-full accent-indigo-600 cursor-pointer"
             />
           </div>
 
-          <button 
-            type="submit" 
+          <button
+            type="submit"
             disabled={savingOps}
             className="btn-primary !bg-amber-600 hover:!bg-amber-700 !text-xs !py-2 px-4 cursor-pointer flex items-center justify-center gap-1.5"
           >
@@ -451,7 +572,7 @@ export default function SettingsPage() {
               {t('paperRollWidth', 'Thermal Receipt Paper Width')}
             </label>
             <div className="grid grid-cols-2 gap-2">
-              <button 
+              <button
                 type="button"
                 onClick={() => handleSelectPaperSize('58mm')}
                 className={`p-2.5 rounded-xl border text-xs font-bold text-left transition flex items-center justify-between ${
@@ -467,7 +588,7 @@ export default function SettingsPage() {
                 {paperSize === '58mm' && <i className="fa-solid fa-circle-check text-purple-600"></i>}
               </button>
 
-              <button 
+              <button
                 type="button"
                 onClick={() => handleSelectPaperSize('80mm')}
                 className={`p-2.5 rounded-xl border text-xs font-bold text-left transition flex items-center justify-between ${
@@ -495,6 +616,7 @@ export default function SettingsPage() {
               <button
                 type="button"
                 onClick={handleToggleSound}
+                aria-label="Toggle order arrival chime"
                 className={`w-11 h-6 flex items-center rounded-full p-1 cursor-pointer transition-colors ${
                   soundEnabled ? 'bg-indigo-600 justify-end' : 'bg-gray-300 justify-start'
                 }`}
@@ -502,7 +624,7 @@ export default function SettingsPage() {
                 <div className="w-4 h-4 bg-white rounded-full shadow-md"></div>
               </button>
             </div>
-            
+
             <button
               type="button"
               onClick={handleTestSound}
@@ -523,6 +645,7 @@ export default function SettingsPage() {
                 <button
                   key={l.code}
                   type="button"
+                  id={`settings-lang-${l.code}`}
                   onClick={() => setLanguage(l.code)}
                   className={`flex-1 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer text-center ${
                     language === l.code
@@ -536,7 +659,7 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          <button 
+          <button
             type="button"
             onClick={handleSavePreferences}
             disabled={savingPrefs}

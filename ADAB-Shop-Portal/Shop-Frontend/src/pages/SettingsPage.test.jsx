@@ -1,4 +1,3 @@
-import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import SettingsPage from './SettingsPage';
@@ -11,12 +10,12 @@ import * as audioAlert from '../utils/audioAlert';
 vi.mock('../services/sellerService', () => ({
   default: {
     getProfile: vi.fn().mockResolvedValue({
-      data: { legal_name: 'Test Owner', gstin: '24AAAAA0000A1Z5', pan: 'AAAAA0000A', kyc_status: 'VERIFIED' }
+      data: { legal_name: 'Test Owner', entity_type: 'Sole Proprietorship', gstin: '24AAAAA0000A1Z5', pan: 'AAAAA0000A', kyc_status: 'VERIFIED' }
     }),
     getStore: vi.fn().mockResolvedValue({
-      data: { id: 'store-123', store_name: 'Test Mart', phone: '9876543210', address_line: 'Surat', is_online: true }
+      data: { id: 'store-123', store_name: 'Test Mart', phone: '9876543210', address_line: 'Ring Road', city: 'Surat', is_online: true }
     }),
-    getOnboardingSteps: vi.fn().mockResolvedValue({ data: {} }),
+    getOnboarding: vi.fn().mockResolvedValue({ data: {} }),
     getDashboardMetrics: vi.fn().mockResolvedValue({ data: {} }),
     getSettings: vi.fn().mockResolvedValue({
       data: {
@@ -36,7 +35,7 @@ vi.mock('../services/sellerService', () => ({
 // Mock audio alert
 vi.spyOn(audioAlert, 'playNotificationChime').mockImplementation(() => {});
 
-describe('SettingsPage Component (Module 10)', () => {
+describe('SettingsPage Component (Unified 4-Card Settings)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
@@ -62,11 +61,28 @@ describe('SettingsPage Component (Module 10)', () => {
     expect(screen.getByText(/POS & Hardware Preferences/i)).toBeInTheDocument();
   });
 
-  it('saves store profile to database via sellerService.updateStore', async () => {
+  it('does not show fake hardcoded GSTIN/PAN or VERIFIED KYC fallbacks when profile fields are missing', async () => {
+    sellerService.getProfile.mockResolvedValueOnce({ data: {} });
+    sellerService.getStore.mockResolvedValueOnce({ data: {} });
+
+    renderComponent();
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/GSTIN/i)).toHaveValue('');
+    });
+    expect(screen.getByLabelText(/Permanent Account Number/i)).toHaveValue('');
+    expect(screen.queryByText('24AAACH7409R1ZZ')).not.toBeInTheDocument();
+    expect(screen.queryByText('AAACH7409R')).not.toBeInTheDocument();
+    expect(screen.getByText('PENDING')).toBeInTheDocument();
+  });
+
+  it('saves store profile (including city) to database via sellerService.updateStore', async () => {
     renderComponent();
 
     const storeNameInput = screen.getByLabelText(/Store Name/i);
+    const cityInput = screen.getByLabelText(/City/i);
     fireEvent.change(storeNameInput, { target: { value: 'Gujarat Mega Mart' } });
+    fireEvent.change(cityInput, { target: { value: 'Ahmedabad' } });
 
     const saveProfileBtn = screen.getByRole('button', { name: /Save Store Profile/i });
     fireEvent.click(saveProfileBtn);
@@ -74,9 +90,31 @@ describe('SettingsPage Component (Module 10)', () => {
     await waitFor(() => {
       expect(sellerService.updateStore).toHaveBeenCalledWith(
         expect.objectContaining({
-          store_name: 'Gujarat Mega Mart'
+          store_name: 'Gujarat Mega Mart',
+          city: 'Ahmedabad'
         })
       );
+    });
+  });
+
+  it('saves editable legal, entity type, GSTIN, and PAN fields via sellerService.updateProfile', async () => {
+    renderComponent();
+
+    fireEvent.change(screen.getByLabelText(/Legal \/ Company Name/i), { target: { value: 'Mayank Enterprises Pvt Ltd' } });
+    fireEvent.change(screen.getByLabelText(/Entity Type/i), { target: { value: 'Private Limited' } });
+    fireEvent.change(screen.getByLabelText(/GSTIN/i), { target: { value: '24aabcm1234a1z9' } });
+    fireEvent.change(screen.getByLabelText(/Permanent Account Number/i), { target: { value: 'aabcm1234a' } });
+
+    const saveLegalBtn = screen.getByRole('button', { name: /Save Legal & Tax Details/i });
+    fireEvent.click(saveLegalBtn);
+
+    await waitFor(() => {
+      expect(sellerService.updateProfile).toHaveBeenCalledWith({
+        legal_name: 'Mayank Enterprises Pvt Ltd',
+        entity_type: 'Private Limited',
+        gstin: '24AABCM1234A1Z9',
+        pan: 'AABCM1234A'
+      });
     });
   });
 
@@ -96,7 +134,7 @@ describe('SettingsPage Component (Module 10)', () => {
     });
   });
 
-  it('allows merchant to toggle POS thermal receipt width and test audio chime', async () => {
+  it('allows merchant to toggle POS thermal receipt width, sync sound alert preference, and test audio chime', async () => {
     renderComponent();
 
     // Select 80mm roll width
@@ -104,10 +142,14 @@ describe('SettingsPage Component (Module 10)', () => {
     fireEvent.click(roll80Btn);
     expect(localStorage.getItem('adab_pos_paper_size')).toBe('80mm');
 
+    // Toggle sound off
+    const toggleSoundBtn = screen.getByRole('button', { name: /Toggle order arrival chime/i });
+    fireEvent.click(toggleSoundBtn);
+    expect(localStorage.getItem('adab_sound_enabled')).toBe('false');
+
     // Click test sound button
     const testSoundBtn = screen.getByRole('button', { name: /Test Sound/i });
     fireEvent.click(testSoundBtn);
-
     expect(audioAlert.playNotificationChime).toHaveBeenCalledWith(true);
 
     // Save preferences
@@ -115,7 +157,9 @@ describe('SettingsPage Component (Module 10)', () => {
     fireEvent.click(savePrefsBtn);
 
     await waitFor(() => {
-      expect(sellerService.updateSettings).toHaveBeenCalled();
+      expect(sellerService.updateSettings).toHaveBeenCalledWith({
+        soundbox_enabled: false
+      });
     });
   });
 });
