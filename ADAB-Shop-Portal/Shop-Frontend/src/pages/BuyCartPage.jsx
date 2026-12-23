@@ -1,16 +1,31 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { sellerApi } from '../api/sellerApi';
 import { initiateRazorpayPayment } from '../utils/razorpayCheckout';
 import { useTranslation } from '../context/LanguageContext';
+import RewardPointsRedeemBox from '../components/checkout/RewardPointsRedeemBox';
+import { clampRedeemPoints, getRedemptionLimits } from '../utils/rewardPoints';
 
 export default function BuyCartPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
 
-  const [cartItems, setCartItems] = useState([]);
+  const readStoredCart = () => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('adab_buy_cart') || '[]');
+      return Array.isArray(saved) ? saved : [];
+    } catch (e) {
+      console.error('Failed to parse cart:', e);
+      return [];
+    }
+  };
+
+  const [cartItems, setCartItems] = useState(readStoredCart);
   const [creditInfo, setCreditInfo] = useState({ available_amount: 0, total_limit: 0, utilized_amount: 0 });
   const [loadingCredit, setLoadingCredit] = useState(true);
+  const [pointsBalance, setPointsBalance] = useState(0);
+  const [loadingPoints, setLoadingPoints] = useState(true);
+  const [requestedPoints, setRequestedPoints] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState('shop-credit');
   const [deliveryMethod, setDeliveryMethod] = useState('porter');
   const [agreeTerms, setAgreeTerms] = useState(true);
@@ -23,42 +38,46 @@ export default function BuyCartPage() {
     setTimeout(() => setToastMessage(''), 3500);
   };
 
-  const loadCart = () => {
-    try {
-      const saved = JSON.parse(localStorage.getItem('adab_buy_cart') || '[]');
-      setCartItems(Array.isArray(saved) ? saved : []);
-    } catch (e) {
-      console.error('Failed to parse cart:', e);
-      setCartItems([]);
-    }
-  };
-
-  const loadCredit = async () => {
-    try {
-      setLoadingCredit(true);
-      const res = await sellerApi.getBuyerCreditBalance();
-      const raw = res?.data !== undefined ? res.data : res;
-      const data = raw?.data || raw || {};
-      setCreditInfo({
-        available_amount: Number(data.available_amount || 0),
-        total_limit: Number(data.total_limit || 0),
-        utilized_amount: Number(data.utilized_amount || 0)
-      });
-    } catch (e) {
-      console.error('Failed to load credit balance:', e);
-      setCreditInfo({ available_amount: 0, total_limit: 0, utilized_amount: 0 });
-    } finally {
-      setLoadingCredit(false);
-    }
-  };
-
   useEffect(() => {
-    loadCart();
-    loadCredit();
+    let active = true;
 
-    const handleSync = () => loadCart();
+    sellerApi.getBuyerCreditBalance()
+      .then((res) => {
+        if (!active) return;
+        const raw = res?.data !== undefined ? res.data : res;
+        const data = raw?.data || raw || {};
+        setCreditInfo({
+          available_amount: Number(data.available_amount || 0),
+          total_limit: Number(data.total_limit || 0),
+          utilized_amount: Number(data.utilized_amount || 0),
+        });
+      })
+      .catch((e) => {
+        console.error('Failed to load credit balance:', e);
+        if (active) setCreditInfo({ available_amount: 0, total_limit: 0, utilized_amount: 0 });
+      })
+      .finally(() => {
+        if (active) setLoadingCredit(false);
+      });
+
+    Promise.resolve(sellerApi.getPoints?.())
+      .then((res) => {
+        if (!active || !res) return;
+        const raw = res?.data !== undefined ? res.data : res;
+        const data = raw?.data || raw || {};
+        setPointsBalance(Number(data.balance || 0));
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoadingPoints(false);
+      });
+
+    const handleSync = () => setCartItems(readStoredCart());
     window.addEventListener('adab-cart-updated', handleSync);
-    return () => window.removeEventListener('adab-cart-updated', handleSync);
+    return () => {
+      active = false;
+      window.removeEventListener('adab-cart-updated', handleSync);
+    };
   }, []);
 
   const saveCart = (items) => {
@@ -117,12 +136,20 @@ export default function BuyCartPage() {
 
   const supplierCount = Object.keys(groupedStores).length;
 
-  // Delivery fee calculation
+  // Delivery fee & Reward Points calculation
   const deliveryFee = deliveryMethod === 'pickup' ? 0 : deliveryMethod === 'express' ? 49 : 99;
   const grandTotal = subtotal + (cartItems.length > 0 ? deliveryFee : 0);
+  const isCreditPayment = paymentMethod === 'shop-credit' || paymentMethod === 'adab-credit';
+  const { maxRedeemable } = getRedemptionLimits({
+    balance: pointsBalance,
+    orderTotal: grandTotal,
+    isCredit: isCreditPayment,
+  });
+  const appliedPoints = clampRedeemPoints(requestedPoints, maxRedeemable);
+  const netPayable = Math.max(0, grandTotal - appliedPoints);
 
   // Credit availability check
-  const hasEnoughCredit = creditInfo.available_amount >= grandTotal && grandTotal > 0;
+  const hasEnoughCredit = creditInfo.available_amount >= netPayable && netPayable > 0;
 
   const handlePlaceOrder = async () => {
     if (isSubmitting) return; // Immediate guard against double-clicks
@@ -135,21 +162,21 @@ export default function BuyCartPage() {
       alert('Please accept seller credit terms and delivery charges to proceed.');
       return;
     }
-    if ((paymentMethod === 'shop-credit' || paymentMethod === 'adab-credit') && !hasEnoughCredit) {
-      alert(`Insufficient credit balance (₹${creditInfo.available_amount.toLocaleString('en-IN')} available, order total is ₹${grandTotal.toLocaleString('en-IN')}). Please select UPI or Instant Bank Transfer, or apply for a higher credit limit.`);
+    if (isCreditPayment && netPayable > 0 && !hasEnoughCredit) {
+      alert(`Insufficient credit balance (₹${creditInfo.available_amount.toLocaleString('en-IN')} available, net payable is ₹${netPayable.toLocaleString('en-IN')}). Please select UPI or Instant Bank Transfer, or apply for a higher credit limit.`);
       return;
     }
 
     try {
       setIsSubmitting(true);
-      const isCredit = paymentMethod === 'shop-credit' || paymentMethod === 'adab-credit';
+      const isCredit = isCreditPayment;
       const normalizedTerms = isCredit ? 'CREDIT_14D' : 'ADVANCE_UPI';
       const idempotencyKey = `b2b-po-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
 
       let rzpDetails = {};
-      if (paymentMethod === 'upi' || paymentMethod === 'card') {
+      if ((paymentMethod === 'upi' || paymentMethod === 'card') && netPayable > 0) {
         rzpDetails = await initiateRazorpayPayment({
-          amount: grandTotal,
+          amount: netPayable,
           contextType: 'PURCHASE_CART',
           description: `ADAB Purchase Order (${cartItems.length} items)`,
           receipt: idempotencyKey
@@ -176,18 +203,29 @@ export default function BuyCartPage() {
           ...rzpDetails
         },
         delivery_method: deliveryMethod,
-        delivery_fee: deliveryFee
+        delivery_fee: deliveryFee,
+        points_to_redeem: appliedPoints
       };
 
       const res = await sellerApi.createPurchaseOrder(payload);
       const orders = Array.isArray(res?.data) ? res.data : (res?.data?.data ? res.data.data : [res?.data || {}]);
+      const earnedOnOrder = orders.reduce((acc, o) => acc + Number(o?.points_earned || 0), 0);
+
+      if (appliedPoints > 0) {
+        setPointsBalance((prev) => Math.max(0, prev - appliedPoints));
+      } else if (earnedOnOrder > 0) {
+        setPointsBalance((prev) => prev + earnedOnOrder);
+      }
+      setRequestedPoints(0);
 
       // Clear local cart
       saveCart([]);
       setOrderSuccess({
         count: orders.length,
         orders: orders,
-        total: grandTotal,
+        total: netPayable,
+        pointsRedeemed: appliedPoints,
+        pointsEarned: earnedOnOrder,
         paymentTerms: paymentMethod === 'upi'
           ? 'UPI Instant Pay'
           : paymentMethod === 'card'
@@ -280,6 +318,18 @@ export default function BuyCartPage() {
                 <span className="text-gray-500 font-medium">Orders Generated:</span>
                 <span className="font-bold text-emerald-700">{orderSuccess.count} supplier PO(s)</span>
               </div>
+              {orderSuccess.pointsRedeemed > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-gray-500 font-medium">Points Redeemed:</span>
+                  <span className="font-bold text-amber-700">-{orderSuccess.pointsRedeemed} pts (-₹{orderSuccess.pointsRedeemed})</span>
+                </div>
+              )}
+              {orderSuccess.pointsEarned > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-gray-500 font-medium">Points Earned:</span>
+                  <span className="font-bold text-emerald-700">+{orderSuccess.pointsEarned} pts</span>
+                </div>
+              )}
               <div className="flex justify-between">
                 <span className="text-gray-500 font-medium">Delivery Status:</span>
                 <span className="font-bold text-blue-700">Dispatch Pending (Local Logistics)</span>
@@ -478,11 +528,27 @@ export default function BuyCartPage() {
                       {deliveryFee === 0 ? <span className="text-emerald-700 font-black">FREE (Pickup)</span> : `₹${deliveryFee}`}
                     </span>
                   </div>
+                  {appliedPoints > 0 && (
+                    <div className="flex justify-between text-amber-800 font-bold">
+                      <span>Reward Points Discount ({appliedPoints} pts):</span>
+                      <span>-₹{appliedPoints.toLocaleString('en-IN')}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between border-t border-gray-100 pt-2 text-base font-black text-gray-900">
-                    <span>Grand Total:</span>
-                    <span className="text-emerald-700 text-lg">₹{grandTotal.toLocaleString('en-IN')}</span>
+                    <span>{appliedPoints > 0 ? 'Net Payable:' : 'Grand Total:'}</span>
+                    <span className="text-emerald-700 text-lg">₹{netPayable.toLocaleString('en-IN')}</span>
                   </div>
                 </div>
+
+                {/* Reward Points Redemption Widget */}
+                <RewardPointsRedeemBox
+                  availablePoints={pointsBalance}
+                  orderTotal={grandTotal}
+                  isCredit={isCreditPayment}
+                  appliedPoints={appliedPoints}
+                  onChangePoints={setRequestedPoints}
+                  loading={loadingPoints}
+                />
 
                 {/* Real Live Database Credit Balance Badge */}
                 <div className="p-3 rounded-xl bg-purple-50 border border-purple-200 text-xs text-purple-950 space-y-1.5">
@@ -505,7 +571,7 @@ export default function BuyCartPage() {
                     <span className="font-semibold">₹{creditInfo.total_limit.toLocaleString('en-IN')}</span>
                   </div>
 
-                  {creditInfo.available_amount < grandTotal ? (
+                  {creditInfo.available_amount < netPayable ? (
                     <div className="pt-1 text-[11px] text-amber-800 font-bold flex items-center justify-between">
                       <span>Credit insufficient for this order</span>
                       <Link to="/credit-apply" className="underline text-purple-900 hover:text-black">

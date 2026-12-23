@@ -78,13 +78,13 @@ const resolveDefaultTtl = (url, disableCache) => {
 
 const invalidateMatchingCache = (url) => {
   if (!url) return;
-  if (url.includes('/orders')) clearSharedApiCache(/orders/);
+  if (url.includes('/orders')) clearSharedApiCache(/(orders|points)/);
   if (url.includes('/b2b-orders') || url.includes('/purchase-orders') || url.includes('/resale')) {
-    clearSharedApiCache(/(b2b-orders|purchase-orders|credit-balance|nearby-catalog|other-store-brands)/);
+    clearSharedApiCache(/(b2b-orders|purchase-orders|credit-balance|nearby-catalog|other-store-brands|points)/);
   }
   if (url.includes('/returns')) clearSharedApiCache(/returns/);
   if (url.includes('/listings') || url.includes('/catalog') || url.includes('/pos')) {
-    clearSharedApiCache(/(listings|catalog)/);
+    clearSharedApiCache(/(listings|catalog|points)/);
   }
   if (url.includes('/pricing')) clearSharedApiCache(/(pricing|listings)/);
   if (url.includes('/promotions') || url.includes('/coupons')) clearSharedApiCache(/(promotions|coupons)/);

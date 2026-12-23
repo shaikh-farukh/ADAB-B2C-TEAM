@@ -508,7 +508,7 @@ class SellerRepository {
     // Fetch existing seller_orders state before updating so we can check ownership, run stock hooks & emit domain events
     const existingRes = await pool.query(`
       SELECT so.id as seller_order_id, so.parent_order_id, so.store_id, so.status as prev_status,
-             o.order_number
+             so.subtotal, o.order_number
       FROM seller_orders so
       JOIN orders o ON so.parent_order_id = o.id
       WHERE so.id::text = $1
@@ -626,6 +626,15 @@ class SellerRepository {
       }
       // On Delivered: -> DELIVERED
       else if (sStatus === 'DELIVERED' && prev !== 'DELIVERED') {
+        try {
+          const earned = this.calculateOrderEarnPoints(Number(so.subtotal || 0), 'CUSTOMER_ORDER');
+          if (earned > 0) {
+            const ownerUserId = await this.getStoreOwnerUserId(so.store_id);
+            if (ownerUserId) {
+              await this.awardPoints(ownerUserId, earned, 'EARN_ORDER', `ORD-${so.seller_order_id || orderNum}`);
+            }
+          }
+        } catch (_) {}
         await notificationProducer.orderEvent(
           so.store_id,
           orderNum,
@@ -1504,6 +1513,7 @@ class SellerRepository {
       throw new Error(`B2B Order '${orderId}' not found`);
     }
     const order = lookup.rows[0];
+    const prevOrderStatus = String(order.status || '').toUpperCase();
 
     if (storeId && order.buyer_store_id !== storeId && order.supplier_store_id !== storeId) {
       throw new Error('Unauthorized: You are neither the buyer nor the supplier for this B2B order.');
@@ -1539,6 +1549,17 @@ class SellerRepository {
 
     if (normalizedStatus === 'DELIVERED' || normalizedStatus === 'RECEIVED') {
       await this.fulfillDeliveredB2BOrderStock(order.id);
+      if (prevOrderStatus !== 'DELIVERED' && prevOrderStatus !== 'RECEIVED' && order.supplier_store_id) {
+        try {
+          const b2bSellPts = this.calculateOrderEarnPoints(Number(order.total_amount || 0), 'B2B_SELL');
+          if (b2bSellPts > 0) {
+            const supplierUserId = await this.getStoreOwnerUserId(order.supplier_store_id);
+            if (supplierUserId) {
+              await this.awardPoints(supplierUserId, b2bSellPts, 'EARN_ORDER', `B2B-SELL-${order.po_number || order.id}`);
+            }
+          }
+        } catch (_) {}
+      }
     } else if (normalizedStatus === 'RETURNED' || normalizedStatus === 'RETURN_APPROVED') {
       await this.reverseDeliveredB2BOrderStock(order.id);
     }
@@ -1854,17 +1875,211 @@ class SellerRepository {
     }
   }
 
-  async getPoints(userId) {
-    const query = `
-      SELECT balance, total_earned, total_redeemed
-      FROM loyalty_points
-      WHERE user_id = $1
-    `;
+  calculateOrderEarnPoints(orderTotal, channel = 'B2B_BUY_CASH') {
+    const amt = Math.max(0, Number(orderTotal) || 0);
+    if (amt <= 0) return 0;
+    if (channel === 'B2B_SELL') return Math.floor(amt * 0.02); // 2 pts / ₹100
+    if (channel === 'B2B_BUY_CASH') return Math.floor(amt * 0.005); // 0.5 pt / ₹100
+    return Math.floor(amt / 100); // 1 pt / ₹100 for Customer Orders, POS, B2B Credit
+  }
+
+  distributeRedemptionAcrossOrders(amounts, totalToRedeem) {
+    const count = amounts.length;
+    if (count === 0 || totalToRedeem <= 0) return amounts.map(() => 0);
+    const totalGross = amounts.reduce((sum, a) => sum + Number(a || 0), 0);
+    if (totalGross <= 0) return amounts.map(() => 0);
+
+    let remaining = totalToRedeem;
+    return amounts.map((amt, idx) => {
+      if (idx === count - 1) return Math.min(Math.floor(amt), remaining);
+      const share = Math.min(Math.floor(amt), remaining, Math.floor((Number(amt) / totalGross) * totalToRedeem));
+      remaining -= share;
+      return share;
+    });
+  }
+
+  async getStoreOwnerUserId(storeId, db = pool) {
+    if (!storeId) return null;
     try {
-      const res = await pool.query(query, [userId]);
-      return res.rows[0] || { balance: 0, total_earned: 0, total_redeemed: 0 };
+      const res = await db.query(
+        `SELECT sp.user_id
+         FROM stores s
+         JOIN seller_profiles sp ON s.seller_id = sp.id
+         WHERE s.id = $1
+         LIMIT 1`,
+        [storeId]
+      );
+      return res.rows[0]?.user_id || null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async awardPoints(userId, points, transactionType, referenceId, db = pool) {
+    const pts = Math.floor(Number(points) || 0);
+    if (!userId || pts <= 0) return null;
+
+    const allowedType = ['EARN_ORDER', 'EARN_POS', 'SIGNUP_BONUS'].includes(transactionType)
+      ? transactionType
+      : 'EARN_ORDER';
+
+    if (referenceId) {
+      const existing = await db.query(
+        `SELECT id FROM rewards_ledger
+         WHERE user_id = $1 AND transaction_type = $2 AND reference_id = $3
+         LIMIT 1`,
+        [userId, allowedType, String(referenceId)]
+      );
+      if (existing.rows.length > 0) return null;
+    }
+
+    const acctRes = await db.query(
+      `INSERT INTO rewards_accounts (user_id, points_balance, lifetime_earned, tier, updated_at)
+       VALUES ($1, $2, $2, 'BRONZE', NOW())
+       ON CONFLICT (user_id) DO UPDATE SET
+         points_balance = rewards_accounts.points_balance + EXCLUDED.points_balance,
+         lifetime_earned = rewards_accounts.lifetime_earned + EXCLUDED.lifetime_earned,
+         tier = CASE
+           WHEN rewards_accounts.lifetime_earned + EXCLUDED.lifetime_earned >= 10000 THEN 'PLATINUM'
+           WHEN rewards_accounts.lifetime_earned + EXCLUDED.lifetime_earned >= 3000 THEN 'GOLD'
+           WHEN rewards_accounts.lifetime_earned + EXCLUDED.lifetime_earned >= 500 THEN 'SILVER'
+           ELSE COALESCE(rewards_accounts.tier, 'BRONZE')
+         END,
+         updated_at = NOW()
+       RETURNING points_balance, lifetime_earned, tier`,
+      [userId, pts]
+    );
+
+    const balanceAfter = Number(acctRes.rows[0]?.points_balance ?? pts);
+    await db.query(
+      `INSERT INTO rewards_ledger (user_id, points_change, transaction_type, reference_id, balance_after, created_at)
+       VALUES ($1, $2, $3, $4, $5, NOW())`,
+      [userId, pts, allowedType, referenceId ? String(referenceId) : null, balanceAfter]
+    );
+
+    return { awarded: pts, balance_after: balanceAfter, tier: acctRes.rows[0]?.tier || 'BRONZE' };
+  }
+
+  async redeemPointsInTx(client, userId, requestedPoints, orderTotal, referenceId) {
+    if (requestedPoints === undefined || requestedPoints === null || requestedPoints === '') {
+      return { redeemed: 0, discount: 0, balance_after: null };
+    }
+    const rawNum = Number(requestedPoints);
+    if (!Number.isFinite(rawNum) || rawNum < 0) {
+      const err = new Error('Invalid reward points redemption amount');
+      err.statusCode = 400;
+      throw err;
+    }
+    const reqPts = Math.floor(rawNum);
+    if (reqPts === 0) {
+      return { redeemed: 0, discount: 0, balance_after: null };
+    }
+    if (!userId) {
+      const err = new Error('User identity required to redeem reward points');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const acctRes = await client.query(
+      `SELECT points_balance FROM rewards_accounts WHERE user_id = $1 FOR UPDATE`,
+      [userId]
+    );
+    const availableBalance = Number(acctRes.rows[0]?.points_balance || 0);
+    if (reqPts > availableBalance) {
+      const err = new Error(`Insufficient reward points: requested ${reqPts}, available ${availableBalance}`);
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const maxAllowedByOrder = Math.floor(Math.max(0, Number(orderTotal) || 0) * 0.5);
+    if (reqPts > maxAllowedByOrder) {
+      const err = new Error(`Maximum redeemable points for this order is ${maxAllowedByOrder} (50% of ₹${Number(orderTotal || 0).toFixed(2)})`);
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const updateRes = await client.query(
+      `UPDATE rewards_accounts
+       SET points_balance = points_balance - $2,
+           updated_at = NOW()
+       WHERE user_id = $1 AND points_balance >= $2
+       RETURNING points_balance`,
+      [userId, reqPts]
+    );
+    if (updateRes.rows.length === 0) {
+      const err = new Error('Insufficient reward points for redemption');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const balanceAfter = Number(updateRes.rows[0].points_balance);
+    await client.query(
+      `INSERT INTO rewards_ledger (user_id, points_change, transaction_type, reference_id, balance_after, created_at)
+       VALUES ($1, $2, 'REDEEM_ORDER', $3, $4, NOW())`,
+      [userId, -reqPts, referenceId ? String(referenceId) : null, balanceAfter]
+    );
+
+    return { redeemed: reqPts, discount: reqPts, balance_after: balanceAfter };
+  }
+
+  async getPoints(userId) {
+    try {
+      const [acctRes, redeemedRes, expiringRes, historyRes] = await Promise.all([
+        pool.query(
+          `SELECT points_balance, lifetime_earned, tier, updated_at
+           FROM rewards_accounts
+           WHERE user_id = $1
+           LIMIT 1`,
+          [userId]
+        ),
+        pool.query(
+          `SELECT COALESCE(SUM(ABS(points_change)), 0)::int AS total_redeemed
+           FROM rewards_ledger
+           WHERE user_id = $1 AND points_change < 0`,
+          [userId]
+        ),
+        pool.query(
+          `SELECT COALESCE(SUM(points_change), 0)::int AS expiring_credits
+           FROM rewards_ledger
+           WHERE user_id = $1
+             AND points_change > 0
+             AND created_at >= NOW() - INTERVAL '12 months'
+             AND created_at < NOW() - INTERVAL '11 months'`,
+          [userId]
+        ),
+        pool.query(
+          `SELECT id, points_change, transaction_type, reference_id, balance_after, created_at
+           FROM rewards_ledger
+           WHERE user_id = $1
+           ORDER BY created_at DESC
+           LIMIT 25`,
+          [userId]
+        )
+      ]);
+
+      const account = acctRes.rows[0] || {};
+      const balance = Number(account.points_balance || 0);
+      const lifetimeEarned = Number(account.lifetime_earned || 0);
+      const totalRedeemed = Number(redeemedRes.rows[0]?.total_redeemed || 0);
+      const expiringSoon = Math.min(balance, Number(expiringRes.rows[0]?.expiring_credits || 0));
+
+      return {
+        balance,
+        total_earned: lifetimeEarned,
+        total_redeemed: totalRedeemed,
+        expiring_soon: expiringSoon,
+        tier: account.tier || 'BRONZE',
+        history: historyRes.rows || []
+      };
     } catch (e) {
-      return { balance: 0, total_earned: 0, total_redeemed: 0 };
+      return {
+        balance: 0,
+        total_earned: 0,
+        total_redeemed: 0,
+        expiring_soon: 0,
+        tier: 'BRONZE',
+        history: []
+      };
     }
   }
 
@@ -2258,6 +2473,8 @@ class SellerRepository {
         ALTER TABLE b2b_purchase_orders ADD CONSTRAINT b2b_purchase_orders_status_check CHECK (status IN ('REQUESTED', 'APPROVED', 'DECLINED', 'PLACED', 'CONFIRMED', 'PACKING', 'PACKED', 'DISPATCHED', 'IN_TRANSIT', 'SHIPPED', 'DELIVERED', 'RECEIVED', 'CANCELLED'));
         ALTER TABLE b2b_purchase_orders ALTER COLUMN supplier_store_id DROP NOT NULL;
         ALTER TABLE b2b_purchase_orders ADD COLUMN IF NOT EXISTS distributor_name VARCHAR(150);
+        ALTER TABLE b2b_purchase_orders ADD COLUMN IF NOT EXISTS points_redeemed INTEGER DEFAULT 0;
+        ALTER TABLE b2b_purchase_orders ADD COLUMN IF NOT EXISTS points_earned INTEGER DEFAULT 0;
       `);
       this._b2bPurchaseTablesReady = true;
     } catch (_) {
@@ -2447,24 +2664,52 @@ class SellerRepository {
 
     await this.ensureB2BPurchaseTables();
 
+    const requestedPoints = orderData.points_to_redeem ?? orderData.pointsToRedeem ?? orderData.redeem_points ?? 0;
+    const supplierEntries = Object.entries(groupedBySupplier).map(([supplierStoreId, supplierItems]) => {
+      let subtotal = 0;
+      for (const it of supplierItems) {
+        subtotal += (Number(it.quantity) || 1) * (Number(it.price) || 0);
+      }
+      const fee = Number(delivery_fee) || 0;
+      return { supplierStoreId, supplierItems, subtotal, fee, grossAmount: subtotal + fee };
+    });
+    const overallGross = supplierEntries.reduce((sum, e) => sum + e.grossAmount, 0);
+
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
       const createdOrders = [];
 
-      for (const [supplierStoreId, supplierItems] of Object.entries(groupedBySupplier)) {
-        let subtotal = 0;
-        for (const it of supplierItems) {
-          const qty = Number(it.quantity) || 1;
-          const price = Number(it.price) || 0;
-          subtotal += qty * price;
-        }
+      const redemption = await this.redeemPointsInTx(
+        client,
+        userId,
+        requestedPoints,
+        overallGross,
+        `PO-CART-${Date.now().toString().slice(-6)}`
+      );
+      const redeemedPerOrder = this.distributeRedemptionAcrossOrders(
+        supplierEntries.map((e) => e.grossAmount),
+        redemption.redeemed
+      );
 
-        const fee = Number(delivery_fee) || 0;
-        const totalAmount = subtotal + fee;
+      for (let idx = 0; idx < supplierEntries.length; idx++) {
+        const { supplierStoreId, supplierItems, fee, grossAmount } = supplierEntries[idx];
+        const pointsRedeemed = redeemedPerOrder[idx] || 0;
+        const totalAmount = Math.max(0, Number((grossAmount - pointsRedeemed).toFixed(2)));
+        const pointsEarned = redemption.redeemed > 0
+          ? 0
+          : this.calculateOrderEarnPoints(totalAmount, isCreditOrder ? 'B2B_BUY_CREDIT' : 'B2B_BUY_CASH');
         const poNumber = `PO-B2B-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
+        const poPaymentMeta = {
+          ...paymentMeta,
+          points_redeemed: pointsRedeemed,
+          points_discount: pointsRedeemed,
+          points_earned: pointsEarned,
+          gross_amount: grossAmount
+        };
 
         let newPo;
+        await client.query('SAVEPOINT sp_po_insert');
         try {
           const poRes = await client.query(
             `INSERT INTO b2b_purchase_orders (
@@ -2480,9 +2725,11 @@ class SellerRepository {
               delivery_method,
               delivery_fee,
               notes,
+              points_redeemed,
+              points_earned,
               status,
               created_at
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'PLACED', NOW())
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 'PLACED', NOW())
             RETURNING *`,
             [
               poNumber,
@@ -2493,14 +2740,18 @@ class SellerRepository {
               paymentStatus,
               finalPaymentMethod,
               paymentRef,
-              JSON.stringify(paymentMeta),
+              JSON.stringify(poPaymentMeta),
               delivery_method,
               fee,
-              notes || null
+              notes || null,
+              pointsRedeemed,
+              pointsEarned
             ]
           );
+          await client.query('RELEASE SAVEPOINT sp_po_insert');
           newPo = poRes.rows[0];
         } catch (insertErr) {
+          await client.query('ROLLBACK TO SAVEPOINT sp_po_insert');
           // Fallback for older schemas lacking newer columns
           const fallbackRes = await client.query(
             `INSERT INTO b2b_purchase_orders (
@@ -2600,7 +2851,6 @@ class SellerRepository {
           }
         }
 
-        // If credit payment, update credit_ledgers if row exists
         if (isCreditOrder) {
           await client.query(
             `UPDATE credit_ledgers 
@@ -2611,7 +2861,22 @@ class SellerRepository {
           );
         }
 
-        createdOrders.push(newPo);
+        if (pointsEarned > 0 && userId) {
+          await client.query('SAVEPOINT sp_po_earn_pts');
+          try {
+            await this.awardPoints(userId, pointsEarned, 'EARN_ORDER', poNumber, client);
+            await client.query('RELEASE SAVEPOINT sp_po_earn_pts');
+          } catch (_) {
+            await client.query('ROLLBACK TO SAVEPOINT sp_po_earn_pts');
+          }
+        }
+
+        createdOrders.push({
+          ...newPo,
+          points_redeemed: pointsRedeemed,
+          points_earned: pointsEarned,
+          gross_amount: grossAmount
+        });
       }
 
       if (typeof payment_details !== 'undefined' && payment_details?.razorpay_order_id) {
@@ -5770,6 +6035,13 @@ class SellerRepository {
 
       await client.query('COMMIT');
 
+      const posEarned = this.calculateOrderEarnPoints(subtotal, 'POS');
+      if (posEarned > 0 && userId) {
+        try {
+          await this.awardPoints(userId, posEarned, 'EARN_POS', receiptNo);
+        } catch (_) {}
+      }
+
       return {
         success: true,
         receipt_id: receiptNo,
@@ -5779,6 +6051,7 @@ class SellerRepository {
         items_count: cart.length,
         payment_method: isUpi ? 'UPI' : 'Cash',
         customer_phone: customerPhone || 'Walk-in Customer',
+        points_earned: posEarned,
         created_at: parentOrder.created_at
       };
     } catch (err) {
@@ -6179,7 +6452,7 @@ class SellerRepository {
   }
 
   async bulkOrderRestockCases(storeId, userId, data = {}) {
-    const { items = [], notes, paymentMethod = 'CASH', deliveryAddress } = data;
+    const { items = [], notes, paymentMethod = 'CASH', deliveryAddress, points_to_redeem = 0 } = data;
     if (!storeId && !userId) throw new Error('Seller identity is required');
     if (!Array.isArray(items) || items.length === 0) throw new Error('Cart items are required');
 
@@ -6264,149 +6537,215 @@ class SellerRepository {
 
     await this.ensureB2BPurchaseTables();
 
-    const createdOrders = [];
-    for (const [distId, distGroup] of Object.entries(byDistributor)) {
-      const orderNumber = 'B2B-ORD-' + Date.now().toString().slice(-6) + '-' + Math.floor(100 + Math.random() * 900);
-      const poNumber = 'PO-' + orderNumber;
+    const distEntries = Object.entries(byDistributor);
+    const overallGross = distEntries.reduce((sum, [, g]) => sum + g.totalAmount, 0);
 
-      // Create in manage_b_to_b_orders
-      const ordRes = await pool.query(`
-        INSERT INTO manage_b_to_b_orders (
-          order_number, distributor_id, assigned_distributor_id, manufacturer_id, shop_id,
-          total_amount, final_amount, status, payment_status,
-          delivery_mode, payment_mode, shipping_address, store_pincode, active, order_date
-        ) VALUES (
-          $1, $2, $2, $3, 3,
-          $4, $4, 'PENDING', $5,
-          'Local Distributor Delivery Van', $6, $7, $8, true, NOW()
-        ) RETURNING *;
-      `, [
-        orderNumber,
-        Number(distId),
-        distGroup.manufacturerId,
-        distGroup.totalAmount,
-        poPaymentStatus === 'PAID' ? 'PAID' : 'UNPAID',
-        normalizedPaymentMethod,
-        finalAddress,
-        storePincode
-      ]);
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
 
-      const order = ordRes.rows[0];
+      const redemption = await this.redeemPointsInTx(
+        client,
+        userId,
+        points_to_redeem,
+        overallGross,
+        `BULK-CART-${Date.now().toString().slice(-6)}`
+      );
+      const redeemedPerDist = this.distributeRedemptionAcrossOrders(
+        distEntries.map(([, g]) => g.totalAmount),
+        redemption.redeemed
+      );
 
-      // Create in b2b_purchase_orders for the kirana store
-      let b2bPo = null;
-      try {
-        const poRes = await pool.query(`
-          INSERT INTO b2b_purchase_orders (
-            po_number, buyer_store_id, total_amount, payment_terms, payment_status,
-            payment_method, payment_reference, delivery_method, delivery_fee, status,
-            notes, distributor_name, created_at, updated_at
+      const createdOrders = [];
+      let totalPointsEarned = 0;
+
+      for (let idx = 0; idx < distEntries.length; idx++) {
+        const [distId, distGroup] = distEntries[idx];
+        const ptsRedeemed = redeemedPerDist[idx] || 0;
+        const finalAmount = Math.max(0, Number((distGroup.totalAmount - ptsRedeemed).toFixed(2)));
+        const ptsEarned = redemption.redeemed > 0
+          ? 0
+          : this.calculateOrderEarnPoints(
+              finalAmount,
+              normalizedPaymentMethod === 'CREDIT' ? 'B2B_BUY_CREDIT' : 'B2B_BUY_CASH'
+            );
+        totalPointsEarned += ptsEarned;
+
+        const orderNumber = 'B2B-ORD-' + Date.now().toString().slice(-6) + '-' + Math.floor(100 + Math.random() * 900);
+        const poNumber = 'PO-' + orderNumber;
+
+        // Create in manage_b_to_b_orders (total_amount = gross wholesale, final_amount = net after points)
+        const ordRes = await client.query(`
+          INSERT INTO manage_b_to_b_orders (
+            order_number, distributor_id, assigned_distributor_id, manufacturer_id, shop_id,
+            total_amount, final_amount, status, payment_status,
+            delivery_mode, payment_mode, shipping_address, store_pincode, active, order_date
           ) VALUES (
-            $1, $2, $3, $4, $5, $6, $7, 'Local Distributor Delivery Van', 0, 'PLACED', $8, $9, NOW(), NOW()
-          ) RETURNING id, po_number;
+            $1, $2, $2, $3, 3,
+            $4, $5, 'PENDING', $6,
+            'Local Distributor Delivery Van', $7, $8, $9, true, NOW()
+          ) RETURNING *;
         `, [
-          poNumber,
-          storeId,
-          distGroup.totalAmount,
-          poTerms,
-          poPaymentStatus,
-          normalizedPaymentMethod,
           orderNumber,
-          notes || `Wholesale restock order auto-routed to ${distGroup.distributorName}`,
-          distGroup.distributorName
-        ]);
-        b2bPo = poRes.rows[0];
-      } catch (poErr) {
-        console.warn('Failed to insert into b2b_purchase_orders:', poErr.message);
-      }
-
-      for (const it of distGroup.items) {
-        // Distributor item with product_id & carton details for live telemetry
-        await pool.query(`
-          INSERT INTO manage_b_to_b_order_items (
-            order_id, product_id, product_name, quantity, unit_price, total_price, carton_quantity, case_price, fulfillment_distributor_id
-          ) VALUES (
-            $1, $2, $3, $4, $5, $6, $7, $8, $9
-          );
-        `, [
-          order.id,
-          it.master.id,
-          `${it.master.brand_name} - ${it.master.product_name} (${it.caseSize} packs/carton)`,
-          it.numCases,
-          it.casePrice,
-          it.totalAmount,
-          it.numCases,
-          it.casePrice,
-          Number(distId)
+          Number(distId),
+          distGroup.manufacturerId,
+          distGroup.totalAmount,
+          finalAmount,
+          poPaymentStatus === 'PAID' ? 'PAID' : 'UNPAID',
+          normalizedPaymentMethod,
+          finalAddress,
+          storePincode
         ]);
 
-        // Seller purchase item
-        if (b2bPo) {
+        const order = ordRes.rows[0];
+
+        // Create in b2b_purchase_orders for the kirana store
+        let b2bPo = null;
+        await client.query('SAVEPOINT sp_bulk_po');
+        try {
+          const poRes = await client.query(`
+            INSERT INTO b2b_purchase_orders (
+              po_number, buyer_store_id, total_amount, payment_terms, payment_status,
+              payment_method, payment_reference, delivery_method, delivery_fee, status,
+              notes, distributor_name, points_redeemed, points_earned, created_at, updated_at
+            ) VALUES (
+              $1, $2, $3, $4, $5, $6, $7, 'Local Distributor Delivery Van', 0, 'PLACED', $8, $9, $10, $11, NOW(), NOW()
+            ) RETURNING id, po_number;
+          `, [
+            poNumber,
+            storeId,
+            finalAmount,
+            poTerms,
+            poPaymentStatus,
+            normalizedPaymentMethod,
+            orderNumber,
+            notes || `Wholesale restock order auto-routed to ${distGroup.distributorName}`,
+            distGroup.distributorName,
+            ptsRedeemed,
+            ptsEarned
+          ]);
+          await client.query('RELEASE SAVEPOINT sp_bulk_po');
+          b2bPo = poRes.rows[0];
+        } catch (poErr) {
+          await client.query('ROLLBACK TO SAVEPOINT sp_bulk_po');
+          console.warn('Failed to insert into b2b_purchase_orders:', poErr.message);
+        }
+
+        for (const it of distGroup.items) {
+          // Distributor item with product_id & carton details for live telemetry
+          await client.query(`
+            INSERT INTO manage_b_to_b_order_items (
+              order_id, product_id, product_name, quantity, unit_price, total_price, carton_quantity, case_price, fulfillment_distributor_id
+            ) VALUES (
+              $1, $2, $3, $4, $5, $6, $7, $8, $9
+            );
+          `, [
+            order.id,
+            it.master.id,
+            `${it.master.brand_name} - ${it.master.product_name} (${it.caseSize} packs/carton)`,
+            it.numCases,
+            it.casePrice,
+            it.totalAmount,
+            it.numCases,
+            it.casePrice,
+            Number(distId)
+          ]);
+
+          // Seller purchase item
+          if (b2bPo) {
+            await client.query('SAVEPOINT sp_bulk_po_item');
+            try {
+              await client.query(`
+                INSERT INTO b2b_purchase_items (
+                  purchase_order_id, item_name, unit, image_url, brand_tag, category_name, mrp,
+                  quantity, unit_price, total_price
+                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+              `, [
+                b2bPo.id,
+                `${it.master.brand_name} - ${it.master.product_name} (${it.caseSize} packs/carton)`,
+                it.master.standard_unit || 'Piece',
+                it.master.default_image_url || it.master.product_image || it.master.image_url || null,
+                it.master.brand_name || 'Brand',
+                it.master.category || it.master.category_name || 'FMCG',
+                Number(it.master.retail_price || it.master.mrp || 0),
+                it.totalUnits,
+                it.unitWholesale,
+                it.totalAmount
+              ]);
+              await client.query('RELEASE SAVEPOINT sp_bulk_po_item');
+            } catch (itemErr) {
+              await client.query('ROLLBACK TO SAVEPOINT sp_bulk_po_item');
+              console.warn('Failed to insert b2b_purchase_item:', itemErr.message);
+            }
+          }
+
+          await client.query('SAVEPOINT sp_bulk_dist_inv');
           try {
-            await pool.query(`
-              INSERT INTO b2b_purchase_items (
-                purchase_order_id, item_name, unit, image_url, brand_tag, category_name, mrp,
-                quantity, unit_price, total_price
-              ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-            `, [
-              b2bPo.id,
-              `${it.master.brand_name} - ${it.master.product_name} (${it.caseSize} packs/carton)`,
-              it.master.standard_unit || 'Piece',
-              it.master.default_image_url || it.master.product_image || it.master.image_url || null,
-              it.master.brand_name || 'Brand',
-              it.master.category || it.master.category_name || 'FMCG',
-              Number(it.master.retail_price || it.master.mrp || 0),
-              it.totalUnits,
-              it.unitWholesale,
-              it.totalAmount
-            ]);
-          } catch (itemErr) {
-            console.warn('Failed to insert b2b_purchase_item:', itemErr.message);
+            await client.query(`
+              UPDATE distributor_inventory
+              SET available_cases = GREATEST(0, available_cases - $1)
+              WHERE distributor_id = $2;
+            `, [it.numCases, Number(distId)]);
+            await client.query('RELEASE SAVEPOINT sp_bulk_dist_inv');
+          } catch (invErr) {
+            await client.query('ROLLBACK TO SAVEPOINT sp_bulk_dist_inv');
+            console.warn('Inventory decrement notice:', invErr.message);
           }
         }
 
-        // Kirana stock fulfillment occurs ONLY when order is DELIVERED.
-        // Stock is intentionally NOT added or incremented in seller_listings at checkout/placement time.
+        await client.query(`
+          INSERT INTO manage_b_to_b_order_status_history (
+            order_id, status, notes
+          ) VALUES ($1, 'PENDING', $2);
+        `, [
+          order.id,
+          `Multi-item restock order placed by ${store.store_name || 'Kirana Store'}. Auto-routed to ${distGroup.distributorName} for Pincode ${storePincode}. Payment: ${normalizedPaymentMethod}${ptsRedeemed > 0 ? ` (Points Redeemed: ${ptsRedeemed})` : ''}`
+        ]);
 
-        try {
-          await pool.query(`
-            UPDATE distributor_inventory
-            SET available_cases = GREATEST(0, available_cases - $1)
-            WHERE distributor_id = $2;
-          `, [it.numCases, Number(distId)]);
-        } catch (invErr) {
-          console.warn('Inventory decrement notice:', invErr.message);
+        if (ptsEarned > 0 && userId) {
+          await client.query('SAVEPOINT sp_bulk_earn_pts');
+          try {
+            await this.awardPoints(userId, ptsEarned, 'EARN_ORDER', poNumber, client);
+            await client.query('RELEASE SAVEPOINT sp_bulk_earn_pts');
+          } catch (_) {
+            await client.query('ROLLBACK TO SAVEPOINT sp_bulk_earn_pts');
+          }
         }
+
+        createdOrders.push({
+          order_number: orderNumber,
+          po_number: poNumber,
+          order_id: order.id,
+          assigned_distributor: distGroup.distributorName,
+          gross_amount: distGroup.totalAmount,
+          total_amount: finalAmount,
+          points_redeemed: ptsRedeemed,
+          points_earned: ptsEarned,
+          items_count: distGroup.items.length,
+          payment_method: normalizedPaymentMethod,
+          lead_time_hours: distGroup.leadTimeHours
+        });
       }
 
-      await pool.query(`
-        INSERT INTO manage_b_to_b_order_status_history (
-          order_id, status, notes
-        ) VALUES ($1, 'PENDING', $2);
-      `, [
-        order.id,
-        `Multi-item restock order placed by ${store.store_name || 'Kirana Store'}. Auto-routed to ${distGroup.distributorName} for Pincode ${storePincode}. Payment: ${normalizedPaymentMethod}`
-      ]);
+      await client.query('COMMIT');
 
-      createdOrders.push({
-        order_number: orderNumber,
-        po_number: poNumber,
-        order_id: order.id,
-        assigned_distributor: distGroup.distributorName,
-        total_amount: distGroup.totalAmount,
-        items_count: distGroup.items.length,
-        payment_method: normalizedPaymentMethod,
-        lead_time_hours: distGroup.leadTimeHours
-      });
+      return {
+        success: true,
+        orders: createdOrders,
+        total_orders_placed: createdOrders.length,
+        gross_amount: overallGross,
+        points_redeemed: redemption.redeemed,
+        points_discount: redemption.discount,
+        points_earned: totalPointsEarned,
+        total_amount: createdOrders.reduce((acc, o) => acc + o.total_amount, 0),
+        payment_method: normalizedPaymentMethod
+      };
+    } catch (e) {
+      await client.query('ROLLBACK');
+      throw e;
+    } finally {
+      client.release();
     }
-
-    return {
-      success: true,
-      orders: createdOrders,
-      total_orders_placed: createdOrders.length,
-      total_amount: createdOrders.reduce((acc, o) => acc + o.total_amount, 0),
-      payment_method: normalizedPaymentMethod
-    };
   }
 
   async adoptMasterCatalogItem(storeId, data = {}) {

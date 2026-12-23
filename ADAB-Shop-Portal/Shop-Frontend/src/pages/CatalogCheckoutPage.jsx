@@ -1,13 +1,12 @@
-import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { sellerApi } from '../api/sellerApi';
 import { initiateRazorpayPayment } from '../utils/razorpayCheckout';
 import useRestockCart from '../hooks/useRestockCart';
-import { useTranslation } from '../context/LanguageContext';
+import RewardPointsRedeemBox from '../components/checkout/RewardPointsRedeemBox';
+import { clampRedeemPoints, getRedemptionLimits } from '../utils/rewardPoints';
 
 export default function CatalogCheckoutPage() {
-  const { t } = useTranslation();
-  const navigate = useNavigate();
   const { cart, updateCases, removeFromCart, clearCart, totalCartons, totalAmount, totalProfit } = useRestockCart();
 
   // Store context & address state
@@ -26,6 +25,8 @@ export default function CatalogCheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState('CASH'); // 'CASH' | 'UPI' | 'CREDIT'
   const [creditBalance, setCreditBalance] = useState({ available_amount: 50000, total_limit: 50000 });
   const [loadingCredit, setLoadingCredit] = useState(false);
+  const [pointsBalance, setPointsBalance] = useState(0);
+  const [requestedPoints, setRequestedPoints] = useState(0);
 
   // Submission & Confirmation
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -37,9 +38,10 @@ export default function CatalogCheckoutPage() {
     const loadProfileAndCredit = async () => {
       try {
         setLoadingCredit(true);
-        const [profileRes, creditRes] = await Promise.allSettled([
+        const [profileRes, creditRes, pointsRes] = await Promise.allSettled([
           sellerApi.getProfile?.(),
-          sellerApi.getBuyerCreditBalance?.()
+          sellerApi.getBuyerCreditBalance?.(),
+          sellerApi.getPoints?.()
         ]);
 
         if (profileRes.status === 'fulfilled' && profileRes.value?.data) {
@@ -63,6 +65,12 @@ export default function CatalogCheckoutPage() {
             total_limit: Number(raw.total_limit || 50000)
           });
         }
+
+        if (pointsRes.status === 'fulfilled' && pointsRes.value) {
+          const rawPts = pointsRes.value?.data !== undefined ? pointsRes.value.data : pointsRes.value;
+          const ptsData = rawPts?.data || rawPts || {};
+          setPointsBalance(Number(ptsData.balance || 0));
+        }
       } catch (err) {
         console.warn('Failed to load profile/credit:', err);
       } finally {
@@ -75,6 +83,14 @@ export default function CatalogCheckoutPage() {
 
   const totalRetailValue = totalAmount + totalProfit;
   const overallMarginPct = totalRetailValue > 0 ? ((totalProfit / totalRetailValue) * 100).toFixed(1) : '20.0';
+  const isCreditPayment = paymentMethod === 'CREDIT';
+  const { maxRedeemable } = getRedemptionLimits({
+    balance: pointsBalance,
+    orderTotal: totalAmount,
+    isCredit: isCreditPayment,
+  });
+  const appliedPoints = clampRedeemPoints(requestedPoints, maxRedeemable);
+  const netPayable = Math.max(0, totalAmount - appliedPoints);
 
   const handlePlaceOrder = async () => {
     if (cart.length === 0) return;
@@ -92,9 +108,9 @@ export default function CatalogCheckoutPage() {
         : `${storeInfo.store_name}, ${storeInfo.address_line}, Pincode: ${storeInfo.pincode}`;
 
       let rzpDetails = {};
-      if (paymentMethod === 'UPI' || paymentMethod === 'CARD') {
+      if ((paymentMethod === 'UPI' || paymentMethod === 'CARD') && netPayable > 0) {
         rzpDetails = await initiateRazorpayPayment({
-          amount: totalAmount,
+          amount: netPayable,
           contextType: 'CATALOG_RESTOCK',
           description: `National FMCG Wholesale Restock (${cart.length} items)`
         });
@@ -105,12 +121,14 @@ export default function CatalogCheckoutPage() {
         notes: driverNotes.trim() || 'Wholesale restock order via Amazon B2B Checkout',
         paymentMethod,
         deliveryAddress,
+        points_to_redeem: appliedPoints,
         ...rzpDetails
       });
 
       const orderData = res?.data?.data || res?.data;
       if (res?.success || res?.data?.success || orderData) {
         setOrderPlacedData(orderData);
+        setRequestedPoints(0);
         clearCart();
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } else {
@@ -180,10 +198,24 @@ export default function CatalogCheckoutPage() {
               </span>
             </div>
 
+            {Number(orderPlacedData.points_redeemed || 0) > 0 && (
+              <div className="flex items-center justify-between border-b border-gray-200/60 pb-2 text-amber-800">
+                <span className="font-medium">Reward Points Redeemed:</span>
+                <span className="font-bold">-{orderPlacedData.points_redeemed} pts (-₹{orderPlacedData.points_redeemed})</span>
+              </div>
+            )}
+
+            {Number(orderPlacedData.points_earned || 0) > 0 && (
+              <div className="flex items-center justify-between border-b border-gray-200/60 pb-2 text-emerald-700">
+                <span className="font-medium">Reward Points Earned:</span>
+                <span className="font-bold">+{orderPlacedData.points_earned} pts</span>
+              </div>
+            )}
+
             <div className="flex items-center justify-between pt-1">
               <span className="text-gray-700 font-bold">Total Wholesale Bill:</span>
               <span className="font-black text-base text-gray-950">
-                ₹{Number(orderPlacedData.total_amount || totalAmount).toFixed(2)}
+                ₹{Number(orderPlacedData.total_amount ?? netPayable).toFixed(2)}
               </span>
             </div>
           </div>
@@ -406,8 +438,6 @@ export default function CatalogCheckoutPage() {
                 const cases = item.orderedCases || 1;
                 const casePrice = item.case_wholesale_price || 0;
                 const lineWholesale = cases * casePrice;
-                const lineProfit = cases * (item.profit_per_case || 0);
-                const totalUnits = cases * (item.case_size || 1);
 
                 return (
                   <div key={item.id} className="py-4 flex flex-col sm:flex-row items-start justify-between gap-4">
@@ -646,13 +676,29 @@ export default function CatalogCheckoutPage() {
                 <span className="font-bold text-gray-700">Included (100% ITC Eligible)</span>
               </div>
 
+              {appliedPoints > 0 && (
+                <div className="flex justify-between text-amber-800 font-bold">
+                  <span>Reward Points ({appliedPoints} pts):</span>
+                  <span>-₹{appliedPoints.toFixed(2)}</span>
+                </div>
+              )}
+
               <div className="pt-3 border-t border-gray-100 flex justify-between items-baseline">
                 <span className="font-black text-gray-900 text-sm">Total Wholesale Bill:</span>
                 <span className="font-black text-xl text-indigo-700">
-                  ₹{totalAmount.toFixed(2)}
+                  ₹{netPayable.toFixed(2)}
                 </span>
               </div>
             </div>
+
+            <RewardPointsRedeemBox
+              availablePoints={pointsBalance}
+              orderTotal={totalAmount}
+              isCredit={isCreditPayment}
+              appliedPoints={appliedPoints}
+              onChangePoints={setRequestedPoints}
+              loading={loadingCredit}
+            />
 
             {/* Profit Margin Hero Box */}
             <div className="p-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-700 text-white space-y-1.5 shadow-sm">
@@ -687,7 +733,7 @@ export default function CatalogCheckoutPage() {
               ) : (
                 <>
                   <i className="fa-solid fa-lock"></i>
-                  <span>Place Restock Order (₹{totalAmount.toFixed(2)})</span>
+                  <span>Place Restock Order (₹{netPayable.toFixed(2)})</span>
                 </>
               )}
             </button>

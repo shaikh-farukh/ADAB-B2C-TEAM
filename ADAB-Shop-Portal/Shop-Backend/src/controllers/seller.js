@@ -871,12 +871,23 @@ class SellerController {
   async bulkOrderRestockCases(req, res) {
     try {
       const { storeId, userId } = getAuthenticatedSellerContext(req);
-      const { items, notes, paymentMethod, payment_method, deliveryAddress, shippingAddress } = req.body;
+      const {
+        items,
+        notes,
+        paymentMethod,
+        payment_method,
+        deliveryAddress,
+        shippingAddress,
+        points_to_redeem,
+        pointsToRedeem,
+        redeem_points,
+      } = req.body;
       const result = await sellerService.bulkOrderRestockCases(storeId, userId, {
         items,
         notes,
         paymentMethod: paymentMethod || payment_method || 'CASH',
-        deliveryAddress: deliveryAddress || shippingAddress
+        deliveryAddress: deliveryAddress || shippingAddress,
+        points_to_redeem: Number(points_to_redeem ?? pointsToRedeem ?? redeem_points ?? 0),
       });
       res.status(201).json({ success: true, data: result });
     } catch (error) {
