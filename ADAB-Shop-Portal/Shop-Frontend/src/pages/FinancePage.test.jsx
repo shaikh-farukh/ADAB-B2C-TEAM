@@ -7,6 +7,11 @@ import React from 'react';
 import { BrowserRouter } from 'react-router-dom';
 import FinancePage from './FinancePage';
 import { sellerApi } from '../api/sellerApi';
+import { initiateRazorpayPayment } from '../utils/razorpayCheckout';
+
+vi.mock('../utils/razorpayCheckout', () => ({
+  initiateRazorpayPayment: vi.fn()
+}));
 
 vi.mock('../api/sellerApi', () => ({
   sellerApi: {
@@ -15,13 +20,16 @@ vi.mock('../api/sellerApi', () => ({
     getFinanceSettlements: vi.fn(),
     withdrawToBank: vi.fn(),
     getKhata: vi.fn(),
-    payKhataOrder: vi.fn()
+    payKhataOrder: vi.fn(),
+    getRazorpayTransactions: vi.fn()
   }
 }));
 
 describe('FinancePage Component', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    initiateRazorpayPayment.mockResolvedValue({ success: true });
+    sellerApi.getRazorpayTransactions.mockResolvedValue({ success: true, data: [] });
 
     sellerApi.getFinanceSummary.mockResolvedValue({
       success: true,
