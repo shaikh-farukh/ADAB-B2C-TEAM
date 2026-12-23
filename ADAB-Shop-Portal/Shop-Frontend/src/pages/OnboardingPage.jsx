@@ -341,29 +341,89 @@ export default function OnboardingPage() {
     setVerifyModal(null);
   };
 
+  const sendChannelOtp = async ({
+    identifier,
+    payload,
+    setError,
+    setLoading,
+    setHint,
+    setSent,
+    setTimer,
+    successToast,
+  }) => {
+    setError('');
+    setLoading(true);
+    try {
+      const res = await sellerService.sendOtp(payload);
+      const hint = res?.data?.data?.otp || res?.data?.otp || '';
+      setHint(hint ? String(hint) : '');
+      setSent(true);
+      setTimer(60);
+      showToast(successToast);
+    } catch (err) {
+      setHint('');
+      setSent(false);
+      setError(err?.response?.data?.error || err?.message || `Failed to send verification code to ${identifier}.`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const verifyChannelOtp = async ({
+    rawOtp,
+    buildPayload,
+    verifiedValue,
+    setError,
+    setLoading,
+    setVerified,
+    setVerifiedValue,
+    setSent,
+    setOtp,
+    setHint,
+  }) => {
+    const trimmedOtp = rawOtp.trim();
+    if (!trimmedOtp || trimmedOtp.length < 4) {
+      setError(t('kycEnterOtp', 'Enter OTP'));
+      return;
+    }
+    setError('');
+    setLoading(true);
+    try {
+      const res = await sellerService.verifyOtp(buildPayload(trimmedOtp));
+      if (res?.data?.success || res?.success) {
+        setVerified(true);
+        setVerifiedValue(verifiedValue);
+        setSent(false);
+        setOtp('');
+        setHint('');
+        setVerifyModal(null);
+        showToast(t('kycOtpVerified', 'OTP Verified'));
+      } else {
+        setError(res?.data?.error || res?.error || 'Invalid OTP code');
+      }
+    } catch (err) {
+      setError(err?.response?.data?.error || err?.message || 'Invalid or expired OTP code');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleSendPhoneOtp = async (overridePhone) => {
     const clean = extractCleanPhone(overridePhone || phone);
     if (!clean || clean.length !== 10) {
       setPhoneError(t('kycErrInvalidPhone', 'Please enter a valid 10-digit Registered Mobile Number.'));
       return;
     }
-    setPhoneError('');
-    setPhoneOtpLoading(true);
-    try {
-      const res = await sellerService.sendOtp({ phone: clean, idMode: 'phone' });
-      const hint = res?.data?.data?.otp || res?.data?.otp || '123456';
-      setPhoneOtpHint(String(hint));
-      setPhoneOtpSent(true);
-      setPhoneTimer(60);
-      showToast(t('kycOtpSentPhone', 'OTP sent to +91 {phone}', { phone: clean }) || `OTP sent to +91 ${clean}`);
-    } catch (err) {
-      setPhoneOtpHint('123456');
-      setPhoneOtpSent(true);
-      setPhoneTimer(60);
-      showToast(`OTP sent to +91 ${clean} (Dev Mode)`);
-    } finally {
-      setPhoneOtpLoading(false);
-    }
+    await sendChannelOtp({
+      identifier: `+91 ${clean}`,
+      payload: { phone: clean, idMode: 'phone' },
+      setError: setPhoneError,
+      setLoading: setPhoneOtpLoading,
+      setHint: setPhoneOtpHint,
+      setSent: setPhoneOtpSent,
+      setTimer: setPhoneTimer,
+      successToast: t('kycOtpSentPhone', 'OTP sent to +91 {phone}', { phone: clean }) || `OTP sent to +91 ${clean}`,
+    });
   };
 
   const handleOpenPhoneModal = () => {
@@ -383,48 +443,18 @@ export default function OnboardingPage() {
 
   const handleVerifyPhoneOtp = async () => {
     const clean = extractCleanPhone(phone);
-    const trimmedOtp = phoneOtp.trim();
-    if (!trimmedOtp || trimmedOtp.length < 4) {
-      setPhoneError(t('kycEnterOtp', 'Enter OTP'));
-      return;
-    }
-    setPhoneError('');
-    setPhoneOtpLoading(true);
-    try {
-      if (trimmedOtp === '123456' || (phoneOtpHint && trimmedOtp === phoneOtpHint)) {
-        setIsPhoneVerified(true);
-        setVerifiedPhone(clean);
-        setPhoneOtpSent(false);
-        setPhoneOtp('');
-        setVerifyModal(null);
-        showToast(t('kycOtpVerified', 'OTP Verified'));
-      } else {
-        const res = await sellerService.verifyOtp({ phone: clean, otp: trimmedOtp, idMode: 'phone' });
-        if (res?.data?.success || res?.success) {
-          setIsPhoneVerified(true);
-          setVerifiedPhone(clean);
-          setPhoneOtpSent(false);
-          setPhoneOtp('');
-          setVerifyModal(null);
-          showToast(t('kycOtpVerified', 'OTP Verified'));
-        } else {
-          setPhoneError(res?.data?.error || res?.error || 'Invalid OTP code');
-        }
-      }
-    } catch (err) {
-      if (trimmedOtp === '123456' || (phoneOtpHint && trimmedOtp === phoneOtpHint)) {
-        setIsPhoneVerified(true);
-        setVerifiedPhone(clean);
-        setPhoneOtpSent(false);
-        setPhoneOtp('');
-        setVerifyModal(null);
-        showToast(t('kycOtpVerified', 'OTP Verified'));
-      } else {
-        setPhoneError(err?.response?.data?.error || err?.message || 'Invalid OTP');
-      }
-    } finally {
-      setPhoneOtpLoading(false);
-    }
+    await verifyChannelOtp({
+      rawOtp: phoneOtp,
+      buildPayload: (trimmedOtp) => ({ phone: clean, otp: trimmedOtp, idMode: 'phone' }),
+      verifiedValue: clean,
+      setError: setPhoneError,
+      setLoading: setPhoneOtpLoading,
+      setVerified: setIsPhoneVerified,
+      setVerifiedValue: setVerifiedPhone,
+      setSent: setPhoneOtpSent,
+      setOtp: setPhoneOtp,
+      setHint: setPhoneOtpHint,
+    });
   };
 
   const handleSendEmailOtp = async (overrideEmail) => {
@@ -434,23 +464,16 @@ export default function OnboardingPage() {
       setEmailError('Please enter a valid email address.');
       return;
     }
-    setEmailError('');
-    setEmailOtpLoading(true);
-    try {
-      const res = await sellerService.sendOtp({ email: clean, idMode: 'email' });
-      const hint = res?.data?.data?.otp || res?.data?.otp || '123456';
-      setEmailOtpHint(String(hint));
-      setEmailOtpSent(true);
-      setEmailTimer(60);
-      showToast(`OTP sent to ${clean}`);
-    } catch (err) {
-      setEmailOtpHint('123456');
-      setEmailOtpSent(true);
-      setEmailTimer(60);
-      showToast(`OTP sent to ${clean} (Dev Mode)`);
-    } finally {
-      setEmailOtpLoading(false);
-    }
+    await sendChannelOtp({
+      identifier: clean,
+      payload: { email: clean, idMode: 'email' },
+      setError: setEmailError,
+      setLoading: setEmailOtpLoading,
+      setHint: setEmailOtpHint,
+      setSent: setEmailOtpSent,
+      setTimer: setEmailTimer,
+      successToast: `OTP sent to ${clean}`,
+    });
   };
 
   const handleOpenEmailModal = () => {
@@ -471,48 +494,18 @@ export default function OnboardingPage() {
 
   const handleVerifyEmailOtp = async () => {
     const clean = email.trim().toLowerCase();
-    const trimmedOtp = emailOtp.trim();
-    if (!trimmedOtp || trimmedOtp.length < 4) {
-      setEmailError(t('kycEnterOtp', 'Enter OTP'));
-      return;
-    }
-    setEmailError('');
-    setEmailOtpLoading(true);
-    try {
-      if (trimmedOtp === '123456' || (emailOtpHint && trimmedOtp === emailOtpHint)) {
-        setIsEmailVerified(true);
-        setVerifiedEmail(clean);
-        setEmailOtpSent(false);
-        setEmailOtp('');
-        setVerifyModal(null);
-        showToast(t('kycOtpVerified', 'OTP Verified'));
-      } else {
-        const res = await sellerService.verifyOtp({ email: clean, otp: trimmedOtp, idMode: 'email' });
-        if (res?.data?.success || res?.success) {
-          setIsEmailVerified(true);
-          setVerifiedEmail(clean);
-          setEmailOtpSent(false);
-          setEmailOtp('');
-          setVerifyModal(null);
-          showToast(t('kycOtpVerified', 'OTP Verified'));
-        } else {
-          setEmailError(res?.data?.error || res?.error || 'Invalid OTP code');
-        }
-      }
-    } catch (err) {
-      if (trimmedOtp === '123456' || (emailOtpHint && trimmedOtp === emailOtpHint)) {
-        setIsEmailVerified(true);
-        setVerifiedEmail(clean);
-        setEmailOtpSent(false);
-        setEmailOtp('');
-        setVerifyModal(null);
-        showToast(t('kycOtpVerified', 'OTP Verified'));
-      } else {
-        setEmailError(err?.response?.data?.error || err?.message || 'Invalid OTP');
-      }
-    } finally {
-      setEmailOtpLoading(false);
-    }
+    await verifyChannelOtp({
+      rawOtp: emailOtp,
+      buildPayload: (trimmedOtp) => ({ email: clean, otp: trimmedOtp, idMode: 'email' }),
+      verifiedValue: clean,
+      setError: setEmailError,
+      setLoading: setEmailOtpLoading,
+      setVerified: setIsEmailVerified,
+      setVerifiedValue: setVerifiedEmail,
+      setSent: setEmailOtpSent,
+      setOtp: setEmailOtp,
+      setHint: setEmailOtpHint,
+    });
   };
 
   const showToast = (msg) => {

@@ -284,16 +284,20 @@ class SellerService {
     }
     // For phone identifier, save OTP in backend memory
     emailOtpService.saveOTP(identifier, otp);
-    console.log(`[Seller Service] 📱 Phone OTP generated for ${identifier}: ${otp} (Dev demo code: 123456)`);
+    const isSmsDemoActive = process.env.ALLOW_SMS_DEMO_OTP === 'true'
+      || (process.env.NODE_ENV !== 'production' && process.env.ALLOW_SMS_DEMO_OTP !== 'false')
+      || (process.env.NODE_ENV !== 'production' && process.env.ALLOW_DEMO_OTP === 'true');
+    const demoHint = isSmsDemoActive ? ' (Dev SMS demo code: 123456)' : '';
+    console.log(`[Seller Service] 📱 Phone OTP generated for ${identifier}: ${otp}${demoHint}`);
     return {
       success: true,
       messageId: `phone-simulated-${Date.now()}`
     };
   }
 
-  async verifyOtp(identifier, otp) {
+  async verifyOtp(identifier, otp, options = {}) {
     const emailOtpService = require('./emailOtpService');
-    return emailOtpService.verifyOTP(identifier, otp);
+    return emailOtpService.verifyOTP(identifier, otp, options);
   }
 
 

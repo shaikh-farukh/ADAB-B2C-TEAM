@@ -15,6 +15,7 @@ const mockDbState = {
   returnItems: [],
   settlements: [],
   settlementItems: [],
+  bankAccounts: new Map(),
   b2bPurchaseOrders: new Map(),
   queryLog: []
 };
@@ -31,8 +32,26 @@ function resetMockDbState() {
   mockDbState.returnItems = [];
   mockDbState.settlements = [];
   mockDbState.settlementItems = [];
+  mockDbState.bankAccounts.clear();
   mockDbState.b2bPurchaseOrders.clear();
   mockDbState.queryLog = [];
+
+  mockDbState.bankAccounts.set('sp-seller-a', {
+    id: 'ba-seller-a',
+    seller_id: 'sp-seller-a',
+    bank_name: 'HDFC Bank',
+    account_number: '50200012345678',
+    ifsc_code: 'HDFC0001234',
+    is_verified: true
+  });
+  mockDbState.bankAccounts.set('sp-seller-b', {
+    id: 'ba-seller-b',
+    seller_id: 'sp-seller-b',
+    bank_name: 'ICICI Bank',
+    account_number: '001122334455',
+    ifsc_code: 'ICIC0000123',
+    is_verified: true
+  });
 
   // Seed Seller A (Mayank/Shabbir Store) and Seller B (Another Seller Store for cross-seller isolation tests)
   mockDbState.stores.set('user-seller-a', {
@@ -467,12 +486,17 @@ const mockPool = {
       let unsettledBalance = 0;
       let unsettledCount = 0;
       for (const so of storeOrders) {
-        if (!settledIds.has(so.id)) {
-          unsettledCount++;
-          const refunded = Array.from(mockDbState.returns.values())
-            .filter(r => r.seller_order_id === so.id && ['APPROVED', 'ITEM_PICKED', 'COMPLETED'].includes(r.status))
-            .reduce((s, r) => s + Number(r.refund_amount || 0), 0);
-          unsettledBalance += Math.max(0, Number(so.seller_payout_amount) - refunded);
+        const orderReturns = Array.from(mockDbState.returns.values()).filter(r => r.seller_order_id === so.id);
+        const hasOpenReturn = orderReturns.some(r => ['REQUESTED', 'PICKUP_SCHEDULED', 'IN_TRANSIT'].includes(r.status));
+        if (so.status === 'DELIVERED' && !settledIds.has(so.id) && !hasOpenReturn) {
+          const refunded = orderReturns
+            .filter(r => ['APPROVED', 'ITEM_PICKED', 'COMPLETED'].includes(r.status))
+            .reduce((s, r) => s + Math.max(0, Number(r.refund_amount || 0)), 0);
+          const netPayout = Math.max(0, Math.max(0, Number(so.seller_payout_amount)) - refunded);
+          if (netPayout > 0) {
+            unsettledCount++;
+            unsettledBalance += netPayout;
+          }
         }
       }
       return {
@@ -531,15 +555,29 @@ const mockPool = {
       if (normalizedSql === 'BEGIN' || normalizedSql === 'COMMIT' || normalizedSql === 'ROLLBACK') {
         return { rows: [] };
       }
+      if (normalizedSql.includes('FROM stores s WHERE s.id = $1::uuid FOR UPDATE')) {
+        const [storeId] = params;
+        const store = Array.from(mockDbState.stores.values()).find(s => s.id === storeId);
+        return { rows: store ? [{ id: store.id, seller_id: store.owner_id }] : [] };
+      }
+      if (normalizedSql.includes('FROM seller_bank_accounts')) {
+        const [sellerId] = params;
+        const bank = mockDbState.bankAccounts.get(sellerId);
+        return { rows: bank ? [bank] : [] };
+      }
       if (normalizedSql.includes('FOR UPDATE OF so')) {
         const [storeId] = params;
         const settledIds = new Set(mockDbState.settlementItems.map(si => si.seller_order_id));
         const rows = Array.from(mockDbState.sellerOrders.values())
-          .filter(so => so.store_id === storeId && so.status !== 'CANCELLED' && !settledIds.has(so.id))
+          .filter(so => {
+            if (so.store_id !== storeId || so.status !== 'DELIVERED' || settledIds.has(so.id)) return false;
+            const orderReturns = Array.from(mockDbState.returns.values()).filter(r => r.seller_order_id === so.id);
+            return !orderReturns.some(r => ['REQUESTED', 'PICKUP_SCHEDULED', 'IN_TRANSIT'].includes(r.status));
+          })
           .map(so => {
             const refunded = Array.from(mockDbState.returns.values())
               .filter(r => r.seller_order_id === so.id && ['APPROVED', 'ITEM_PICKED', 'COMPLETED'].includes(r.status))
-              .reduce((s, r) => s + Number(r.refund_amount || 0), 0);
+              .reduce((s, r) => s + Math.max(0, Number(r.refund_amount || 0)), 0);
             return {
               seller_order_id: so.id,
               subtotal: so.subtotal,

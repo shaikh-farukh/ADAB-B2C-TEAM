@@ -226,4 +226,111 @@ describe('KYC Contact Verification (Phone & Email)', () => {
       expect(screen.getAllByText('OTP Verified').length).toBeGreaterThan(0);
     });
   });
+
+  it('always delegates email 123456 OTP to sellerService.verifyOtp and shows backend rejection without offline bypass', async () => {
+    sellerService.sendOtp.mockResolvedValue({
+      data: {
+        success: true,
+        data: { recipient: 'store@adab.in', expiresIn: '5 minutes' }
+      }
+    });
+    sellerService.verifyOtp.mockRejectedValue({
+      response: { data: { error: 'No OTP requested or session expired.' } }
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/onboarding?step=1']}>
+        <LanguageProvider>
+          <OnboardingPage />
+        </LanguageProvider>
+      </MemoryRouter>
+    );
+
+    const emailInput = screen.getByPlaceholderText('e.g. store@adab.in');
+    fireEvent.change(emailInput, { target: { value: 'store@adab.in' } });
+
+    const verifyEmailBtn = screen.getAllByText('Verify')[1];
+    fireEvent.click(verifyEmailBtn);
+
+    await waitFor(() => {
+      expect(sellerService.sendOtp).toHaveBeenCalledWith({ email: 'store@adab.in', idMode: 'email' });
+      expect(screen.getByText(/Enter OTP sent to store@adab.in:/i)).toBeDefined();
+    });
+
+    // No hardcoded 123456 hint should appear
+    expect(screen.queryByText(/OTP Hint:/i)).toBeNull();
+
+    const otpInput = screen.getByPlaceholderText('• • • • • •');
+    fireEvent.change(otpInput, { target: { value: '123456' } });
+    fireEvent.click(screen.getByText('Confirm OTP'));
+
+    await waitFor(() => {
+      expect(sellerService.verifyOtp).toHaveBeenCalledWith({ email: 'store@adab.in', otp: '123456', idMode: 'email' });
+      expect(screen.getByText('No OTP requested or session expired.')).toBeDefined();
+      expect(screen.queryByText('OTP Verified')).toBeNull();
+    });
+  });
+
+  it('delegates phone SMS 123456 OTP to sellerService.verifyOtp and does not bypass on failure', async () => {
+    sellerService.sendOtp.mockResolvedValue({
+      data: {
+        success: true,
+        data: { recipient: '9876543210', expiresIn: '5 minutes' }
+      }
+    });
+    sellerService.verifyOtp
+      .mockRejectedValueOnce({ response: { data: { error: 'Invalid or expired OTP code.' } } })
+      .mockResolvedValueOnce({ data: { success: true, message: 'OTP verified successfully' } });
+
+    render(
+      <MemoryRouter initialEntries={['/onboarding?step=1']}>
+        <LanguageProvider>
+          <OnboardingPage />
+        </LanguageProvider>
+      </MemoryRouter>
+    );
+
+    const phoneInput = screen.getByPlaceholderText('9876543210');
+    fireEvent.change(phoneInput, { target: { value: '9876543210' } });
+    fireEvent.click(screen.getAllByText('Verify')[0]);
+
+    await waitFor(() => {
+      expect(sellerService.sendOtp).toHaveBeenCalledWith({ phone: '9876543210', idMode: 'phone' });
+    });
+
+    const otpInput = screen.getByPlaceholderText('• • • • • •');
+    fireEvent.change(otpInput, { target: { value: '123456' } });
+    fireEvent.click(screen.getByText('Confirm OTP'));
+
+    await waitFor(() => {
+      expect(sellerService.verifyOtp).toHaveBeenCalledWith({ phone: '9876543210', otp: '123456', idMode: 'phone' });
+      expect(screen.getByText('Invalid or expired OTP code.')).toBeDefined();
+    });
+
+    fireEvent.click(screen.getByText('Confirm OTP'));
+    await waitFor(() => {
+      expect(screen.getAllByText('OTP Verified').length).toBeGreaterThan(0);
+    });
+  });
+
+  it('displays error inside modal when sendOtp fails instead of falling back to 123456', async () => {
+    sellerService.sendOtp.mockRejectedValue(new Error('Network error'));
+
+    render(
+      <MemoryRouter initialEntries={['/onboarding?step=1']}>
+        <LanguageProvider>
+          <OnboardingPage />
+        </LanguageProvider>
+      </MemoryRouter>
+    );
+
+    const phoneInput = screen.getByPlaceholderText('9876543210');
+    fireEvent.change(phoneInput, { target: { value: '9876543210' } });
+    fireEvent.click(screen.getAllByText('Verify')[0]);
+
+    await waitFor(() => {
+      expect(screen.getByText('Network error')).toBeDefined();
+      expect(screen.queryByText(/OTP Hint:/i)).toBeNull();
+    });
+  });
 });

@@ -16,6 +16,18 @@ function extractPaginationFilters(req) {
   };
 }
 
+function resolveOtpTarget({ email, phone, idMode } = {}) {
+  const resolvedIdMode = idMode === 'email'
+    ? 'email'
+    : (idMode === 'phone' ? 'phone' : ((email && !phone) ? 'email' : 'phone'));
+  const rawIdentifier = idMode === 'email'
+    ? email
+    : (idMode === 'phone' ? phone : (email || phone));
+  const identifier = String(rawIdentifier || '').trim();
+  const channel = (resolvedIdMode === 'email' || identifier.includes('@')) ? 'email' : 'sms';
+  return { identifier, channel, resolvedIdMode };
+}
+
 async function resolveSellerStoreId(req) {
   const { userId, storeId: ctxStoreId } = getAuthenticatedSellerContext(req);
   let storeId = ctxStoreId || null;
@@ -685,7 +697,7 @@ class SellerController {
       });
       res.json({ success: true, data: result });
     } catch (error) {
-      res.status(400).json({ success: false, error: error.message });
+      res.status(error.statusCode || 400).json({ success: false, error: error.message });
     }
   }
 
@@ -774,15 +786,15 @@ class SellerController {
 
   async sendOtp(req, res) {
     try {
-      const { email, phone, idMode, name, store_name } = req.body;
-      const identifier = (idMode === 'email' ? email : (email || phone)) || '';
+      const { name, store_name } = req.body;
+      const { identifier, resolvedIdMode } = resolveOtpTarget(req.body);
       if (!identifier) {
         return res.status(400).json({ success: false, error: 'Email or phone number is required' });
       }
-      const result = await sellerService.sendOtp(identifier, {
+      await sellerService.sendOtp(identifier, {
         name,
         storeName: store_name,
-        idMode
+        idMode: resolvedIdMode
       });
       res.json({
         success: true,
@@ -799,12 +811,12 @@ class SellerController {
 
   async verifyOtp(req, res) {
     try {
-      const { email, phone, otp, idMode } = req.body;
-      const identifier = (idMode === 'email' ? email : (email || phone)) || '';
+      const { otp } = req.body;
+      const { identifier, channel } = resolveOtpTarget(req.body);
       if (!identifier || !otp) {
         return res.status(400).json({ success: false, error: 'Identifier and OTP code are required' });
       }
-      const verifyResult = await sellerService.verifyOtp(identifier, otp);
+      const verifyResult = await sellerService.verifyOtp(identifier, otp, { channel });
       if (!verifyResult.success) {
         return res.status(400).json({ success: false, error: verifyResult.message || 'Invalid OTP' });
       }

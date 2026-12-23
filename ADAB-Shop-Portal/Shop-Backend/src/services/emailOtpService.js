@@ -121,17 +121,33 @@ class EmailOtpService {
   /**
    * Verifies an OTP for the given identifier
    */
-  verifyOTP(identifier, enteredOtp) {
+  verifyOTP(identifier, enteredOtp, { allowDemoBypass = true, channel } = {}) {
     const key = this.normalizeIdentifier(identifier);
     const cleanedEntered = String(enteredOtp || '').trim();
 
-    // Development/demo bypass OTP: active in non-production environments
-    if (process.env.NODE_ENV !== 'production' && cleanedEntered === '123456') {
-      return { success: true, bypass: true, message: 'Verified via demo code' };
-    }
-
     if (!key) {
       return { success: false, message: 'Missing identifier for OTP verification' };
+    }
+
+    const isEmailIdentifier = key.includes('@');
+    const resolvedChannel = channel || (isEmailIdentifier ? 'email' : 'sms');
+    const isSmsChannel = resolvedChannel === 'sms' && !isEmailIdentifier && key.length >= 10;
+    const isProd = process.env.NODE_ENV === 'production';
+
+    // SMS gateway is not integrated yet, so allow demo 123456 for simulated SMS verification
+    // outside production unless ALLOW_SMS_DEMO_OTP=false (or in prod if ALLOW_SMS_DEMO_OTP=true).
+    const isSmsDemoAllowed = isSmsChannel && (
+      process.env.ALLOW_SMS_DEMO_OTP === 'true'
+      || (!isProd && process.env.ALLOW_SMS_DEMO_OTP !== 'false')
+    );
+    const isGlobalDemoAllowed = !isProd && process.env.ALLOW_DEMO_OTP === 'true';
+
+    if (
+      allowDemoBypass === true
+      && cleanedEntered === '123456'
+      && (isGlobalDemoAllowed || isSmsDemoAllowed)
+    ) {
+      return { success: true, bypass: true, message: 'Verified via demo code' };
     }
 
     const record = this.otpStore.get(key);

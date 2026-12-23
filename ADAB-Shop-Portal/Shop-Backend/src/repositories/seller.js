@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const pool = require('../../db');
 const { geocodeAddress } = require('../services/geocodingService');
 const { linkRazorpayTransaction } = require('../services/razorpayService');
@@ -4054,19 +4055,35 @@ class SellerRepository {
     }
 
     // 1. Store-scoped sales, commission, and payout aggregates from seller_orders + returns + settlements
+    // Withdrawable balance excludes undelivered orders and orders with open/pending return requests.
     const salesQuery = `
       SELECT
         COUNT(CASE WHEN so.status != 'CANCELLED' THEN 1 END)::int as total_orders,
         COALESCE(SUM(CASE WHEN so.status != 'CANCELLED' THEN so.subtotal ELSE 0 END), 0) as gross_sales,
         COALESCE(SUM(CASE WHEN so.status != 'CANCELLED' THEN so.commission_fee ELSE 0 END), 0) as total_commission,
         COALESCE(SUM(CASE WHEN so.status != 'CANCELLED' THEN so.seller_payout_amount ELSE 0 END), 0) as net_earnings,
-        COUNT(CASE WHEN so.status != 'CANCELLED' AND NOT EXISTS (
-          SELECT 1 FROM settlement_items si WHERE si.seller_order_id = so.id
-        ) THEN 1 END)::int as unsettled_orders_count,
-        COALESCE(SUM(CASE WHEN so.status != 'CANCELLED' AND NOT EXISTS (
-          SELECT 1 FROM settlement_items si WHERE si.seller_order_id = so.id
-        ) THEN GREATEST(0, so.seller_payout_amount - COALESCE((
-          SELECT SUM(r.refund_amount)
+        COUNT(CASE WHEN so.status = 'DELIVERED'
+          AND NOT EXISTS (SELECT 1 FROM settlement_items si WHERE si.seller_order_id = so.id)
+          AND NOT EXISTS (
+            SELECT 1 FROM returns r_open
+            WHERE r_open.seller_order_id = so.id
+              AND r_open.status IN ('REQUESTED', 'PICKUP_SCHEDULED', 'IN_TRANSIT')
+          )
+          AND GREATEST(0, COALESCE(so.seller_payout_amount, 0) - COALESCE((
+            SELECT SUM(GREATEST(0, COALESCE(r.refund_amount, 0)))
+            FROM returns r
+            WHERE r.seller_order_id = so.id AND r.status IN ('APPROVED', 'ITEM_PICKED', 'COMPLETED')
+          ), 0)) > 0
+        THEN 1 END)::int as unsettled_orders_count,
+        COALESCE(SUM(CASE WHEN so.status = 'DELIVERED'
+          AND NOT EXISTS (SELECT 1 FROM settlement_items si WHERE si.seller_order_id = so.id)
+          AND NOT EXISTS (
+            SELECT 1 FROM returns r_open
+            WHERE r_open.seller_order_id = so.id
+              AND r_open.status IN ('REQUESTED', 'PICKUP_SCHEDULED', 'IN_TRANSIT')
+          )
+        THEN GREATEST(0, COALESCE(so.seller_payout_amount, 0) - COALESCE((
+          SELECT SUM(GREATEST(0, COALESCE(r.refund_amount, 0)))
           FROM returns r
           WHERE r.seller_order_id = so.id AND r.status IN ('APPROVED', 'ITEM_PICKED', 'COMPLETED')
         ), 0)) ELSE 0 END), 0) as unsettled_payout_balance
@@ -4323,41 +4340,82 @@ class SellerRepository {
 
   async createWithdrawalSettlement(storeId) {
     if (!storeId) {
-      throw new Error('Store ID is required to process withdrawal settlement');
+      const err = new Error('Store ID is required to process withdrawal settlement');
+      err.statusCode = 400;
+      throw err;
     }
 
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
 
-      // Find all unsettled, non-cancelled seller_orders for this store
+      // 1. Lock the parent store row to serialize concurrent withdrawals for the same store
+      const storeRes = await client.query(`
+        SELECT s.id, s.seller_id
+        FROM stores s
+        WHERE s.id = $1::uuid
+        FOR UPDATE
+      `, [storeId]);
+
+      if (storeRes.rows.length === 0) {
+        const err = new Error('Store not found for withdrawal settlement');
+        err.statusCode = 404;
+        throw err;
+      }
+
+      const sellerProfileId = storeRes.rows[0].seller_id;
+
+      // 2. Require a linked bank account in seller_bank_accounts before processing payout
+      const bankRes = await client.query(`
+        SELECT id, bank_name, account_number, ifsc_code
+        FROM seller_bank_accounts
+        WHERE seller_id = $1::uuid
+          AND COALESCE(TRIM(account_number), '') != ''
+          AND COALESCE(TRIM(ifsc_code), '') != ''
+        ORDER BY is_verified DESC NULLS LAST, created_at DESC
+        LIMIT 1
+      `, [sellerProfileId]);
+
+      if (bankRes.rows.length === 0) {
+        const err = new Error('A linked bank account is required before withdrawing funds. Please complete Onboarding Step 3.');
+        err.statusCode = 422;
+        throw err;
+      }
+
+      // 3. Find & lock all eligible DELIVERED, unsettled seller_orders with no open return requests
       const unsettledRes = await client.query(`
         SELECT so.id as seller_order_id,
-               so.subtotal,
-               so.commission_fee,
-               so.seller_payout_amount,
+               GREATEST(0, COALESCE(so.subtotal, 0)) as subtotal,
+               GREATEST(0, COALESCE(so.commission_fee, 0)) as commission_fee,
+               GREATEST(0, COALESCE(so.seller_payout_amount, 0)) as seller_payout_amount,
                COALESCE((
-                 SELECT SUM(r.refund_amount)
+                 SELECT SUM(GREATEST(0, COALESCE(r.refund_amount, 0)))
                  FROM returns r
                  WHERE r.seller_order_id = so.id
                    AND r.status IN ('APPROVED', 'ITEM_PICKED', 'COMPLETED')
                ), 0) as refunded_amount
         FROM seller_orders so
-        WHERE so.store_id = $1
-          AND so.status != 'CANCELLED'
+        WHERE so.store_id = $1::uuid
+          AND so.status = 'DELIVERED'
           AND NOT EXISTS (
             SELECT 1 FROM settlement_items si WHERE si.seller_order_id = so.id
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM returns r_open
+            WHERE r_open.seller_order_id = so.id
+              AND r_open.status IN ('REQUESTED', 'PICKUP_SCHEDULED', 'IN_TRANSIT')
           )
         FOR UPDATE OF so
       `, [storeId]);
 
+      const round2 = (n) => Math.round(Number(n || 0) * 100) / 100;
       const eligibleOrders = unsettledRes.rows
         .map(r => {
-          const gross = Number(r.subtotal || 0);
-          const commission = Number(r.commission_fee || 0);
-          const payout = Number(r.seller_payout_amount || 0);
-          const refund = Number(r.refunded_amount || 0);
-          const netOrderPayable = Math.max(0, payout - refund);
+          const gross = round2(Math.max(0, Number(r.subtotal || 0)));
+          const commission = round2(Math.max(0, Number(r.commission_fee || 0)));
+          const payout = round2(Math.max(0, Number(r.seller_payout_amount || 0)));
+          const refund = round2(Math.max(0, Number(r.refunded_amount || 0)));
+          const netOrderPayable = round2(Math.max(0, payout - refund));
           return {
             seller_order_id: r.seller_order_id,
             gross,
@@ -4365,18 +4423,25 @@ class SellerRepository {
             netOrderPayable
           };
         })
-        .filter(r => r.netOrderPayable > 0);
+        .filter(r => Number.isFinite(r.netOrderPayable) && r.netOrderPayable > 0);
 
       if (eligibleOrders.length === 0) {
-        const err = new Error('No unsettled order earnings available for withdrawal');
+        const err = new Error('No unsettled delivered order earnings available for withdrawal');
         err.statusCode = 422;
         throw err;
       }
 
-      const totalSales = eligibleOrders.reduce((s, o) => s + o.gross, 0);
-      const totalCommission = eligibleOrders.reduce((s, o) => s + o.commission, 0);
-      const netPayable = eligibleOrders.reduce((s, o) => s + o.netOrderPayable, 0);
-      const cycleCode = `STL-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${String(Date.now()).slice(-4)}`;
+      const totalSales = round2(eligibleOrders.reduce((s, o) => s + o.gross, 0));
+      const totalCommission = round2(eligibleOrders.reduce((s, o) => s + o.commission, 0));
+      const netPayable = round2(eligibleOrders.reduce((s, o) => s + o.netOrderPayable, 0));
+
+      if (!Number.isFinite(netPayable) || netPayable <= 0) {
+        const err = new Error('Calculated withdrawal balance must be greater than zero');
+        err.statusCode = 422;
+        throw err;
+      }
+
+      const cycleCode = `STL-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
 
       const settlementInsert = await client.query(`
         INSERT INTO settlements (
@@ -4395,14 +4460,6 @@ class SellerRepository {
         `, [settlement.id, ord.seller_order_id, ord.netOrderPayable]);
       }
 
-      if (typeof payment_details !== 'undefined' && payment_details?.razorpay_order_id) {
-        await linkRazorpayTransaction(client, {
-          razorpay_order_id: payment_details.razorpay_order_id,
-          referenceIds: createdOrders.map((o) => o.id),
-          metadata: { order_numbers: createdOrders.map((o) => o.po_number || o.id) }
-        });
-      }
-
       await client.query('COMMIT');
 
       return {
@@ -4418,6 +4475,11 @@ class SellerRepository {
       };
     } catch (err) {
       await client.query('ROLLBACK');
+      if (err?.code === '23505') {
+        const conflictErr = new Error('Concurrent withdrawal detected: one or more orders are already settled.');
+        conflictErr.statusCode = 409;
+        throw conflictErr;
+      }
       throw err;
     } finally {
       client.release();
@@ -4879,8 +4941,19 @@ class SellerRepository {
     return digits.length > 10 ? digits.slice(-10) : digits;
   }
 
+  buildEmailSentinelPhone() {
+    const crypto = require('crypto');
+    const lettersOnly = Array.from(crypto.randomBytes(8), (b) => String.fromCharCode(97 + (b % 26))).join('');
+    return `EMAIL-${lettersOnly}`;
+  }
+
+  getSafePublicStorePhone(phone) {
+    const str = String(phone || '').trim();
+    return str.startsWith('EMAIL-') ? '' : str;
+  }
+
   async loginWithPassword(phone, password, extra = {}) {
-    const { hashPin, verifyPin, signToken } = require('../utils/jwt');
+    const { verifyPin, signToken } = require('../utils/jwt');
     const idMode = extra.idMode || (extra.email && !phone ? 'email' : 'phone');
     const rawEmail = String(extra.email || '').trim().toLowerCase();
     const rawPassword = String(password || extra.password || '');
@@ -4928,25 +5001,9 @@ class SellerRepository {
     }
 
     if (userRes.rows.length === 0) {
-      // Auto-register new seller on first login
-      let signupPhone = cleanDigits;
-      const isEmailMode = Boolean(rawEmail && (!signupPhone || signupPhone.length < 10));
-      if (!signupPhone || signupPhone.length < 10) {
-        if (rawEmail) {
-          signupPhone = '9' + Math.floor(100000000 + Math.random() * 900000000).toString().slice(0, 9);
-        } else {
-          throw new Error('Please enter a valid 10-digit mobile number');
-        }
-      }
-      const namePart = rawEmail ? rawEmail.split('@')[0] : 'Merchant';
-      const defaultName = namePart.charAt(0).toUpperCase() + namePart.slice(1);
-      return await this.signupWithPassword(signupPhone, rawPassword, {
-        email: rawEmail || undefined,
-        full_name: extra.full_name || defaultName,
-        store_name: extra.store_name || `${defaultName} Store`,
-        idMode,
-        is_phone_verified: !isEmailMode
-      }, true);
+      const err = new Error('No seller account found for these credentials. Please sign up first.');
+      err.statusCode = 401;
+      throw err;
     }
 
     const user = userRes.rows[0];
@@ -4961,15 +5018,24 @@ class SellerRepository {
       throw new Error('Unauthorized account type. This portal is for registered sellers only.');
     }
 
+    if (!user.password_hash) {
+      const err = new Error('This account uses Google or OTP sign-in and has no password set. Please sign in with Google/OTP or reset your password.');
+      err.statusCode = 401;
+      throw err;
+    }
+
     // Validate password strictly
     const passwordValid = verifyPin(rawPassword, user.password_hash);
     if (!passwordValid) {
-      throw new Error('Invalid credentials. Please verify your credentials and PIN.');
+      const err = new Error('Invalid credentials. Please verify your credentials and PIN.');
+      err.statusCode = 401;
+      throw err;
     }
 
     let onboarding = await this.getOnboardingData(user.id);
     if (!onboarding.profile?.seller_profile_id || !onboarding.store?.id) {
-      const defaultStoreName = `Store ${String(user.phone || '0000').replace(/\D/g, '').slice(-4) || 'ADAB'}`;
+      const defaultStoreName = `Store ${this.normalizePhoneDigits(user.phone) ? String(user.phone).replace(/\D/g, '').slice(-4) : 'ADAB'}`;
+      const safeStorePhone = this.getSafePublicStorePhone(user.phone);
       const spRes = await pool.query(`
         INSERT INTO seller_profiles (user_id, legal_name, entity_type, pan, kyc_status, onboarding_step)
         VALUES ($1, $2, 'Sole Proprietorship', 'PENDING00P', 'DRAFT', 1)
@@ -4981,7 +5047,7 @@ class SellerRepository {
         await pool.query(`
           INSERT INTO stores (seller_id, store_name, category, city, state, pincode, address_line, phone, email, delivery_radius_km, is_online)
           VALUES ($1, $2, 'Grocery & Supermarket', 'Surat', 'Gujarat', '395007', '', $3, $4, 10, false)
-        `, [spId, defaultStoreName, user.phone || '', user.email || null]);
+        `, [spId, defaultStoreName, safeStorePhone, user.email || null]);
       } else if (onboarding.store?.id && (!onboarding.store.email || onboarding.store.email === '') && user.email) {
         await pool.query(`
           UPDATE stores SET email = $1 WHERE id = $2 AND (email IS NULL OR email = '')
@@ -5033,15 +5099,19 @@ class SellerRepository {
       throw new Error('Please enter a valid OTP verification code');
     }
 
-    let isOtpValid = (process.env.NODE_ENV !== 'production' && rawOtp === '123456');
-    if (!isOtpValid) {
-      const identifier = idMode === 'email' ? rawEmail : cleanDigits;
-      const verifyRes = emailOtpService.verifyOTP(identifier, rawOtp);
-      isOtpValid = Boolean(verifyRes?.success);
-    }
+    const identifier = idMode === 'email' ? rawEmail : cleanDigits;
+    const channel = idMode === 'email' ? 'email' : 'sms';
+    const verifyRes = emailOtpService.verifyOTP(identifier, rawOtp, { channel });
+    const isOtpValid = Boolean(verifyRes?.success);
 
     if (!isOtpValid) {
-      throw new Error(process.env.NODE_ENV !== 'production'
+      const isProd = process.env.NODE_ENV === 'production';
+      const isSmsDemoEnabled = channel === 'sms' && (
+        process.env.ALLOW_SMS_DEMO_OTP === 'true'
+        || (!isProd && process.env.ALLOW_SMS_DEMO_OTP !== 'false')
+      );
+      const isDemoOtpEnabled = isSmsDemoEnabled || (!isProd && process.env.ALLOW_DEMO_OTP === 'true');
+      throw new Error(isDemoOtpEnabled
         ? 'Invalid or expired OTP code. Please try again or use demo code 123456.'
         : 'Invalid or expired OTP code. Please try again.');
     }
@@ -5074,22 +5144,19 @@ class SellerRepository {
     }
 
     if (userRes.rows.length === 0) {
-      let signupPhone = cleanDigits;
-      const isEmailMode = Boolean(rawEmail && (!signupPhone || signupPhone.length < 10));
-      if (!signupPhone || signupPhone.length < 10) {
-        if (rawEmail) {
-          signupPhone = '9' + Math.floor(100000000 + Math.random() * 900000000).toString().slice(0, 9);
-        } else {
-          throw new Error('Please enter a valid 10-digit mobile number');
-        }
+      const isEmailMode = Boolean(rawEmail && (!cleanDigits || cleanDigits.length < 10));
+      if (!isEmailMode && (!cleanDigits || cleanDigits.length < 10)) {
+        throw new Error('Please enter a valid 10-digit mobile number');
       }
       const namePart = rawEmail ? rawEmail.split('@')[0] : 'Merchant';
       const defaultName = namePart.charAt(0).toUpperCase() + namePart.slice(1);
-      return await this.signupWithPassword(signupPhone, 'adab1234', {
+      return await this.signupWithPassword(isEmailMode ? null : cleanDigits, null, {
         email: rawEmail || undefined,
         full_name: extra.full_name || defaultName,
         store_name: extra.store_name || `${defaultName} Store`,
         idMode,
+        isEmailOnlyPlaceholder: isEmailMode,
+        passwordless: true,
         is_phone_verified: !isEmailMode
       }, true);
     }
@@ -5106,7 +5173,8 @@ class SellerRepository {
 
     let onboarding = await this.getOnboardingData(user.id);
     if (!onboarding.profile?.seller_profile_id || !onboarding.store?.id) {
-      const defaultStoreName = `Store ${String(user.phone || '0000').replace(/\D/g, '').slice(-4) || 'ADAB'}`;
+      const defaultStoreName = `Store ${this.normalizePhoneDigits(user.phone) ? String(user.phone).replace(/\D/g, '').slice(-4) : 'ADAB'}`;
+      const safeStorePhone = this.getSafePublicStorePhone(user.phone);
       const spRes = await pool.query(`
         INSERT INTO seller_profiles (user_id, legal_name, entity_type, pan, kyc_status, onboarding_step)
         VALUES ($1, $2, 'Sole Proprietorship', 'PENDING00P', 'DRAFT', 1)
@@ -5118,7 +5186,7 @@ class SellerRepository {
         await pool.query(`
           INSERT INTO stores (seller_id, store_name, category, city, state, pincode, address_line, phone, email, delivery_radius_km, is_online)
           VALUES ($1, $2, 'Grocery & Supermarket', 'Surat', 'Gujarat', '395007', '', $3, $4, 10, false)
-        `, [spId, defaultStoreName, user.phone || '', user.email || null]);
+        `, [spId, defaultStoreName, safeStorePhone, user.email || null]);
       } else if (onboarding.store?.id && (!onboarding.store.email || onboarding.store.email === '') && user.email) {
         await pool.query(`
           UPDATE stores SET email = $1 WHERE id = $2 AND (email IS NULL OR email = '')
@@ -5167,14 +5235,15 @@ class SellerRepository {
 
     let user;
     if (userRes.rows.length === 0) {
-      // Auto-register new seller for Google login
-      const placeholderPhone = '9' + Math.floor(100000000 + Math.random() * 900000000).toString().slice(0, 9);
+      // Auto-register new passwordless seller for Google login with non-colliding email sentinel phone
       const defaultStoreName = `${fullName}'s Store`;
-      const signupRes = await this.signupWithPassword(placeholderPhone, 'adab1234', {
+      const signupRes = await this.signupWithPassword(null, null, {
         email,
         full_name: fullName,
         store_name: defaultStoreName,
         idMode: 'email',
+        isEmailOnlyPlaceholder: true,
+        passwordless: true,
         is_phone_verified: false
       }, true);
 
@@ -5205,7 +5274,8 @@ class SellerRepository {
 
     let onboarding = await this.getOnboardingData(user.id);
     if (!onboarding.profile?.seller_profile_id || !onboarding.store?.id) {
-      const defaultStoreName = `Store ${String(user.phone || '0000').replace(/\D/g, '').slice(-4) || 'ADAB'}`;
+      const defaultStoreName = `Store ${this.normalizePhoneDigits(user.phone) ? String(user.phone).replace(/\D/g, '').slice(-4) : 'ADAB'}`;
+      const safeStorePhone = this.getSafePublicStorePhone(user.phone);
       const spRes = await pool.query(`
         INSERT INTO seller_profiles (user_id, legal_name, entity_type, pan, kyc_status, onboarding_step)
         VALUES ($1, $2, 'Sole Proprietorship', 'PENDING00P', 'DRAFT', 1)
@@ -5217,7 +5287,7 @@ class SellerRepository {
         await pool.query(`
           INSERT INTO stores (seller_id, store_name, category, city, state, pincode, address_line, phone, email, delivery_radius_km, is_online)
           VALUES ($1, $2, 'Grocery & Supermarket', 'Surat', 'Gujarat', '395007', '', $3, $4, 10, false)
-        `, [spId, defaultStoreName, user.phone || '', user.email || null]);
+        `, [spId, defaultStoreName, safeStorePhone, user.email || null]);
       }
       onboarding = await this.getOnboardingData(user.id);
     }
@@ -5268,15 +5338,10 @@ class SellerRepository {
       throw new Error('New password must be at least 4 characters');
     }
 
-    // Verify OTP
-    let isOtpValid = (process.env.NODE_ENV !== 'production' && rawOtp === '123456');
-    if (!isOtpValid) {
-      const identifier = idMode === 'email' ? rawEmail : cleanDigits;
-      const verifyRes = emailOtpService.verifyOTP(identifier, rawOtp);
-      isOtpValid = Boolean(verifyRes?.success);
-    }
-
-    if (!isOtpValid) {
+    // Verify OTP (never allow demo bypass on password reset)
+    const identifier = idMode === 'email' ? rawEmail : cleanDigits;
+    const verifyRes = emailOtpService.verifyOTP(identifier, rawOtp, { allowDemoBypass: false });
+    if (!verifyRes?.success) {
       throw new Error('Invalid or expired OTP code. Please try again.');
     }
 
@@ -5323,31 +5388,53 @@ class SellerRepository {
   async signupWithPassword(phone, password, extra = {}, skipExistCheck = false) {
     const { hashPin, signToken } = require('../utils/jwt');
     const cleanDigits = this.normalizePhoneDigits(phone);
+    const isEmailOnly = Boolean(extra.isEmailOnlyPlaceholder && (!cleanDigits || cleanDigits.length < 10));
+    const isPasswordless = Boolean(extra.passwordless);
     const rawPassword = String(password || extra.password || extra.secretToHash || '');
-    if (!cleanDigits || cleanDigits.length < 10) {
+    const emailVal = (extra.email || '').trim().toLowerCase() || null;
+
+    if (isEmailOnly) {
+      if (!emailVal) {
+        throw new Error('Please enter a valid email address');
+      }
+    } else if (!cleanDigits || cleanDigits.length < 10) {
       throw new Error('Please enter a valid 10-digit mobile number');
     }
-    if (!rawPassword || rawPassword.length < 4) {
+
+    if (!isPasswordless && (!rawPassword || rawPassword.length < 4)) {
       throw new Error('Password must be at least 4 characters');
     }
 
     if (!skipExistCheck) {
-      const existing = await pool.query(`
-        SELECT id FROM users
-        WHERE REGEXP_REPLACE(phone, '\\D', '', 'g') LIKE '%' || $1
-        LIMIT 1
-      `, [cleanDigits]);
+      if (cleanDigits && cleanDigits.length >= 10) {
+        const existing = await pool.query(`
+          SELECT id FROM users
+          WHERE REGEXP_REPLACE(phone, '\\D', '', 'g') LIKE '%' || $1
+          LIMIT 1
+        `, [cleanDigits]);
 
-      if (existing.rows.length > 0) {
-        throw new Error('This mobile number is already registered. Please switch to Sign In.');
+        if (existing.rows.length > 0) {
+          throw new Error('This mobile number is already registered. Please switch to Sign In.');
+        }
+      }
+      if (emailVal) {
+        const existingEmail = await pool.query(`
+          SELECT id FROM users
+          WHERE LOWER(COALESCE(email, '')) = $1
+          LIMIT 1
+        `, [emailVal]);
+
+        if (existingEmail.rows.length > 0) {
+          throw new Error('This email address is already registered. Please switch to Sign In.');
+        }
       }
     }
 
-    const formattedPhone = `+91${cleanDigits}`;
-    const hashed = hashPin(rawPassword);
-    const emailVal = (extra.email || '').trim().toLowerCase() || null;
+    const formattedPhone = isEmailOnly ? this.buildEmailSentinelPhone() : `+91${cleanDigits}`;
+    const storePhone = isEmailOnly ? '' : formattedPhone;
+    const hashed = isPasswordless ? null : hashPin(rawPassword);
     const ownerName = (extra.full_name || '').trim() || 'Merchant Owner';
-    const storeName = (extra.store_name || '').trim() || `Store ${cleanDigits.slice(-4)}`;
+    const storeName = (extra.store_name || '').trim() || `Store ${isEmailOnly ? 'ADAB' : cleanDigits.slice(-4)}`;
 
     const isPhoneVerified = extra.is_phone_verified !== undefined ? Boolean(extra.is_phone_verified) : (extra.idMode !== 'email');
 
@@ -5365,7 +5452,7 @@ class SellerRepository {
       ),
       new_store AS (
         INSERT INTO stores (seller_id, store_name, category, city, state, pincode, address_line, phone, email, delivery_radius_km, is_online)
-        SELECT id, $4, 'Grocery & Supermarket', 'Surat', 'Gujarat', '395007', '', $1, $5, 10, false FROM new_profile
+        SELECT id, $4, 'Grocery & Supermarket', 'Surat', 'Gujarat', '395007', '', $7, $5, 10, false FROM new_profile
         RETURNING id, seller_id AS owner_id, store_name, city, state, pincode, address_line, ui_mode, is_online, open_time, close_time, delivery_radius_km, rating, phone, email, category, latitude, longitude
       ),
       new_steps AS (
@@ -5378,7 +5465,7 @@ class SellerRepository {
         (SELECT row_to_json(new_user) FROM new_user) AS user_row,
         (SELECT row_to_json(new_profile) FROM new_profile) AS profile_row,
         (SELECT row_to_json(new_store) FROM new_store) AS store_row
-    `, [formattedPhone, hashed, ownerName, storeName, emailVal, isPhoneVerified]);
+    `, [formattedPhone, hashed, ownerName, storeName, emailVal, isPhoneVerified, storePhone]);
 
     const { user_row: u, profile_row: sp, store_row: store } = cteRes.rows[0];
     const profile = {

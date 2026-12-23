@@ -55,10 +55,86 @@ describe('Email & OTP Service (Brevo Integration)', () => {
       expect(replay.success).toBe(false);
     });
 
-    it('should always permit the demo/bypass code 123456', () => {
-      const res = emailOtpService.verifyOTP('anyone@adab.com', '123456');
-      expect(res.success).toBe(true);
-      expect(res.bypass).toBe(true);
+    describe('demo/bypass code 123456 gating', () => {
+      let prevNodeEnv;
+      let prevAllowDemoOtp;
+      let prevAllowSmsDemoOtp;
+
+      beforeEach(() => {
+        prevNodeEnv = process.env.NODE_ENV;
+        prevAllowDemoOtp = process.env.ALLOW_DEMO_OTP;
+        prevAllowSmsDemoOtp = process.env.ALLOW_SMS_DEMO_OTP;
+      });
+
+      afterEach(() => {
+        if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+        else process.env.NODE_ENV = prevNodeEnv;
+        if (prevAllowDemoOtp === undefined) delete process.env.ALLOW_DEMO_OTP;
+        else process.env.ALLOW_DEMO_OTP = prevAllowDemoOtp;
+        if (prevAllowSmsDemoOtp === undefined) delete process.env.ALLOW_SMS_DEMO_OTP;
+        else process.env.ALLOW_SMS_DEMO_OTP = prevAllowSmsDemoOtp;
+      });
+
+      it('should reject 123456 for email by default when ALLOW_DEMO_OTP is not true', () => {
+        delete process.env.ALLOW_DEMO_OTP;
+        process.env.NODE_ENV = 'test';
+        const res = emailOtpService.verifyOTP('anyone@adab.com', '123456');
+        expect(res.success).toBe(false);
+      });
+
+      it('should permit 123456 for email only in non-production when ALLOW_DEMO_OTP=true', () => {
+        process.env.NODE_ENV = 'development';
+        process.env.ALLOW_DEMO_OTP = 'true';
+        const res = emailOtpService.verifyOTP('anyone@adab.com', '123456');
+        expect(res.success).toBe(true);
+        expect(res.bypass).toBe(true);
+      });
+
+      it('should reject 123456 for email in production even if ALLOW_DEMO_OTP=true', () => {
+        process.env.NODE_ENV = 'production';
+        process.env.ALLOW_DEMO_OTP = 'true';
+        const res = emailOtpService.verifyOTP('anyone@adab.com', '123456');
+        expect(res.success).toBe(false);
+      });
+
+      it('should permit 123456 for SMS phone verification in non-production by default', () => {
+        delete process.env.ALLOW_DEMO_OTP;
+        delete process.env.ALLOW_SMS_DEMO_OTP;
+        process.env.NODE_ENV = 'development';
+        const res = emailOtpService.verifyOTP('9876543210', '123456', { channel: 'sms' });
+        expect(res.success).toBe(true);
+        expect(res.bypass).toBe(true);
+      });
+
+      it('should reject 123456 for SMS when ALLOW_SMS_DEMO_OTP=false', () => {
+        process.env.NODE_ENV = 'development';
+        process.env.ALLOW_SMS_DEMO_OTP = 'false';
+        const res = emailOtpService.verifyOTP('9876543210', '123456', { channel: 'sms' });
+        expect(res.success).toBe(false);
+      });
+
+      it('should reject 123456 for SMS in production by default unless ALLOW_SMS_DEMO_OTP=true', () => {
+        process.env.NODE_ENV = 'production';
+        delete process.env.ALLOW_SMS_DEMO_OTP;
+        expect(emailOtpService.verifyOTP('9876543210', '123456', { channel: 'sms' }).success).toBe(false);
+
+        process.env.ALLOW_SMS_DEMO_OTP = 'true';
+        expect(emailOtpService.verifyOTP('9876543210', '123456', { channel: 'sms' }).success).toBe(true);
+      });
+
+      it('should reject 123456 for email or SMS when allowDemoBypass is false', () => {
+        process.env.NODE_ENV = 'development';
+        process.env.ALLOW_DEMO_OTP = 'true';
+        process.env.ALLOW_SMS_DEMO_OTP = 'true';
+        expect(emailOtpService.verifyOTP('anyone@adab.com', '123456', { allowDemoBypass: false }).success).toBe(false);
+        expect(emailOtpService.verifyOTP('9876543210', '123456', { allowDemoBypass: false, channel: 'sms' }).success).toBe(false);
+      });
+
+      it('should reject 123456 for empty or short invalid identifiers', () => {
+        process.env.NODE_ENV = 'development';
+        expect(emailOtpService.verifyOTP('', '123456', { channel: 'sms' }).success).toBe(false);
+        expect(emailOtpService.verifyOTP('12345', '123456', { channel: 'sms' }).success).toBe(false);
+      });
     });
 
     it('should reject wrong OTP and decrement attempts', () => {
