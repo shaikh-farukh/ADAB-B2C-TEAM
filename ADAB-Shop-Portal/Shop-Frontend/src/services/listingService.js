@@ -69,15 +69,7 @@ const listingService = {
   submitListing: (id) => {
     return api.post(`/seller/listings/${id}/submit`, {});
   },
-  
-  adminStartReview: (id) => {
-    return api.post(`/seller/listings/${id}/admin-start-review`, {});
-  },
 
-  adminReviewListing: (id, data) => {
-    return api.post(`/seller/listings/${id}/admin-review`, data);
-  },
-  
   publishListing: (id) => {
     return api.post(`/seller/listings/${id}/publish`, {});
   },

@@ -34,15 +34,7 @@ export const listingApi = {
   submitListing: (id) => {
     return client.post(`/listings/${id}/submit`, {});
   },
-  
-  adminStartReview: (id) => {
-    return client.post(`/listings/${id}/admin-start-review`, {});
-  },
 
-  adminReviewListing: (id, data) => {
-    return client.post(`/listings/${id}/admin-review`, data);
-  },
-  
   publishListing: (id) => {
     return client.post(`/listings/${id}/publish`, {});
   },

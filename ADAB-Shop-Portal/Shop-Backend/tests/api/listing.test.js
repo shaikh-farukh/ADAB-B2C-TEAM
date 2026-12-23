@@ -51,8 +51,6 @@ jest.mock('../../src/services/listing', () => ({
   updateListing: jest.fn().mockResolvedValue({ id: '1', title: 'Updated Listing' }),
   deleteListing: jest.fn().mockResolvedValue(true),
   submitListing: jest.fn().mockResolvedValue({ id: '1', status: 'PENDING_APPROVAL' }),
-  adminStartReview: jest.fn().mockResolvedValue({ id: '1', status: 'IN_REVIEW' }),
-  adminReviewListing: jest.fn().mockResolvedValue({ id: '1', status: 'APPROVED' }),
   publishListing: jest.fn().mockResolvedValue({ id: '1', status: 'PUBLISHED' }),
   getApprovalHistory: jest.fn().mockResolvedValue([]),
   addDocument: jest.fn().mockResolvedValue({ id: 'doc1' }),

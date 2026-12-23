@@ -28,12 +28,8 @@ router.patch(['/:id', '/:id/update-listing'], ListingController.updateListing);
 router.put(['/:id', '/:id/update-listing'], ListingController.updateListing);
 router.delete(['/:id', '/:id/delete-listing'], ListingController.deleteListing);
 
-// Day 2 Specific: Submit event
+// Day 2 Specific: Submit & publish approved listing
 router.post('/:id/submit', ListingController.submitListing);
-
-// Day 2 Specific: Admin Review Simulation (Normally this is in Admin portal)
-router.post('/:id/admin-start-review', ListingController.adminStartReview);
-router.post('/:id/admin-review', ListingController.adminReview);
 router.post('/:id/publish', ListingController.publishListing);
 
 // Day 2 Specific: Missing Shabbir endpoints

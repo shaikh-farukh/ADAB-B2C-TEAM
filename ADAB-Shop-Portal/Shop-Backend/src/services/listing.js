@@ -4,6 +4,9 @@ const { createListingSchema, updateListingSchema } = require('../dtos/listingDto
 class ListingService {
   async createListing(storeId, data) {
     const validatedData = createListingSchema.parse(data);
+    // Sellers can only create listings as DRAFT or SUBMITTED — never self-approve
+    validatedData.approval_status = validatedData.approval_status === 'SUBMITTED' ? 'SUBMITTED' : 'DRAFT';
+    validatedData.is_active = false;
     return await ListingRepository.createListing(storeId, validatedData);
   }
 
@@ -46,13 +49,18 @@ class ListingService {
       }
     } else if (existing.approval_status === 'REJECTED') {
       // If seller edits a rejected listing, allow moving it back to DRAFT or SUBMITTED
-      if (data.approval_status === 'DRAFT') {
-        validatedData.approval_status = 'DRAFT';
-        validatedData.rejection_reason = null;
-      } else if (data.approval_status === 'SUBMITTED') {
+      if (data.approval_status === 'SUBMITTED') {
         validatedData.approval_status = 'SUBMITTED';
         validatedData.rejection_reason = null;
+      } else {
+        validatedData.approval_status = 'DRAFT';
+        validatedData.rejection_reason = null;
       }
+      validatedData.is_active = false;
+    } else {
+      // DRAFT / CHANGES_REQUIRED: never allow self-approval via PATCH
+      validatedData.approval_status = data.approval_status === 'SUBMITTED' ? 'SUBMITTED' : existing.approval_status;
+      validatedData.is_active = false;
     }
 
     const listing = await ListingRepository.updateListing(storeId, id, validatedData);
@@ -122,79 +130,18 @@ class ListingService {
     return updated;
   }
 
-  // Admin endpoint: start review
-  async adminStartReview(storeId, id) {
-    const listing = await this.getListingById(storeId, id);
-    if (listing.approval_status !== 'SUBMITTED') {
-      throw new Error(`Cannot start review from state: ${listing.approval_status}`);
-    }
-    const pool = require('../../db');
-    await pool.query(
-      `INSERT INTO product_approval_history (listing_id, previous_status, new_status, rejection_reason, action_at) VALUES ($1, $2, $3, $4, NOW())`,
-      [id, listing.approval_status, 'UNDER_REVIEW', 'Admin started review']
-    );
-    return await ListingRepository.updateListing(storeId, id, { approval_status: 'UNDER_REVIEW' });
-  }
-
-  // Admin endpoint: make decision
-  async adminReviewListing(storeId, id, status, reason) {
-    if (!['APPROVED', 'REJECTED', 'CHANGES_REQUIRED'].includes(status)) {
-      throw new Error(`Invalid decision status: ${status}`);
-    }
-    const listing = await this.getListingById(storeId, id);
-    if (listing.approval_status !== 'UNDER_REVIEW') {
-      throw new Error(`Cannot make decision from state: ${listing.approval_status}. Must be UNDER_REVIEW.`);
-    }
-    // When Admin approves, directly set status to APPROVED and is_active: true
-    const finalStatus = status;
-    const data = { approval_status: finalStatus };
-    if (finalStatus === 'APPROVED') {
-      data.is_active = true;
-    }
-    if (reason) data.rejection_reason = reason;
-
-    const updated = await ListingRepository.updateListing(storeId, id, data);
-
-    // Write history
-    const pool = require('../../db');
-    await pool.query(
-      `INSERT INTO product_approval_history (listing_id, previous_status, new_status, rejection_reason, action_at) VALUES ($1, $2, $3, $4, NOW())`,
-      [id, listing.approval_status, finalStatus, reason || (finalStatus === 'APPROVED' ? 'Admin approved listing' : 'Admin review decision')]
-    );
-
-    try {
-      const notificationProducer = require('./notificationProducer');
-      if (finalStatus === 'APPROVED') {
-        await notificationProducer.listingApproved(storeId, listing.title);
-      } else if (status === 'REJECTED') {
-        await notificationProducer.listingRejected(storeId, listing.title, reason);
-      } else if (status === 'CHANGES_REQUIRED') {
-        await notificationProducer.listingChangesRequired(storeId, listing.title, reason);
-      }
-    } catch (notifErr) {
-      console.warn('[ListingService] Failed to dispatch notification (non-fatal):', notifErr.message);
-    }
-
-    return updated;
-  }
-
   async publishListing(storeId, id) {
     const listing = await this.getListingById(storeId, id);
-
-    const pool = require('../../db');
-    await pool.query(
-      `INSERT INTO product_approval_history (listing_id, previous_status, new_status, rejection_reason, action_at) VALUES ($1, $2, $3, $4, NOW())`,
-      [id, listing.approval_status, 'APPROVED', 'Seller activated listing']
-    );
-
-    const updated = await ListingRepository.updateListing(storeId, id, { approval_status: 'APPROVED', is_active: true });
-    try {
-      const notificationProducer = require('./notificationProducer');
-      await notificationProducer.listingApproved(storeId, listing.title);
-    } catch (notifErr) {
-      console.warn('[ListingService] Failed to dispatch notification (non-fatal):', notifErr.message);
+    if (!['APPROVED', 'PUBLISHED'].includes(listing.approval_status)) {
+      const err = new Error('Forbidden: Listing must be approved by Admin before publishing.');
+      err.statusCode = 403;
+      throw err;
     }
-    return updated;
+
+    return await ListingRepository.updateListing(storeId, id, {
+      approval_status: 'APPROVED',
+      is_active: true
+    });
   }
 
   async getApprovalHistory(storeId, id) {

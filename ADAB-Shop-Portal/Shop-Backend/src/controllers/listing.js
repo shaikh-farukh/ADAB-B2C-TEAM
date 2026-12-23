@@ -178,39 +178,13 @@ class ListingController {
     }
   }
 
-  // Admin endpoint mock
-  async adminStartReview(req, res) {
-    try {
-      const { storeId } = getAuthenticatedSellerContext(req);
-      const listing = await ListingService.adminStartReview(storeId, req.params.id);
-      res.json(listing);
-    } catch (err) {
-      res.status(400).json({ error: err.message });
-    }
-  }
-
-  async adminReview(req, res) {
-    try {
-      const { storeId } = getAuthenticatedSellerContext(req);
-      const listing = await ListingService.adminReviewListing(
-        storeId, 
-        req.params.id, 
-        req.body.status, 
-        req.body.reason
-      );
-      res.json(listing);
-    } catch (err) {
-      res.status(400).json({ error: err.message });
-    }
-  }
-
   async publishListing(req, res) {
     try {
       const { storeId } = getAuthenticatedSellerContext(req);
       const listing = await ListingService.publishListing(storeId, req.params.id);
       res.json(listing);
     } catch (err) {
-      res.status(400).json({ error: err.message });
+      res.status(err?.statusCode || 400).json({ error: err.message });
     }
   }
 

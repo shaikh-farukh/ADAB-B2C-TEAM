@@ -616,13 +616,13 @@ jest.mock('../../src/services/listing', () => ({
     listing.status = 'PENDING_APPROVAL';
     return listing;
   }),
-  adminReviewListing: jest.fn(async (storeId, id, status) => {
-    const listing = mockDbState.listings.get(id);
-    listing.status = status || 'APPROVED';
-    return listing;
-  }),
   publishListing: jest.fn(async (storeId, id) => {
     const listing = mockDbState.listings.get(id);
+    if (!['APPROVED', 'PUBLISHED'].includes(listing.status)) {
+      const err = new Error('Forbidden: Listing must be approved by Admin before publishing.');
+      err.statusCode = 403;
+      throw err;
+    }
     listing.status = 'PUBLISHED';
     return listing;
   }),
@@ -688,19 +688,26 @@ describe('DAY 7: Full Seller Flow E2E & Production Hardening Suite', () => {
       expect(createRes.body.stock_qty).toBe(20);
       const listingId = createRes.body.id;
 
-      // STEP 2: Submit -> Admin Approve -> Publish
+      // STEP 2: Submit -> Verify Seller Cannot Self-Approve -> Admin DB Approval -> Publish
       const submitRes = await request(app)
         .post(`/api/v1/seller/listings/${listingId}/submit`)
         .set(sellerAHeaders);
       expect(submitRes.status).toBe(200);
       expect(submitRes.body.status).toBe('PENDING_APPROVAL');
 
-      const approveRes = await request(app)
+      const selfApproveRes = await request(app)
         .post(`/api/v1/seller/listings/${listingId}/admin-review`)
         .set(sellerAHeaders)
         .send({ status: 'APPROVED' });
-      expect(approveRes.status).toBe(200);
-      expect(approveRes.body.status).toBe('APPROVED');
+      expect(selfApproveRes.status).toBe(404);
+
+      const unapprovedPublishRes = await request(app)
+        .post(`/api/v1/seller/listings/${listingId}/publish`)
+        .set(sellerAHeaders);
+      expect(unapprovedPublishRes.status).toBe(403);
+
+      // Admin Portal approves listing directly in PostgreSQL
+      mockDbState.listings.get(listingId).status = 'APPROVED';
 
       const publishRes = await request(app)
         .post(`/api/v1/seller/listings/${listingId}/publish`)
