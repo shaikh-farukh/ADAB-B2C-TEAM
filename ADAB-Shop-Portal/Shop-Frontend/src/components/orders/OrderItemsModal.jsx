@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useSeller } from '../../context/SellerContext';
 import { useTranslation } from '../../context/LanguageContext';
+import { sellerApi } from '../../api/sellerApi';
 import L from 'leaflet';
 
 export default function OrderItemsModal({ order, store: propStore, onClose, onUpdateStatus, onDecline, isUpdating = false }) {
@@ -9,6 +10,7 @@ export default function OrderItemsModal({ order, store: propStore, onClose, onUp
   const sellerCtx = useSeller();
   const store = propStore || sellerCtx?.store;
   const [submitting, setSubmitting] = useState(false);
+  const [returnSuccess, setReturnSuccess] = useState(false);
   const busy = isUpdating || submitting;
   const mapContainerRef = useRef(null);
 
@@ -722,6 +724,32 @@ export default function OrderItemsModal({ order, store: propStore, onClose, onUp
                   className="px-3 py-1.5 rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {busy ? t('orderUpdating', 'Updating...') : t('orderModalMarkDelivered', 'Mark Delivered')}
+                </button>
+              )}
+              {s === 'delivered' && (
+                <button
+                  type="button"
+                  disabled={busy || returnSuccess}
+                  onClick={async () => {
+                    try {
+                      setSubmitting(true);
+                      await sellerApi.processReturn(order.id, items, 'In-Store Customer Return', 'full');
+                      setReturnSuccess(true);
+                      setTimeout(() => {
+                        if (typeof onClose === 'function') onClose();
+                      }, 1500);
+                    } catch (err) {
+                      console.error('Failed to initiate return:', err);
+                      alert(err.response?.data?.error || err.message || 'Failed to initiate return');
+                    } finally {
+                      setSubmitting(false);
+                    }
+                  }}
+                  className="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                  title="Record customer in-store return"
+                >
+                  <i className="fa-solid fa-rotate-left"></i>
+                  <span>{returnSuccess ? 'Return Created!' : (busy ? 'Processing...' : 'Initiate Customer Return')}</span>
                 </button>
               )}
               <button 

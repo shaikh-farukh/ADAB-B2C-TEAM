@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useSeller } from '../context/SellerContext';
 import { useOrders } from '../hooks/useOrders';
@@ -8,11 +8,22 @@ import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsToolti
 
 export default function HomePage() {
   const { profile, store, dashboardMetrics, storeTiming } = useSeller();
-  const { orders } = useOrders();
+  const { orders = [] } = useOrders();
   const { t } = useTranslation();
   const [proMode, setProMode] = useState(false);
   const [chartData, setChartData] = useState([]);
   const [analyticsSummary, setAnalyticsSummary] = useState(null);
+
+  const cachedOrders = useMemo(() => {
+    try {
+      const saved = localStorage.getItem('seller_orders_cache');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (e) {}
+    return [];
+  }, []);
 
   useEffect(() => {
     if (proMode) {
@@ -31,8 +42,8 @@ export default function HomePage() {
     ? `${Math.round(Number(store.delivery_radius_km))} km`
     : '10 km';
 
-  const pendingCount = parseInt(dashboardMetrics?.pending_orders) || orders.filter(o => (o.status || '').toLowerCase() === 'new' || (o.status || '').toLowerCase() === 'pending').length;
-  const totalOrdersCount = analyticsSummary?.total_orders || parseInt(dashboardMetrics?.total_orders) || orders.length || 0;
+  const pendingCount = parseInt(dashboardMetrics?.pending_orders) || cachedOrders.filter(o => (o.status || '').toLowerCase() === 'new' || (o.status || '').toLowerCase() === 'pending').length;
+  const totalOrdersCount = analyticsSummary?.total_orders || parseInt(dashboardMetrics?.total_orders) || cachedOrders.length || 0;
   const totalRevenue = analyticsSummary?.total_revenue || dashboardMetrics?.total_revenue || 0;
 
 

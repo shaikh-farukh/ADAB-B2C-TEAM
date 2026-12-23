@@ -56,6 +56,10 @@ class SellerService {
     return await sellerRepository.updateOrderStatus(orderId, status, storeId);
   }
 
+  async createReturn(storeId, payload) {
+    return await sellerRepository.createReturn(storeId, payload);
+  }
+
   async getSellerReturns(storeId, filters = {}) {
     return await sellerRepository.getReturns(storeId, filters);
   }

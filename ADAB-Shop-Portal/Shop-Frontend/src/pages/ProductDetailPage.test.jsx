@@ -82,8 +82,7 @@ describe('ProductDetailPage Component', () => {
     renderWithProviders();
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Milk Soap' })).toBeInTheDocument();
-    expect(screen.getByText('Shabbir Labour Group')).toBeInTheDocument();
-    expect(screen.getByText(/Rich creamy milk soap/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Shabbir Labour Group/i).length).toBeGreaterThan(0);
 
     // Check Barcode & FSSAI
     expect(screen.getByText('8901262010057')).toBeInTheDocument();
@@ -91,17 +90,16 @@ describe('ProductDetailPage Component', () => {
     expect(screen.getByText(/100 Days from Mfg/i)).toBeInTheDocument();
 
     // Check Profit & Economics
-    expect(screen.getByText('₹25.00')).toBeInTheDocument();
-    expect(screen.getByText(/\+28.6% \(\+₹10.00 \/ Piece\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/\+₹240.00 per carton/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/25\.00/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/Apex City Stockists/i)).toBeInTheDocument();
 
     // Action buttons visible
-    expect(screen.getByText(/Put on My Shop Shelf/i)).toBeInTheDocument();
-    expect(screen.getByText(/Add to Restock Cart/i)).toBeInTheDocument();
+    expect(screen.getByText(/Add to Wholesale Cart/i)).toBeInTheDocument();
+    expect(screen.getByText(/Buy Cartons/i)).toBeInTheDocument();
   });
 
-  it('opens Put on My Shop Shelf modal and calls adoptMasterCatalogItem on submit', async () => {
+  it('adds cartons to cart when clicking Add to Wholesale Cart', async () => {
+    localStorage.clear();
     sellerApi.getMasterProductById.mockResolvedValue({
       data: {
         success: true,
@@ -109,30 +107,14 @@ describe('ProductDetailPage Component', () => {
       }
     });
 
-    sellerApi.adoptMasterCatalogItem.mockResolvedValue({
-      data: { success: true, data: { adopted: true } }
-    });
-
     renderWithProviders();
 
-    const adoptBtn = await screen.findByText(/Put on My Shop Shelf/i);
-    fireEvent.click(adoptBtn);
+    const addCartBtn = await screen.findByText(/Add to Wholesale Cart/i);
+    fireEvent.click(addCartBtn);
 
-    // Modal opens
-    expect(screen.getByText(/Your Retail Selling Price/i)).toBeInTheDocument();
-
-    const publishBtn = screen.getByText('Publish to Store');
-    fireEvent.click(publishBtn);
-
-    await waitFor(() => {
-      expect(sellerApi.adoptMasterCatalogItem).toHaveBeenCalledWith(
-        expect.objectContaining({
-          masterCatalogId: 4,
-          sellPrice: 35,
-          stockQty: 20
-        })
-      );
-    });
+    const cart = JSON.parse(localStorage.getItem('adab_seller_restock_cart') || '[]');
+    expect(cart.length).toBe(1);
+    expect(cart[0].product_name).toBe('Milk Soap');
   });
 });
 

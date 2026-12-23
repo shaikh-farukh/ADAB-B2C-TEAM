@@ -6624,6 +6624,96 @@
             "bearerAuth": []
           }
         ]
+      },
+      "post": {
+        "tags": [
+          "7. Customer Orders & Returns"
+        ],
+        "summary": "Initiate Customer / In-Store Return",
+        "description": "**Api Purpose**: Processes a customer walk-in or order return for items delivered by the store, calculating refund amount and creating return record.\n\n**Frontend Mapping**: sellerApi.processReturn (`POST /returns`)",
+        "operationId": "endpoint_create_return_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "orderId",
+                  "reason"
+                ],
+                "properties": {
+                  "orderId": {
+                    "type": "string",
+                    "description": "Order ID or UUID to return"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "description": "Reason for return"
+                  },
+                  "refundType": {
+                    "type": "string",
+                    "enum": [
+                      "FULL",
+                      "PARTIAL",
+                      "STORE_CREDIT"
+                    ],
+                    "default": "FULL"
+                  },
+                  "refundAmount": {
+                    "type": "number",
+                    "description": "Custom refund amount if partial"
+                  },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "orderItemId": {
+                          "type": "string"
+                        },
+                        "quantity": {
+                          "type": "number"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "itemCondition": {
+                          "type": "string",
+                          "enum": [
+                            "UNOPENED",
+                            "DAMAGED",
+                            "DEFECTIVE"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Return record created and refund processed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request - Invalid order or parameters"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/api/v1/seller/returns/{id}/status": {

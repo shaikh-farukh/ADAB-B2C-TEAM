@@ -45,6 +45,7 @@ router.post('/notifications/:id/read', notificationController.markAsRead);
 router.get('/orders', sellerController.getOrders);
 router.patch('/orders/:id/status', idempotencyMiddleware, sellerController.updateOrderStatus);
 router.get('/returns', sellerController.getReturns);
+router.post('/returns', idempotencyMiddleware, (req, res) => sellerController.createReturn(req, res));
 router.patch('/returns/:id/status', idempotencyMiddleware, sellerController.updateReturnStatus);
 router.get('/b2b-orders', sellerController.getB2BOrders);
 router.patch('/b2b-orders/:id/status', idempotencyMiddleware, (req, res) => sellerController.updateB2BOrderStatus(req, res));

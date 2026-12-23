@@ -190,17 +190,22 @@ export function SellerProvider({ children }) {
     }
   }, [isAuthenticated]);
 
-  // Automatically sync seller profile & KYC status from DB when user switches back to browser tab
+  // Automatically sync seller profile & KYC status from DB when user switches back to browser tab (debounced)
   useEffect(() => {
     if (!isAuthenticated) return;
+    let debounceTimer = null;
     const handleFocusOrVisible = () => {
       if (document.visibilityState === 'visible') {
-        fetchSellerData(true);
+        if (debounceTimer) clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(() => {
+          fetchSellerData(true);
+        }, 300);
       }
     };
     window.addEventListener('focus', handleFocusOrVisible);
     document.addEventListener('visibilitychange', handleFocusOrVisible);
     return () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
       window.removeEventListener('focus', handleFocusOrVisible);
       document.removeEventListener('visibilitychange', handleFocusOrVisible);
     };

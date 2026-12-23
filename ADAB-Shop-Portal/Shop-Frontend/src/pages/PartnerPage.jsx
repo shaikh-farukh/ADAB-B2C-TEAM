@@ -13,6 +13,9 @@ function B2BOrderDetailModal({ order, onClose, onUpdateStatus, isUpdating }) {
   const [waybillInput, setWaybillInput] = useState(order.payment_reference || '');
   const [declineReason, setDeclineReason] = useState('');
   const [showDeclineModal, setShowDeclineModal] = useState(false);
+  const [showReturnModal, setShowReturnModal] = useState(false);
+  const [returnReason, setReturnReason] = useState('Damaged goods during transit');
+  const [returnNotes, setReturnNotes] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
   const [successNotice, setSuccessNotice] = useState('');
 
@@ -511,13 +514,46 @@ function B2BOrderDetailModal({ order, onClose, onUpdateStatus, isUpdating }) {
                 )}
 
                 {(status === 'DELIVERED' || status === 'RECEIVED') && (
-                  <span className="text-xs font-bold text-emerald-700 flex items-center gap-1.5 bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200">
-                    <i className="fa-solid fa-circle-check"></i>
-                    <span>
-                      {order.source_channel === 'OTHER_STORE_BRANDS'
-                        ? 'Delivery Received • Active in Catalog'
-                        : 'Stock Received & Catalog Updated'}
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs font-bold text-emerald-700 flex items-center gap-1.5 bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200">
+                      <i className="fa-solid fa-circle-check"></i>
+                      <span>
+                        {order.source_channel === 'OTHER_STORE_BRANDS'
+                          ? 'Delivery Received • Active in Catalog'
+                          : 'Stock Received & Catalog Updated'}
+                      </span>
                     </span>
+                    <button
+                      type="button"
+                      disabled={actionLoading}
+                      onClick={() => setShowReturnModal(true)}
+                      className="px-3 py-1.5 rounded-xl text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-300 transition flex items-center gap-1 cursor-pointer"
+                      title="Return this order back to the supplier / seller"
+                    >
+                      <i className="fa-solid fa-rotate-left"></i>
+                      <span>Return to Seller</span>
+                    </button>
+                  </div>
+                )}
+
+                {status === 'RETURN_REQUESTED' && (
+                  <span className="text-xs font-bold text-amber-800 bg-amber-50 px-3 py-1.5 rounded-xl border border-amber-300 flex items-center gap-1.5 animate-pulse">
+                    <i className="fa-solid fa-clock-rotate-left"></i>
+                    <span>Return Requested • Awaiting Supplier Decision</span>
+                  </span>
+                )}
+
+                {status === 'RETURNED' && (
+                  <span className="text-xs font-bold text-purple-800 bg-purple-50 px-3 py-1.5 rounded-xl border border-purple-200 flex items-center gap-1.5">
+                    <i className="fa-solid fa-rotate-left"></i>
+                    <span>Order Returned • Stock Reversed &amp; Refunded</span>
+                  </span>
+                )}
+
+                {status === 'RETURN_REJECTED' && (
+                  <span className="text-xs font-bold text-rose-800 bg-rose-50 px-3 py-1.5 rounded-xl border border-rose-200 flex items-center gap-1.5">
+                    <i className="fa-solid fa-circle-xmark"></i>
+                    <span>Return Declined: {order.rejection_reason || 'Declined by supplier'}</span>
                   </span>
                 )}
               </>
@@ -580,6 +616,38 @@ function B2BOrderDetailModal({ order, onClose, onUpdateStatus, isUpdating }) {
                     <span>Order Completed &amp; Delivered</span>
                   </span>
                 )}
+
+                {status === 'RETURN_REQUESTED' && (
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs font-bold text-amber-800 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200">
+                      Reason: {order.rejection_reason || 'Buyer requested return'}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={actionLoading}
+                      onClick={() => handleAction('RETURNED')}
+                      className="btn-primary !text-xs !py-1.5 !px-3 font-bold bg-purple-600 hover:bg-purple-700 text-white flex items-center gap-1 cursor-pointer"
+                    >
+                      <i className="fa-solid fa-check"></i>
+                      <span>Approve Return &amp; Restock</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={actionLoading}
+                      onClick={() => setShowDeclineModal(true)}
+                      className="px-3 py-1.5 rounded-xl text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition cursor-pointer"
+                    >
+                      Decline Return
+                    </button>
+                  </div>
+                )}
+
+                {status === 'RETURNED' && (
+                  <span className="text-xs font-bold text-purple-800 bg-purple-50 px-3 py-1.5 rounded-xl border border-purple-200 flex items-center gap-1.5">
+                    <i className="fa-solid fa-rotate-left"></i>
+                    <span>Return Completed • Stock Restored to Catalog</span>
+                  </span>
+                )}
               </>
             )}
 
@@ -623,6 +691,69 @@ function B2BOrderDetailModal({ order, onClose, onUpdateStatus, isUpdating }) {
                   className="px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-rose-600 hover:bg-rose-700"
                 >
                   Confirm Decline
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Return to Supplier Sub-Modal */}
+        {showReturnModal && (
+          <div className="fixed inset-0 z-60 bg-black/60 flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl p-5 max-w-md w-full space-y-4 shadow-2xl">
+              <div className="flex items-center justify-between border-b pb-3">
+                <h4 className="font-extrabold text-sm text-gray-900 flex items-center gap-2">
+                  <i className="fa-solid fa-rotate-left text-amber-600"></i>
+                  <span>Return Order to Supplier / Seller</span>
+                </h4>
+                <button type="button" onClick={() => setShowReturnModal(false)} className="text-gray-400 hover:text-gray-700 cursor-pointer text-lg font-bold">✕</button>
+              </div>
+              <p className="text-xs text-gray-500">
+                Initiate return for PO <strong className="text-gray-800">{displayId}</strong>. The supplier seller will review and approve refund and inventory reversal.
+              </p>
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Return Reason</label>
+                <select
+                  value={returnReason}
+                  onChange={(e) => setReturnReason(e.target.value)}
+                  className="w-full text-xs p-2.5 border border-gray-300 rounded-xl bg-white outline-none focus:border-amber-500 font-medium"
+                >
+                  <option value="Damaged goods during transit">Damaged goods during transit</option>
+                  <option value="Expired / Short-dated products">Expired / Short-dated products</option>
+                  <option value="Wrong products or quantity shipped">Wrong products or quantity shipped</option>
+                  <option value="Quality defect / Seal broken">Quality defect / Seal broken</option>
+                  <option value="Excess stock / Slow moving inventory">Excess stock / Slow moving inventory</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Additional Notes (Optional)</label>
+                <textarea
+                  rows={3}
+                  value={returnNotes}
+                  onChange={(e) => setReturnNotes(e.target.value)}
+                  placeholder="Provide any batch numbers or details..."
+                  className="w-full text-xs p-2.5 border border-gray-300 rounded-xl outline-none focus:border-amber-500"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2 border-t">
+                <button
+                  type="button"
+                  onClick={() => setShowReturnModal(false)}
+                  className="px-3.5 py-2 rounded-xl text-xs font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={actionLoading}
+                  onClick={async () => {
+                    const fullReason = returnNotes.trim() ? `${returnReason} - ${returnNotes.trim()}` : returnReason;
+                    await handleAction('RETURN_REQUESTED', { return_reason: fullReason });
+                    setShowReturnModal(false);
+                  }}
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 shadow-sm cursor-pointer"
+                >
+                  {actionLoading ? 'Submitting...' : 'Submit Return Request'}
                 </button>
               </div>
             </div>
@@ -1159,16 +1290,20 @@ export default function PartnerPage() {
                       <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1 ${
                         status === 'DELIVERED' || status === 'RECEIVED'
                           ? 'bg-emerald-100 text-emerald-800'
-                          : status === 'IN_TRANSIT' || status === 'DISPATCHED'
-                            ? 'bg-blue-100 text-blue-800'
-                            : status === 'PACKING'
-                              ? 'bg-purple-100 text-purple-800'
-                              : status === 'DECLINED' || status === 'CANCELLED'
-                                ? 'bg-rose-100 text-rose-800'
-                                : 'bg-amber-100 text-amber-800'
+                          : status === 'RETURNED'
+                            ? 'bg-purple-100 text-purple-800'
+                            : status === 'RETURN_REQUESTED'
+                              ? 'bg-amber-100 text-amber-800 border border-amber-300 animate-pulse'
+                              : status === 'IN_TRANSIT' || status === 'DISPATCHED'
+                                ? 'bg-blue-100 text-blue-800'
+                                : status === 'PACKING'
+                                  ? 'bg-purple-100 text-purple-800'
+                                  : status === 'DECLINED' || status === 'CANCELLED' || status === 'RETURN_REJECTED'
+                                    ? 'bg-rose-100 text-rose-800'
+                                    : 'bg-amber-100 text-amber-800'
                       }`}>
                         <span className="w-1.5 h-1.5 rounded-full bg-current"></span>
-                        <span>{status}</span>
+                        <span>{status === 'RETURN_REQUESTED' ? 'RETURN REQUESTED' : status}</span>
                       </span>
                     </td>
 

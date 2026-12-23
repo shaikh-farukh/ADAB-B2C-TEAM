@@ -654,6 +654,127 @@ class SellerRepository {
     return 'mind';
   }
 
+  async createReturn(storeId, { orderId, items, reason, refundType }) {
+    if (!storeId) {
+      const err = new Error('Unauthorized: Valid store ID is required');
+      err.statusCode = 400;
+      throw err;
+    }
+    if (!orderId) {
+      const err = new Error('Order ID is required to initiate a return');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const cleanId = orderId.toString().replace(/^#/, '');
+
+    // Resolve order and seller_orders
+    const orderLookup = await pool.query(`
+      SELECT so.id as seller_order_id, so.order_id, so.store_id, so.subtotal,
+             o.id as master_order_id, o.customer_id, o.order_number, o.grand_total, o.delivery_fee, o.status as order_status
+      FROM seller_orders so
+      JOIN orders o ON so.order_id = o.id
+      WHERE so.store_id = $1 AND (
+        so.id::text = $2 OR o.id::text = $2 OR o.order_number = $2 OR o.order_number = ('ORD-' || $2) OR o.order_number = ('#' || $2)
+      )
+      LIMIT 1
+    `, [storeId, cleanId]);
+
+    if (orderLookup.rows.length === 0) {
+      const err = new Error(`Order '${orderId}' not found for this store`);
+      err.statusCode = 404;
+      throw err;
+    }
+
+    const oData = orderLookup.rows[0];
+
+    // Fetch order items for this seller order
+    const itemsRes = await pool.query(`
+      SELECT oi.id, oi.listing_id, oi.product_name, oi.quantity, oi.unit_price, oi.total_price
+      FROM order_items oi
+      WHERE oi.seller_order_id = $1
+    `, [oData.seller_order_id]);
+
+    const orderItems = itemsRes.rows;
+    if (orderItems.length === 0) {
+      const err = new Error('No items found for this order to return');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    // Determine refund amount and return items
+    let targetItems = [];
+    let calcRefund = 0;
+
+    if (Array.isArray(items) && items.length > 0) {
+      for (const reqItem of items) {
+        const matched = orderItems.find(oi => 
+          oi.id === reqItem.order_item_id || 
+          oi.listing_id === reqItem.listing_id || 
+          (reqItem.product_name && oi.product_name && oi.product_name.toLowerCase() === reqItem.product_name.toLowerCase())
+        );
+        const qty = Number(reqItem.quantity || (matched ? matched.quantity : 1));
+        const unitPrice = Number(matched ? matched.unit_price : (reqItem.unit_price || 0));
+        const itemRefund = Number(reqItem.refund_amount || (unitPrice * qty));
+        calcRefund += itemRefund;
+        targetItems.push({
+          order_item_id: matched ? matched.id : null,
+          quantity: qty,
+          refund_amount: itemRefund,
+          item_condition: reqItem.item_condition || 'UNOPENED'
+        });
+      }
+    } else {
+      // Default: Return all items in the order
+      for (const oi of orderItems) {
+        const itemRefund = Number(oi.total_price || (oi.unit_price * oi.quantity));
+        calcRefund += itemRefund;
+        targetItems.push({
+          order_item_id: oi.id,
+          quantity: oi.quantity,
+          refund_amount: itemRefund,
+          item_condition: 'UNOPENED'
+        });
+      }
+    }
+
+    const returnReason = reason || 'Customer In-Store Return';
+
+    // Insert into returns table
+    const returnInsert = await pool.query(`
+      INSERT INTO returns (
+        id, order_id, seller_order_id, customer_id, status, reason, refund_amount, requested_at, updated_at
+      ) VALUES (
+        gen_random_uuid(), $1, $2, $3, 'PENDING', $4, $5, NOW(), NOW()
+      ) RETURNING *
+    `, [oData.master_order_id, oData.seller_order_id, oData.customer_id, returnReason, calcRefund]);
+
+    const retRecord = returnInsert.rows[0];
+
+    // Insert return_items
+    for (const ti of targetItems) {
+      await pool.query(`
+        INSERT INTO return_items (
+          id, return_id, order_item_id, quantity, refund_amount, item_condition
+        ) VALUES (
+          gen_random_uuid(), $1, $2, $3, $4, $5
+        )
+      `, [retRecord.id, ti.order_item_id, ti.quantity, ti.refund_amount, ti.item_condition]);
+    }
+
+    return {
+      success: true,
+      id: `#RET-${String(retRecord.id).slice(0, 4).toUpperCase()}`,
+      returnUuid: retRecord.id,
+      orderId: oData.order_number ? `#${String(oData.order_number).replace(/^#/, '')}` : oData.order_id,
+      status: 'pending',
+      amount: calcRefund,
+      reason: returnReason,
+      itemCount: targetItems.length,
+      requested_at: retRecord.requested_at
+    };
+  }
+
   async getReturns(storeId, filters = {}) {
     if (!storeId) {
       const err = new Error('Unauthorized: Valid store ID is required');
@@ -1388,7 +1509,13 @@ class SellerRepository {
       throw new Error('Unauthorized: You are neither the buyer nor the supplier for this B2B order.');
     }
 
-    const { delivery_method, rejection_reason, payment_status, payment_reference, auto_add_stock } = metadata || {};
+    const { delivery_method, rejection_reason, return_reason, reason, payment_status, payment_reference, auto_add_stock } = metadata || {};
+    const finalReason = rejection_reason || return_reason || reason || null;
+
+    let finalPaymentStatus = payment_status || null;
+    if (normalizedStatus === 'RETURNED' || normalizedStatus === 'RETURN_APPROVED') {
+      finalPaymentStatus = 'REFUNDED';
+    }
 
     const updateRes = await pool.query(
       `UPDATE b2b_purchase_orders
@@ -1403,8 +1530,8 @@ class SellerRepository {
       [
         normalizedStatus || null,
         delivery_method || null,
-        rejection_reason || null,
-        payment_status || null,
+        finalReason,
+        finalPaymentStatus,
         payment_reference || null,
         order.id
       ]
@@ -1412,6 +1539,8 @@ class SellerRepository {
 
     if (normalizedStatus === 'DELIVERED' || normalizedStatus === 'RECEIVED') {
       await this.fulfillDeliveredB2BOrderStock(order.id);
+    } else if (normalizedStatus === 'RETURNED' || normalizedStatus === 'RETURN_APPROVED') {
+      await this.reverseDeliveredB2BOrderStock(order.id);
     }
 
     if (order.payment_reference || order.po_number) {
@@ -1419,7 +1548,10 @@ class SellerRepository {
         : (normalizedStatus === 'IN_TRANSIT' || normalizedStatus === 'DISPATCHED') ? 'dispatched'
           : (normalizedStatus === 'PACKING' || normalizedStatus === 'PACKED') ? 'packed'
             : (normalizedStatus === 'CONFIRMED' || normalizedStatus === 'APPROVED') ? 'accepted'
-              : (normalizedStatus === 'CANCELLED' || normalizedStatus === 'DECLINED') ? 'cancelled' : null;
+              : (normalizedStatus === 'CANCELLED' || normalizedStatus === 'DECLINED') ? 'cancelled'
+                : (normalizedStatus === 'RETURN_REQUESTED') ? 'return_requested'
+                  : (normalizedStatus === 'RETURNED' || normalizedStatus === 'RETURN_APPROVED') ? 'returned'
+                    : (normalizedStatus === 'RETURN_REJECTED') ? 'delivered' : null;
       if (b2bStatus) {
         try {
           await pool.query(
@@ -1592,6 +1724,116 @@ class SellerRepository {
       return { success: true, count: fulfilledListings.length, fulfilledListings };
     } catch (err) {
       console.error('[B2B Fulfillment Error]:', err);
+      return { success: false, error: err.message };
+    }
+  }
+
+  async reverseDeliveredB2BOrderStock(orderIdentifier, externalClient = null) {
+    const client = externalClient || pool;
+    try {
+      let orderNumber = null;
+      let b2bOrderId = null;
+      let buyerStoreId = null;
+      let supplierStoreId = null;
+
+      // 1. Resolve order details from manage_b_to_b_orders
+      const b2bOrderRes = await client.query(
+        `SELECT id, order_number, shop_id FROM manage_b_to_b_orders 
+         WHERE id::text = $1 OR order_number = $1 OR order_number = REPLACE($1, 'PO-', '') 
+         LIMIT 1`,
+        [orderIdentifier.toString()]
+      );
+
+      if (b2bOrderRes.rows.length > 0) {
+        b2bOrderId = b2bOrderRes.rows[0].id;
+        orderNumber = b2bOrderRes.rows[0].order_number;
+      }
+
+      // 2. Resolve buyerStoreId and supplierStoreId from b2b_purchase_orders
+      const poRes = await client.query(
+        `SELECT id, po_number, buyer_store_id, supplier_store_id FROM b2b_purchase_orders 
+         WHERE id::text = $1 OR po_number = $1 OR payment_reference = $1 OR po_number = ('PO-' || $1) 
+         LIMIT 1`,
+        [(orderNumber || orderIdentifier).toString()]
+      );
+
+      if (poRes.rows.length > 0) {
+        buyerStoreId = poRes.rows[0].buyer_store_id;
+        supplierStoreId = poRes.rows[0].supplier_store_id;
+      }
+
+      if (!buyerStoreId) {
+        return { success: false, reason: 'STORE_NOT_FOUND' };
+      }
+
+      // 3. Fetch items for this order
+      let items = [];
+      if (b2bOrderId) {
+        const b2bItemsRes = await client.query(`
+          SELECT oi.*, p.product_name, p.brand_name, p.barcode, p.category_id, p.case_size
+          FROM manage_b_to_b_order_items oi
+          LEFT JOIN manage_manufacturer_products p ON oi.product_id = p.id
+          WHERE oi.order_id = $1
+        `, [b2bOrderId]);
+        items = b2bItemsRes.rows;
+      }
+
+      if (items.length === 0 && poRes.rows.length > 0) {
+        const poItemsRes = await client.query(`
+          SELECT pi.*, p.id as product_id, p.product_name, p.barcode, p.case_size
+          FROM b2b_purchase_items pi
+          LEFT JOIN manage_manufacturer_products p ON (p.product_name ILIKE pi.item_name OR pi.item_name ILIKE ('%' || p.product_name || '%'))
+          WHERE pi.purchase_order_id = $1
+        `, [poRes.rows[0].id]);
+        items = poItemsRes.rows;
+      }
+
+      const reversedListings = [];
+
+      for (const item of items) {
+        const productId = item.product_id;
+        const barcode = item.barcode || '';
+        const numCases = Number(item.carton_quantity || item.quantity || 1);
+        const unitsPerCase = Number(item.case_size || 1);
+        const deliveredUnits = numCases * unitsPerCase;
+        const title = item.product_name || item.item_name || '';
+
+        // Decrement stock from buyer store (cannot drop below 0)
+        const updatedBuyer = await client.query(`
+          UPDATE seller_listings
+          SET stock_qty = GREATEST(0, stock_qty - $1),
+              updated_at = NOW()
+          WHERE store_id = $2 AND (
+            (manufacturer_product_id IS NOT NULL AND manufacturer_product_id = $3)
+            OR (LOWER(TRIM(title)) = LOWER(TRIM($4)))
+            OR (barcode IS NOT NULL AND barcode = $5 AND barcode <> '')
+          )
+          RETURNING id, title, stock_qty
+        `, [deliveredUnits, buyerStoreId, productId || -1, title, barcode]);
+
+        // If supplier store is another seller store, restore supplier's stock
+        if (supplierStoreId) {
+          await client.query(`
+            UPDATE seller_listings
+            SET stock_qty = stock_qty + $1,
+                updated_at = NOW()
+            WHERE store_id = $2 AND (
+              (manufacturer_product_id IS NOT NULL AND manufacturer_product_id = $3)
+              OR (LOWER(TRIM(title)) = LOWER(TRIM($4)))
+              OR (barcode IS NOT NULL AND barcode = $5 AND barcode <> '')
+            )
+          `, [deliveredUnits, supplierStoreId, productId || -1, title, barcode]).catch(() => {});
+        }
+
+        if (updatedBuyer.rows.length > 0) {
+          reversedListings.push(updatedBuyer.rows[0]);
+        }
+      }
+
+      console.log(`[B2B Return] Reversed stock for store ${buyerStoreId}: ${reversedListings.length} products`);
+      return { success: true, count: reversedListings.length, reversedListings };
+    } catch (err) {
+      console.error('[B2B Return Error]:', err);
       return { success: false, error: err.message };
     }
   }

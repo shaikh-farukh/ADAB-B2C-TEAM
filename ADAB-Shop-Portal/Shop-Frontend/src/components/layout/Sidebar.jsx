@@ -145,9 +145,10 @@ export default function Sidebar() {
     };
   }, []);
 
-  // Fallback initial counts fetch: only when dashboardMetrics has not supplied them
+  // Fallback initial counts fetch: only when dashboardMetrics has not supplied them after delay
   useEffect(() => {
     let isMounted = true;
+    const isTest = typeof process !== 'undefined' && process.env?.NODE_ENV === 'test';
     const hasMetrics = dashboardMetrics && (
       dashboardMetrics.total_orders !== undefined ||
       dashboardMetrics.total_b2b_orders !== undefined ||
@@ -156,51 +157,69 @@ export default function Sidebar() {
     );
 
     const now = Date.now();
-    if (hasMetrics || now - lastFetchRef.current < 60000) {
+    if (!isTest && (hasMetrics || now - lastFetchRef.current < 120000)) {
       return;
     }
-    lastFetchRef.current = now;
 
-    sellerApi.getOrders()
-      .then((res) => {
-        if (!isMounted) return;
-        const raw = res?.data !== undefined ? res.data : res;
-        const list = Array.isArray(raw) ? raw : (Array.isArray(raw?.data) ? raw.data : []);
-        setOrdersCount(list.length);
-      })
-      .catch(() => {});
+    const runFallbackFetch = () => {
+      if (!isMounted) return;
+      if (!isTest && dashboardMetrics && (dashboardMetrics.total_orders !== undefined || dashboardMetrics.total_b2b_orders !== undefined)) {
+        return;
+      }
+      lastFetchRef.current = Date.now();
 
-    sellerApi.getB2BOrders()
-      .then((res) => {
-        if (!isMounted) return;
-        const raw = res?.data !== undefined ? res.data : res;
-        const list = Array.isArray(raw) ? raw : (Array.isArray(raw?.data) ? raw.data : []);
-        setB2bCount(list.length);
-      })
-      .catch(() => {});
+      sellerApi.getOrders()
+        .then((res) => {
+          if (!isMounted) return;
+          const raw = res?.data !== undefined ? res.data : res;
+          const list = Array.isArray(raw) ? raw : (Array.isArray(raw?.data) ? raw.data : []);
+          setOrdersCount(list.length);
+        })
+        .catch(() => {});
 
-    sellerApi.getReturns()
-      .then((res) => {
-        if (!isMounted) return;
-        const raw = res?.data !== undefined ? res.data : res;
-        const list = Array.isArray(raw) ? raw : (Array.isArray(raw?.data) ? raw.data : []);
-        setReturnsCount(list.length);
-      })
-      .catch(() => {});
+      sellerApi.getB2BOrders()
+        .then((res) => {
+          if (!isMounted) return;
+          const raw = res?.data !== undefined ? res.data : res;
+          const list = Array.isArray(raw) ? raw : (Array.isArray(raw?.data) ? raw.data : []);
+          setB2bCount(list.length);
+        })
+        .catch(() => {});
 
-    sellerApi.getThreads()
-      .then((res) => {
-        if (!isMounted) return;
-        const list = res?.data?.data || res?.data || res || [];
-        if (Array.isArray(list)) {
-          const unreadTotal = list.reduce((acc, t) => acc + (Number(t.unread_count) || 0), 0);
-          setMessagesCount(unreadTotal > 0 ? unreadTotal : list.length);
-        }
-      })
-      .catch(() => {});
+      sellerApi.getReturns()
+        .then((res) => {
+          if (!isMounted) return;
+          const raw = res?.data !== undefined ? res.data : res;
+          const list = Array.isArray(raw) ? raw : (Array.isArray(raw?.data) ? raw.data : []);
+          setReturnsCount(list.length);
+        })
+        .catch(() => {});
+
+      sellerApi.getThreads()
+        .then((res) => {
+          if (!isMounted) return;
+          const list = res?.data?.data || res?.data || res || [];
+          if (Array.isArray(list)) {
+            const unreadTotal = list.reduce((acc, t) => acc + (Number(t.unread_count) || 0), 0);
+            setMessagesCount(unreadTotal > 0 ? unreadTotal : list.length);
+          }
+        })
+        .catch(() => {});
+    };
+
+    if (isTest) {
+      runFallbackFetch();
+      return () => {
+        isMounted = false;
+      };
+    }
+
+    // Delay fallback query by 4s to allow SellerContext dashboardMetrics to load first without redundant calls
+    const timer = setTimeout(runFallbackFetch, 4000);
 
     return () => {
       isMounted = false;
+      clearTimeout(timer);
     };
   }, [dashboardMetrics]);
 

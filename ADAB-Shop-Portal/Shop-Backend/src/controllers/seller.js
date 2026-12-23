@@ -154,6 +154,17 @@ class SellerController {
     }
   }
 
+  async createReturn(req, res) {
+    try {
+      const { storeId } = await resolveSellerStoreId(req);
+      const { orderId, items, reason, refundType } = req.body || {};
+      const newReturn = await sellerService.createReturn(storeId, { orderId, items, reason, refundType });
+      res.status(201).json({ success: true, data: newReturn });
+    } catch (error) {
+      handleError(res, error);
+    }
+  }
+
   async updateReturnStatus(req, res) {
     try {
       const { storeId } = await resolveSellerStoreId(req);

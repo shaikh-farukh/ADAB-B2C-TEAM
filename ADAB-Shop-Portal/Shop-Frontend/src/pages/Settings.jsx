@@ -5,16 +5,22 @@ import { useTranslation } from '../context/LanguageContext';
 
 const Settings = () => {
   const { t, language, setLanguage, languages } = useTranslation();
+  const { profile: ctxProfile, store: ctxStore } = useSeller();
   const [activeTab, setActiveTab] = useState('profile');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(false);
 
-  // Form states
-  const [profileData, setProfileData] = useState(null);
-  const [storeData, setStoreData] = useState(null);
+  // Form states initialized from SellerContext to eliminate redundant GET calls
+  const [profileData, setProfileData] = useState(() => ctxProfile || null);
+  const [storeData, setStoreData] = useState(() => ctxStore || null);
   const [settingsData, setSettingsData] = useState(null);
+
+  useEffect(() => {
+    if (ctxProfile && !profileData) setProfileData(ctxProfile);
+    if (ctxStore && !storeData) setStoreData(ctxStore);
+  }, [ctxProfile, ctxStore]);
 
   useEffect(() => {
     fetchData();
@@ -24,14 +30,24 @@ const Settings = () => {
     setLoading(true);
     setError(null);
     try {
-      const [profileRes, storeRes, settingsRes] = await Promise.all([
-        sellerService.getProfile(),
-        sellerService.getStore(),
-        sellerService.getSettings()
-      ]);
-      if (profileRes.success) setProfileData(profileRes.data);
-      if (storeRes.success) setStoreData(storeRes.data);
-      if (settingsRes.success) setSettingsData(settingsRes.data);
+      const promises = [sellerService.getSettings()];
+      const needProfile = !ctxProfile;
+      const needStore = !ctxStore;
+      if (needProfile) promises.push(sellerService.getProfile());
+      if (needStore) promises.push(sellerService.getStore());
+
+      const results = await Promise.all(promises);
+      const settingsRes = results[0];
+      if (settingsRes?.success) setSettingsData(settingsRes.data);
+
+      let idx = 1;
+      if (needProfile && results[idx]?.success) {
+        setProfileData(results[idx].data);
+        idx++;
+      }
+      if (needStore && results[idx]?.success) {
+        setStoreData(results[idx].data);
+      }
     } catch (err) {
       setError("Failed to load settings data");
     } finally {

@@ -434,6 +434,45 @@ Interactive API Explorer and Reference for **ADAB Kirana Merchant Platform**.
         summary: 'List Customer Return Requests',
         security: [{ BearerAuth: [], StoreHeader: [] }],
         responses: { 200: { description: 'Returns array of return claims with item damage photos' } }
+      },
+      post: {
+        tags: ['3. Orders, Returns & Invoices'],
+        summary: 'Initiate Customer / In-Store Return',
+        description: 'Processes a customer walk-in or order return for items delivered by the store, calculating refund amount and creating return record.',
+        security: [{ BearerAuth: [], StoreHeader: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['orderId', 'reason'],
+                properties: {
+                  orderId: { type: 'string', description: 'Order ID or UUID to return' },
+                  reason: { type: 'string', description: 'Reason for return' },
+                  refundType: { type: 'string', enum: ['FULL', 'PARTIAL', 'STORE_CREDIT'], default: 'FULL' },
+                  refundAmount: { type: 'number', description: 'Custom refund amount if partial' },
+                  items: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        orderItemId: { type: 'string' },
+                        quantity: { type: 'number' },
+                        reason: { type: 'string' },
+                        itemCondition: { type: 'string', enum: ['UNOPENED', 'DAMAGED', 'DEFECTIVE'] }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          201: { description: 'Return record created and refund processed' },
+          400: { description: 'Invalid order or parameters' }
+        }
       }
     },
     '/api/v1/seller/returns/{id}/status': {

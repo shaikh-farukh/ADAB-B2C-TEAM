@@ -578,6 +578,9 @@ function ReturnDetailModal({ item, onClose, onAction, isBusy = false }) {
 export default function ReturnsPage() {
   const { t } = useTranslation();
   const { orders } = useOrders();
+  const [returnScope, setReturnScope] = useState('customer'); // 'customer' | 'b2b'
+  const [b2bReturns, setB2bReturns] = useState([]);
+  const [b2bLoading, setB2bLoading] = useState(false);
   const [statusFilter, setStatusFilter] = useState('all');
   const [reasonFilter, setReasonFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -598,6 +601,29 @@ export default function ReturnsPage() {
   const [processingIds, setProcessingIds] = useState({});
   const inFlightRef = useRef(new Set());
   const [toastMessage, setToastMessage] = useState(null);
+
+  const fetchB2bReturns = async () => {
+    try {
+      setB2bLoading(true);
+      const res = await sellerApi.getB2BOrders();
+      const raw = res?.data !== undefined ? res.data : res;
+      const list = Array.isArray(raw?.data) ? raw.data : (Array.isArray(raw) ? raw : []);
+      const returnsOnly = list.filter(o => 
+        ['RETURN_REQUESTED', 'RETURNED', 'RETURN_REJECTED'].includes(String(o.status || '').toUpperCase())
+      );
+      setB2bReturns(returnsOnly);
+    } catch (e) {
+      console.warn('Failed to fetch B2B returns:', e);
+    } finally {
+      setB2bLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (returnScope === 'b2b') {
+      fetchB2bReturns();
+    }
+  }, [returnScope]);
 
   const fetchReturns = async (showLoader = false) => {
     try {
@@ -779,11 +805,42 @@ export default function ReturnsPage() {
         </div>
         <button
           type="button"
-          onClick={() => fetchReturns(false)}
+          onClick={() => {
+            if (returnScope === 'b2b') fetchB2bReturns();
+            else fetchReturns(false);
+          }}
           className="btn-soft !text-xs flex items-center gap-1.5 cursor-pointer"
         >
           <i className="fa-solid fa-rotate-right"></i>
           <span>Sync</span>
+        </button>
+      </div>
+
+      {/* Scope Selector: Customer Returns vs B2B Wholesale Returns */}
+      <div className="flex items-center gap-2 p-1 bg-gray-100 rounded-xl w-fit border border-gray-200">
+        <button
+          type="button"
+          onClick={() => setReturnScope('customer')}
+          className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+            returnScope === 'customer'
+              ? 'bg-white text-emerald-800 shadow-xs'
+              : 'text-gray-600 hover:text-gray-900'
+          }`}
+        >
+          <i className="fa-solid fa-user-group text-xs"></i>
+          <span>Customer Returns ({returnsList.length})</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setReturnScope('b2b')}
+          className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+            returnScope === 'b2b'
+              ? 'bg-white text-orange-800 shadow-xs'
+              : 'text-gray-600 hover:text-gray-900'
+          }`}
+        >
+          <i className="fa-solid fa-truck-ramp-box text-xs"></i>
+          <span>B2B Seller Returns ({b2bReturns.length})</span>
         </button>
       </div>
       
@@ -845,7 +902,92 @@ export default function ReturnsPage() {
         </div>
       )}
 
-      <div className="card overflow-x-auto shadow-sm">
+      {returnScope === 'b2b' ? (
+        <div className="card overflow-x-auto shadow-sm">
+          <div className="p-4 border-b border-gray-100 flex items-center justify-between flex-wrap gap-2">
+            <div>
+              <span className="font-extrabold text-sm text-gray-900">Wholesale &amp; Resale Returns Between Stores</span>
+              <p className="text-xs text-gray-500">Track and manage return requests on stock ordered from or sold to other sellers</p>
+            </div>
+            <a
+              href="/partner"
+              className="btn-primary !text-xs !py-1.5 !px-3 font-bold bg-orange-600 hover:bg-orange-700 text-white flex items-center gap-1.5"
+            >
+              <i className="fa-solid fa-handshake"></i>
+              <span>Open B2B Partner Hub</span>
+            </a>
+          </div>
+          <table className="w-full text-sm text-left min-w-[600px]">
+            <thead className="bg-gray-50 text-gray-500 text-xs border-b border-gray-200">
+              <tr>
+                <th className="px-4 py-3">PO Number</th>
+                <th className="px-4 py-3">Partner Store</th>
+                <th className="px-4 py-3">Direction</th>
+                <th className="px-4 py-3">Return Reason</th>
+                <th className="px-4 py-3">Amount</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {b2bLoading ? (
+                <tr>
+                  <td colSpan="7" className="px-4 py-6 text-center text-gray-500">
+                    <i className="fa-solid fa-spinner fa-spin mr-2"></i> Loading B2B returns...
+                  </td>
+                </tr>
+              ) : b2bReturns.length === 0 ? (
+                <tr>
+                  <td colSpan="7" className="px-4 py-6 text-center text-gray-500">
+                    No active B2B return requests. To return an order to a seller, open your delivered B2B purchase orders on the Partner page.
+                  </td>
+                </tr>
+              ) : (
+                b2bReturns.map((bOrder) => {
+                  const bStatus = String(bOrder.status || '').toUpperCase();
+                  const isBought = bOrder.order_direction === 'BOUGHT';
+                  return (
+                    <tr key={bOrder.id} className="hover:bg-gray-50">
+                      <td className="px-4 py-3 font-bold text-gray-900">{bOrder.po_number || `#PO-${bOrder.id}`}</td>
+                      <td className="px-4 py-3 font-medium text-gray-800">{bOrder.partner_name || 'Partner Store'}</td>
+                      <td className="px-4 py-3">
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${isBought ? 'bg-orange-50 text-orange-800' : 'bg-emerald-50 text-emerald-800'}`}>
+                          {isBought ? 'Bought from Seller' : 'Sold to Seller'}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-xs text-gray-600 max-w-[200px] truncate" title={bOrder.rejection_reason || 'Return requested'}>
+                        {bOrder.rejection_reason || 'Return requested'}
+                      </td>
+                      <td className="px-4 py-3 font-bold text-gray-900">₹{Number(bOrder.total_amount || 0).toLocaleString('en-IN')}</td>
+                      <td className="px-4 py-3">
+                        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                          bStatus === 'RETURNED'
+                            ? 'bg-purple-100 text-purple-800'
+                            : bStatus === 'RETURN_REQUESTED'
+                              ? 'bg-amber-100 text-amber-800 border border-amber-300 animate-pulse'
+                              : 'bg-rose-100 text-rose-800'
+                        }`}>
+                          {bStatus === 'RETURN_REQUESTED' ? 'RETURN REQUESTED' : bStatus}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <a
+                          href="/partner"
+                          className="px-2.5 py-1 text-xs font-bold text-orange-700 hover:text-orange-900 bg-orange-50 hover:bg-orange-100 rounded-lg inline-flex items-center gap-1"
+                        >
+                          <span>Manage in Partner</span>
+                          <i className="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                        </a>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="card overflow-x-auto shadow-sm">
         <table className="w-full text-sm text-left min-w-[600px]">
           <thead className="bg-gray-50 text-gray-500 text-xs border-b border-gray-200">
             <tr>
@@ -981,6 +1123,7 @@ export default function ReturnsPage() {
           </tbody>
         </table>
       </div>
+    )}
 
       {selectedReturn && (
         <ReturnDetailModal

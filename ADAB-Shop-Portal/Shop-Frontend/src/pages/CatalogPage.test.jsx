@@ -63,6 +63,7 @@ function renderWithProviders(ui) {
 describe('CatalogPage Component', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
     listingService.getCategories.mockResolvedValue({ success: true, data: mockCategories });
     sellerApi.getMasterCatalog.mockResolvedValue({
       success: true,
@@ -78,36 +79,20 @@ describe('CatalogPage Component', () => {
     expect(await screen.findByText('Maggi 2-Minute Noodles 280g')).toBeInTheDocument();
     expect(screen.getByText('Amul')).toBeInTheDocument();
     expect(screen.getByText('Maggi')).toBeInTheDocument();
-    expect(screen.getByText('In Store')).toBeInTheDocument();
-    expect(screen.getByText('Add to Store')).toBeInTheDocument();
+    expect(screen.getByText('Active in Your Store POS')).toBeInTheDocument();
+    expect(screen.getAllByText('Add to Cart').length).toBeGreaterThan(0);
   });
 
-  it('opens Adopt modal and calls adoptMasterCatalogItem on confirm', async () => {
-    sellerApi.adoptMasterCatalogItem.mockResolvedValue({
-      success: true,
-      data: { adopted: true }
-    });
-
+  it('adds product carton to cart when Add to Cart button is clicked', async () => {
     renderWithProviders(<CatalogPage />);
 
-    const addButton = await screen.findByText('Add to Store');
-    fireEvent.click(addButton);
+    const addButtons = await screen.findAllByText('Add to Cart');
+    expect(addButtons.length).toBeGreaterThan(0);
+    fireEvent.click(addButtons[0]);
 
-    // Verify modal is open
-    expect(screen.getByText('1-Click Add to Store Catalog')).toBeInTheDocument();
-    expect(screen.getByText(/Your Retail Selling Price/i)).toBeInTheDocument();
-
-    const publishBtn = screen.getByText('Publish to Store');
-    fireEvent.click(publishBtn);
-
-    await waitFor(() => {
-      expect(sellerApi.adoptMasterCatalogItem).toHaveBeenCalledWith(
-        expect.objectContaining({
-          masterCatalogId: 'fmcg-1',
-          sellPrice: 275,
-          stockQty: 20
-        })
-      );
-    });
+    // Check that restock cart in localStorage is updated
+    const cart = JSON.parse(localStorage.getItem('adab_seller_restock_cart') || '[]');
+    expect(cart.length).toBe(1);
+    expect(cart[0].product_name).toBe('Amul Butter 500g');
   });
 });
