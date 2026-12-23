@@ -1918,86 +1918,124 @@ class SellerRepository {
         }
       }
 
+      const params = [buyerStoreId || null, buyerLat, buyerLng, buyerCity];
+      let filterSql = '';
+
+      const searchTerm = typeof options.q === 'string' ? options.q.trim() : '';
+      if (searchTerm) {
+        params.push(`%${searchTerm}%`);
+        const idx = params.length;
+        filterSql += `
+          AND (
+            sl.title ILIKE $${idx}
+            OR COALESCE(sl.brand_tag, '') ILIKE $${idx}
+            OR COALESCE(sl.barcode, '') ILIKE $${idx}
+            OR COALESCE(c.name, '') ILIKE $${idx}
+            OR s.store_name ILIKE $${idx}
+          )`;
+      }
+
+      const categoryFilter = typeof options.category === 'string' ? options.category.trim() : '';
+      if (categoryFilter && categoryFilter.toLowerCase() !== 'all') {
+        params.push(`%${categoryFilter}%`);
+        filterSql += ` AND COALESCE(c.name, 'General') ILIKE $${params.length}`;
+      }
+
+      const maxDistance = options.distance !== undefined && options.distance !== 'all' && !Number.isNaN(Number(options.distance))
+        ? Number(options.distance)
+        : null;
+      let outerWhereSql = '';
+      if (maxDistance !== null && maxDistance > 0) {
+        params.push(maxDistance);
+        outerWhereSql = `WHERE distance_km <= $${params.length}`;
+      }
+
       const query = `
-        SELECT 
-          sl.id,
-          sl.store_id,
-          sl.title as name,
-          sl.category_id,
-          COALESCE(c.name, 'General') as category,
-          sl.mrp,
-          sl.sell_price as price,
-          sl.unit,
-          COALESCE(sl.min_order_qty, 1) as min_order,
-          COALESCE(sl.stock_qty, 0) as stock_qty,
-          sl.barcode,
-          sl.brand_tag,
-          (
-            SELECT pi.image_url 
-            FROM product_images pi 
-            WHERE pi.product_id = sl.id 
-            ORDER BY pi.is_primary DESC, pi.display_order ASC 
-            LIMIT 1
-          ) AS image_url,
-          (
-            SELECT json_agg(pi.image_url ORDER BY pi.is_primary DESC, pi.display_order ASC)
-            FROM product_images pi
-            WHERE pi.product_id = sl.id
-          ) AS images,
-          s.store_name,
-          s.city as store_city,
-          s.phone as store_phone,
-          s.latitude as store_latitude,
-          s.longitude as store_longitude,
-          COALESCE(s.rating, 5.0) as store_rating,
-          COALESCE(s.is_online, false) as store_is_online,
-          CASE 
-            WHEN $2::numeric IS NOT NULL AND $3::numeric IS NOT NULL 
-                 AND s.latitude IS NOT NULL AND s.longitude IS NOT NULL THEN
-              ROUND(
-                CAST(
-                  6371 * acos(
-                    least(1.0, greatest(-1.0,
-                      cos(radians($2::numeric)) * cos(radians(s.latitude)) *
-                      cos(radians(s.longitude) - radians($3::numeric)) +
-                      sin(radians($2::numeric)) * sin(radians(s.latitude))
-                    ))
-                  ) AS numeric
-                ), 1
-              )
-            WHEN LOWER(s.city) = LOWER($4) THEN 3.0
-            ELSE 15.0
-          END AS distance_km,
-          COALESCE(sos.credit_config->>'enableCredit', 'true')::boolean as credit_allowed,
-          COALESCE(sos.credit_config->>'creditDays', '14') as credit_days,
-          COALESCE(sos.credit_config->>'creditLimit', '50000') as credit_limit,
-          (
-            SELECT json_agg(json_build_object(
-              'zone_name', dz.zone_name,
-              'radius_km', dz.radius_km,
-              'delivery_fee', dz.delivery_fee,
-              'estimated_minutes_min', dz.estimated_minutes_min,
-              'estimated_minutes_max', dz.estimated_minutes_max
-            ))
-            FROM delivery_zones dz
-            WHERE dz.store_id = s.id AND dz.is_active = true
-          ) AS delivery_options
-        FROM seller_listings sl
-        JOIN stores s ON sl.store_id = s.id
-        LEFT JOIN categories c ON sl.category_id = c.id
-        LEFT JOIN seller_profiles sp ON s.seller_id = sp.id
-        LEFT JOIN seller_onboarding_steps sos ON sp.user_id = sos.user_id
-        WHERE ($1::uuid IS NULL OR s.id != $1)
-          AND sl.is_active = true
-          AND sl.approval_status = 'APPROVED'
-          AND sl.product_type IN ('PACKED_ITEM', 'LOOSE_WEIGHT')
-          AND sl.product_type != 'OWN_BRAND'
-          AND COALESCE(sl.allowed_buyers, 'ALL') IN ('ALL', 'STORES_ONLY')
-        ORDER BY sl.created_at DESC
+        WITH catalog AS (
+          SELECT 
+            sl.id,
+            sl.store_id,
+            sl.title as name,
+            sl.category_id,
+            COALESCE(c.name, 'General') as category,
+            sl.mrp,
+            sl.sell_price as price,
+            sl.unit,
+            COALESCE(sl.min_order_qty, 1) as min_order,
+            COALESCE(sl.stock_qty, 0) as stock_qty,
+            sl.barcode,
+            sl.brand_tag,
+            sl.created_at,
+            (
+              SELECT pi.image_url 
+              FROM product_images pi 
+              WHERE pi.product_id = sl.id 
+              ORDER BY pi.is_primary DESC, pi.display_order ASC 
+              LIMIT 1
+            ) AS image_url,
+            (
+              SELECT json_agg(pi.image_url ORDER BY pi.is_primary DESC, pi.display_order ASC)
+              FROM product_images pi
+              WHERE pi.product_id = sl.id
+            ) AS images,
+            s.store_name,
+            s.city as store_city,
+            s.phone as store_phone,
+            s.latitude as store_latitude,
+            s.longitude as store_longitude,
+            COALESCE(s.rating, 5.0) as store_rating,
+            COALESCE(s.is_online, false) as store_is_online,
+            CASE 
+              WHEN $2::numeric IS NOT NULL AND $3::numeric IS NOT NULL 
+                   AND s.latitude IS NOT NULL AND s.longitude IS NOT NULL THEN
+                ROUND(
+                  CAST(
+                    6371 * acos(
+                      least(1.0, greatest(-1.0,
+                        cos(radians($2::numeric)) * cos(radians(s.latitude)) *
+                        cos(radians(s.longitude) - radians($3::numeric)) +
+                        sin(radians($2::numeric)) * sin(radians(s.latitude))
+                      ))
+                    ) AS numeric
+                  ), 1
+                )
+              WHEN LOWER(s.city) = LOWER($4) THEN 3.0
+              ELSE 15.0
+            END AS distance_km,
+            COALESCE(sos.credit_config->>'enableCredit', 'true')::boolean as credit_allowed,
+            COALESCE(sos.credit_config->>'creditDays', '14') as credit_days,
+            COALESCE(sos.credit_config->>'creditLimit', '50000') as credit_limit,
+            (
+              SELECT json_agg(json_build_object(
+                'zone_name', dz.zone_name,
+                'radius_km', dz.radius_km,
+                'delivery_fee', dz.delivery_fee,
+                'estimated_minutes_min', dz.estimated_minutes_min,
+                'estimated_minutes_max', dz.estimated_minutes_max
+              ))
+              FROM delivery_zones dz
+              WHERE dz.store_id = s.id AND dz.is_active = true
+            ) AS delivery_options
+          FROM seller_listings sl
+          JOIN stores s ON sl.store_id = s.id
+          LEFT JOIN categories c ON sl.category_id = c.id
+          LEFT JOIN seller_profiles sp ON s.seller_id = sp.id
+          LEFT JOIN seller_onboarding_steps sos ON sp.user_id = sos.user_id
+          WHERE ($1::uuid IS NULL OR s.id != $1)
+            AND sl.is_active = true
+            AND sl.approval_status = 'APPROVED'
+            AND sl.product_type IN ('PACKED_ITEM', 'LOOSE_WEIGHT')
+            AND sl.product_type != 'OWN_BRAND'
+            AND COALESCE(sl.allowed_buyers, 'ALL') IN ('ALL', 'STORES_ONLY')
+            ${filterSql}
+        )
+        SELECT * FROM catalog
+        ${outerWhereSql}
+        ORDER BY created_at DESC
         LIMIT 50;
       `;
 
-      const res = await pool.query(query, [buyerStoreId || null, buyerLat, buyerLng, buyerCity]);
+      const res = await pool.query(query, params);
       return res.rows;
     } catch (e) {
       console.error('getNearbyCatalog Error:', e);
@@ -3423,22 +3461,146 @@ class SellerRepository {
     }
   }
 
-  async getRecommendations() {
-    const query = `
-      SELECT p.id, COALESCE(p.name, p.title) as name, p.category, p.mrp, p.sell_price as price,
-             COALESCE(p.stock_quantity, 100) as stock,
-             '+240% searches' as badge,
-             ROUND(CAST(((p.mrp - p.sell_price) / NULLIF(p.mrp, 0)) * 100 AS numeric), 0) as profit_margin
-      FROM products p
-      ORDER BY p.created_at DESC
-      LIMIT 12
-    `;
+  async getRecommendations(storeId = null) {
+    let productsToSell = [];
+    let restockAlerts = [];
+
+    // 1. High-margin unadopted products from National FMCG Master Catalog
     try {
-      const res = await pool.query(query);
-      return res.rows;
+      const sellQuery = `
+        SELECT
+          mci.id,
+          mci.product_name AS name,
+          COALESCE(mci.brand_name, 'ADAB Brand') AS brand,
+          COALESCE(mci.category, c.name, 'General') AS category,
+          COALESCE(mci.retail_price, mci.mrp, 0) AS mrp,
+          COALESCE(mci.distributor_price, ROUND(COALESCE(mci.retail_price, mci.mrp, 0) * 0.82, 2)) AS price,
+          COALESCE(mci.case_size, 12) AS case_size,
+          COALESCE(mci.unit, 'Piece') AS unit,
+          COALESCE(mci.product_image, mci.image_url, mci.image) AS image_url,
+          ROUND(
+            ((COALESCE(mci.retail_price, mci.mrp, 0) - COALESCE(mci.distributor_price, ROUND(COALESCE(mci.retail_price, mci.mrp, 0) * 0.82, 2)))
+            / NULLIF(COALESCE(mci.retail_price, mci.mrp, 0), 0)) * 100,
+            1
+          ) AS profit_margin,
+          'master_catalog' AS source
+        FROM manage_manufacturer_products mci
+        LEFT JOIN categories c ON mci.category_id = c.id
+        WHERE mci.deleted_at IS NULL
+          AND (mci.status = 'active' OR mci.status IS NULL)
+          AND (
+            $1::uuid IS NULL OR NOT EXISTS (
+              SELECT 1 FROM seller_listings sl
+              WHERE sl.manufacturer_product_id = mci.id
+                AND sl.store_id = $1::uuid
+                AND sl.is_active = true
+            )
+          )
+        ORDER BY profit_margin DESC NULLS LAST, mci.created_at DESC
+        LIMIT 12
+      `;
+      const sellRes = await pool.query(sellQuery, [storeId || null]);
+      productsToSell = sellRes.rows.map((r) => ({
+        ...r,
+        mrp: Number(r.mrp || 0),
+        price: Number(r.price || 0),
+        case_size: Number(r.case_size || 12),
+        profit_margin: Number(r.profit_margin || 18),
+        badge: Number(r.profit_margin || 0) >= 20 ? `High Margin · ${Number(r.profit_margin)}%` : 'Popular in Nearby Stores'
+      }));
     } catch (e) {
-      return [];
+      console.error('getRecommendations productsToSell error:', e.message);
     }
+
+    // Fallback to nearby partner catalog / generic products if master catalog is empty
+    if (productsToSell.length === 0) {
+      try {
+        const fallbackQuery = `
+          SELECT sl.id, sl.title AS name, COALESCE(sl.brand_tag, 'Local Brand') AS brand,
+                 COALESCE(c.name, 'General') AS category, sl.mrp, sl.sell_price AS price,
+                 COALESCE(sl.min_order_qty, 1) AS case_size, COALESCE(sl.unit, 'unit') AS unit,
+                 NULL AS image_url,
+                 ROUND(CAST(((sl.mrp - sl.sell_price) / NULLIF(sl.mrp, 0)) * 100 AS numeric), 0) AS profit_margin,
+                 'nearby_store' AS source,
+                 'Trending Locally' AS badge
+          FROM seller_listings sl
+          LEFT JOIN categories c ON sl.category_id = c.id
+          WHERE sl.is_active = true
+            AND sl.approval_status = 'APPROVED'
+            AND ($1::uuid IS NULL OR sl.store_id != $1::uuid)
+          ORDER BY sl.created_at DESC
+          LIMIT 12
+        `;
+        const fbRes = await pool.query(fallbackQuery, [storeId || null]);
+        productsToSell = fbRes.rows;
+      } catch (e) {
+        productsToSell = [];
+      }
+    }
+
+    // 2. Store's low-stock / out-of-stock active listings needing restock
+    if (storeId) {
+      try {
+        const restockQuery = `
+          SELECT
+            sl.id,
+            sl.title AS name,
+            COALESCE(sl.brand_tag, '') AS brand,
+            COALESCE(c.name, 'General') AS category,
+            COALESCE(sl.unit, 'unit') AS unit,
+            COALESCE(sl.stock_qty, 0) AS stock_qty,
+            COALESCE(sl.mrp, 0) AS mrp,
+            COALESCE(sl.sell_price, 0) AS sell_price,
+            COALESCE(sl.wholesale_price, ROUND(COALESCE(sl.sell_price, 0) * 0.85, 2)) AS price,
+            sl.manufacturer_product_id,
+            (
+              SELECT pi.image_url
+              FROM product_images pi
+              WHERE pi.product_id = sl.id
+              ORDER BY pi.is_primary DESC, pi.display_order ASC
+              LIMIT 1
+            ) AS image_url,
+            GREATEST(10, 25 - COALESCE(sl.stock_qty, 0)) AS recommended_qty,
+            CASE
+              WHEN COALESCE(sl.stock_qty, 0) <= 0 THEN 'CRITICAL'
+              WHEN COALESCE(sl.stock_qty, 0) <= 5 THEN 'HIGH'
+              ELSE 'MEDIUM'
+            END AS urgency
+          FROM seller_listings sl
+          LEFT JOIN categories c ON sl.category_id = c.id
+          WHERE sl.store_id = $1::uuid
+            AND sl.is_active = true
+            AND COALESCE(sl.stock_qty, 0) <= 15
+          ORDER BY COALESCE(sl.stock_qty, 0) ASC, sl.updated_at DESC
+          LIMIT 20
+        `;
+        const restockRes = await pool.query(restockQuery, [storeId]);
+        restockAlerts = restockRes.rows.map((r) => {
+          const qty = Number(r.stock_qty || 0);
+          return {
+            ...r,
+            stock_qty: qty,
+            mrp: Number(r.mrp || 0),
+            sell_price: Number(r.sell_price || 0),
+            price: Number(r.price || 0),
+            recommended_qty: Number(r.recommended_qty || 20),
+            badge: qty <= 0 ? 'Out of Stock' : qty <= 5 ? `Critical · ${qty} left` : `Low Stock · ${qty} left`
+          };
+        });
+      } catch (e) {
+        console.error('getRecommendations restockAlerts error:', e.message);
+      }
+    }
+
+    return {
+      productsToSell,
+      restockAlerts,
+      summary: {
+        sellIdeasCount: productsToSell.length,
+        restockAlertsCount: restockAlerts.length,
+        criticalCount: restockAlerts.filter((r) => r.stock_qty <= 0).length
+      }
+    };
   }
 
   async getThreads(userId) {

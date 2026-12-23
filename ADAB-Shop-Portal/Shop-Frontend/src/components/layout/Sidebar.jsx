@@ -493,9 +493,6 @@ export default function Sidebar() {
           <i className="fa-solid fa-comments w-4 text-indigo-600"></i> <span data-i18n="navMessages">{t('navMessages', 'Store Messages')}</span>
           <span id="navMessagesBadge" className="ml-auto bg-indigo-100 text-indigo-800 text-[10px] font-bold px-1.5 py-0.5 rounded-full">{messagesCount}</span>
         </NavLink>
-        <NavLink to="/recommendations" className={navClass}>
-          <i className="fa-solid fa-wand-magic-sparkles w-4 text-purple-600"></i> <span data-i18n="navRecommend">{t('navRecommend', 'AI Insights')}</span>
-        </NavLink>
         <NavLink to="/reports" className={navClass}>
           <i className="fa-solid fa-chart-line w-4 text-teal-600"></i> <span data-i18n="navReports">{t('navReports', 'Sales Reports')}</span>
         </NavLink>

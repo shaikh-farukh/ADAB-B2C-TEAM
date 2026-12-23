@@ -454,7 +454,15 @@ class SellerController {
 
   async getRecommendations(req, res) {
     try {
-      const recommendations = await sellerService.getRecommendations();
+      let storeId = null;
+      try {
+        const resolved = await resolveSellerStoreId(req);
+        storeId = resolved.storeId;
+      } catch (_) {
+        const ctx = getAuthenticatedSellerContext(req);
+        storeId = ctx?.storeId || null;
+      }
+      const recommendations = await sellerService.getRecommendations(storeId);
       res.json({ success: true, data: recommendations });
     } catch (error) {
       handleError(res, error);

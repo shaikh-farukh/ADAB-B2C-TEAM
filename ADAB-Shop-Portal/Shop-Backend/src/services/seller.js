@@ -167,8 +167,8 @@ class SellerService {
 
 
 
-  async getRecommendations() {
-    return await sellerRepository.getRecommendations();
+  async getRecommendations(storeId) {
+    return await sellerRepository.getRecommendations(storeId);
   }
 
   async getThreads(userId) {

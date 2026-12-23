@@ -24,6 +24,9 @@
     color: #1F2937;
     overflow-x: hidden;
   }
+  #mainContentArea {
+    scrollbar-gutter: stable;
+  }
   input, button, select, textarea {
     outline: none;
   }
