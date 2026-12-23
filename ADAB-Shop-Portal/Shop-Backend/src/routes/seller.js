@@ -51,6 +51,7 @@ router.get('/b2b-orders', sellerController.getB2BOrders);
 router.patch('/b2b-orders/:id/status', idempotencyMiddleware, (req, res) => sellerController.updateB2BOrderStatus(req, res));
 router.get('/points', sellerController.getPoints);
 router.get('/analytics', sellerController.getAnalytics);
+router.get('/analytics/gstr', sellerController.getGstrReport);
 router.get('/nearby-catalog', sellerController.getNearbyCatalog);
 router.get('/nearby-stores', sellerController.getNearbyStores);
 router.get('/credit-balance', sellerController.getBuyerCreditInfo);

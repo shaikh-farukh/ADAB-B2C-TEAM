@@ -97,6 +97,11 @@ class SellerService {
     return await sellerRepository.getAnalytics(storeId);
   }
 
+  async getGstrReport(storeId, options = {}) {
+    if (!storeId) throw new Error('Store ID is required');
+    return await sellerRepository.getGstrReport(storeId, options);
+  }
+
   async getNearbyCatalog(storeId, options) {
     return await sellerRepository.getNearbyCatalog(storeId, options);
   }

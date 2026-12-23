@@ -2114,6 +2114,90 @@ class SellerRepository {
     }
   }
 
+  async getGstrReport(storeId, options = {}) {
+    const { buildGstrReport } = require('../utils/gstClassifier');
+    const period = String(options?.period || 'LAST_30_DAYS').toUpperCase();
+
+    const periodPredicates = {
+      THIS_MONTH: `created_at >= DATE_TRUNC('month', CURRENT_DATE)`,
+      LAST_MONTH: `created_at >= DATE_TRUNC('month', CURRENT_DATE - INTERVAL '1 month') AND created_at < DATE_TRUNC('month', CURRENT_DATE)`,
+      ALL: `TRUE`,
+      LAST_30_DAYS: `created_at >= NOW() - INTERVAL '30 days'`,
+    };
+    const safePeriod = periodPredicates[period] ? period : 'LAST_30_DAYS';
+    const soTimeFilter = periodPredicates[safePeriod].replace(/created_at/g, 'so.created_at');
+    const bpoTimeFilter = periodPredicates[safePeriod].replace(/created_at/g, 'bpo.created_at');
+
+    const rawLines = [];
+
+    try {
+      const appAndPosRes = await pool.query(
+        `SELECT
+          COALESCE(inv.invoice_number, o.order_number, 'ORD-' || SUBSTRING(so.id::text, 1, 8)) AS invoice_number,
+          so.created_at AS order_date,
+          CASE WHEN UPPER(COALESCE(o.delivery_mode, '')) = 'STORE_PICKUP' THEN 'POS_WALKIN' ELSE 'CUSTOMER_APP' END AS channel,
+          oi.product_name AS item_name,
+          oi.quantity,
+          oi.unit_price,
+          oi.total_price,
+          sl.attributes AS listing_attributes,
+          c.name AS category_name,
+          mmp.gst_rate AS mfg_gst_rate,
+          mmp.hsn_code AS mfg_hsn_code,
+          mmp.category AS mfg_category
+        FROM order_items oi
+        JOIN seller_orders so ON oi.seller_order_id = so.id
+        JOIN orders o ON so.parent_order_id = o.id
+        LEFT JOIN invoices inv ON inv.seller_order_id = so.id
+        LEFT JOIN seller_listings sl ON oi.listing_id = sl.id
+        LEFT JOIN categories c ON sl.category_id = c.id
+        LEFT JOIN manage_manufacturer_products mmp ON sl.manufacturer_product_id = mmp.id
+        WHERE so.store_id = $1::uuid
+          AND UPPER(COALESCE(so.status, '')) NOT IN ('CANCELLED', 'DECLINED', 'REJECTED')
+          AND UPPER(COALESCE(o.order_status, '')) NOT IN ('CANCELLED', 'DECLINED', 'REJECTED')
+          AND ${soTimeFilter}
+        ORDER BY so.created_at DESC, oi.product_name ASC`,
+        [storeId]
+      );
+      rawLines.push(...appAndPosRes.rows);
+    } catch (e) {
+      console.error('getGstrReport customer/POS query error:', e.message);
+    }
+
+    try {
+      const b2bRes = await pool.query(
+        `SELECT
+          bpo.po_number AS invoice_number,
+          bpo.created_at AS order_date,
+          'B2B_OUTBOUND' AS channel,
+          COALESCE(bpi.item_name, sl.title, 'Wholesale Item') AS item_name,
+          bpi.quantity,
+          bpi.unit_price,
+          bpi.total_price,
+          sl.attributes AS listing_attributes,
+          COALESCE(c.name, bpi.category_name) AS category_name,
+          mmp.gst_rate AS mfg_gst_rate,
+          mmp.hsn_code AS mfg_hsn_code,
+          mmp.category AS mfg_category
+        FROM b2b_purchase_items bpi
+        JOIN b2b_purchase_orders bpo ON bpi.purchase_order_id = bpo.id
+        LEFT JOIN seller_listings sl ON bpi.listing_id = sl.id
+        LEFT JOIN categories c ON sl.category_id = c.id
+        LEFT JOIN manage_manufacturer_products mmp ON sl.manufacturer_product_id = mmp.id
+        WHERE bpo.supplier_store_id = $1::uuid
+          AND UPPER(COALESCE(bpo.status, '')) NOT IN ('CANCELLED', 'DECLINED', 'REJECTED', 'RETURNED')
+          AND ${bpoTimeFilter}
+        ORDER BY bpo.created_at DESC, bpi.item_name ASC`,
+        [storeId]
+      );
+      rawLines.push(...b2bRes.rows);
+    } catch (e) {
+      console.error('getGstrReport B2B outbound query error:', e.message);
+    }
+
+    return buildGstrReport(rawLines, safePeriod);
+  }
+
   async getNearbyCatalog(buyerStoreId, options = {}) {
     try {
       let buyerLat = null;

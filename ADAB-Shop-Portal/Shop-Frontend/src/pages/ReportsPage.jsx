@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { sellerApi } from '../api/sellerApi';
 import listingService from '../services/listingService';
 import { useTranslation } from '../context/LanguageContext';
@@ -14,19 +14,38 @@ import {
   Bar
 } from 'recharts';
 
+const escapeCsvCell = (value) => {
+  const str = String(value ?? '');
+  const neutralized = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+  return `"${neutralized.replace(/"/g, '""')}"`;
+};
+
+const downloadCsvReport = (content, filePrefix) => {
+  const filename = `${filePrefix}_${Date.now()}.csv`;
+  const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.setAttribute('download', filename);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+};
+
 export default function ReportsPage() {
   const { t } = useTranslation();
   const [stats, setStats] = useState({ total_orders: 0, total_revenue: 0, avg_order_value: 0 });
   const [chartData, setChartData] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [exportingGstr, setExportingGstr] = useState(false);
   const [activeTab, setActiveTab] = useState('revenue'); // 'revenue' | 'orders'
 
   useEffect(() => {
-    async function loadAnalytics() {
-      try {
-        setLoading(true);
-        const res = await sellerApi.getAnalytics();
-        // Axios interceptor unwraps to { success: true, data: { chartData: [...], summary: { total_orders, total_revenue } } }
+    let active = true;
+    sellerApi.getAnalytics()
+      .then((res) => {
+        if (!active) return;
         const payload = res?.data !== undefined ? res.data : res;
         const summary = payload?.summary || (payload?.total_orders !== undefined ? payload : {});
         const chart = Array.isArray(payload?.chartData) ? payload.chartData : [];
@@ -41,13 +60,14 @@ export default function ReportsPage() {
           avg_order_value: aov
         });
         setChartData(chart);
-      } catch (e) {
+      })
+      .catch((e) => {
         console.error('Failed to load sales analytics:', e);
-      } finally {
-        setLoading(false);
-      }
-    }
-    loadAnalytics();
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
   }, []);
 
   // Export 1: Sales Report CSV
@@ -61,25 +81,113 @@ export default function ReportsPage() {
       const rev = Number(d.revenue || 0);
       const ords = Number(d.orders || 0);
       const ticket = ords > 0 ? (rev / ords).toFixed(2) : '0.00';
-      return [d.name, ords, rev.toFixed(2), ticket];
+      return [escapeCsvCell(d.name), ords, rev.toFixed(2), ticket];
     });
 
     const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-    downloadFile(csvContent, `sales_report_${Date.now()}.csv`, 'text/csv');
+    downloadCsvReport(csvContent, 'sales_report');
   };
 
-  // Export 2: GSTR Compliance Summary CSV
-  const handleExportGSTR = () => {
-    const totalRev = Number(stats.total_revenue || 0);
-    const taxable = Number((totalRev / 1.05).toFixed(2));
-    const cgst = Number(((totalRev - taxable) / 2).toFixed(2));
-    const sgst = cgst;
+  // Export 2: Item-Level GSTR-1 Tax CSV (from live backend order items & HSN/GST slabs)
+  const handleExportGSTR = async () => {
+    if (exportingGstr) return;
+    setExportingGstr(true);
+    try {
+      const res = await sellerApi.getGstrReport({ period: 'LAST_30_DAYS' });
+      const payload = res?.data?.data || res?.data || res || {};
+      const items = Array.isArray(payload.items) ? payload.items : [];
+      const slabs = Array.isArray(payload.slabs) ? payload.slabs : [];
+      const summary = payload.summary || {};
 
-    const headers = ['Financial Period', 'Taxable Sales (INR)', 'CGST 2.5% (INR)', 'SGST 2.5% (INR)', 'Gross Invoice Value (INR)'];
-    const row = ['Last 30 Days', taxable, cgst, sgst, totalRev.toFixed(2)];
+      if (items.length === 0) {
+        alert('No non-cancelled taxable sales items found for this period.');
+        return;
+      }
 
-    const csvContent = [headers.join(','), row.join(',')].join('\n');
-    downloadFile(csvContent, `gstr_summary_${Date.now()}.csv`, 'text/csv');
+      const itemHeaders = [
+        'Invoice / Order No',
+        'Order Date',
+        'Channel',
+        'Item Name',
+        'HSN/SAC Code',
+        'Category',
+        'Qty',
+        'Unit Price (INR)',
+        'Taxable Value (INR)',
+        'GST Slab (%)',
+        'CGST Rate (%)',
+        'CGST Amount (INR)',
+        'SGST Rate (%)',
+        'SGST Amount (INR)',
+        'Total GST (INR)',
+        'Gross Value (INR)',
+      ];
+
+      const itemRows = items.map((it) => [
+        escapeCsvCell(it.invoice_number),
+        escapeCsvCell(it.order_date ? new Date(it.order_date).toISOString().slice(0, 10) : ''),
+        escapeCsvCell(it.channel),
+        escapeCsvCell(it.item_name),
+        escapeCsvCell(it.hsn_code),
+        escapeCsvCell(it.category_name),
+        Number(it.quantity || 0),
+        Number(it.unit_price || 0).toFixed(2),
+        Number(it.taxable_value || 0).toFixed(2),
+        Number(it.gst_rate || 0),
+        Number(it.cgst_rate || 0),
+        Number(it.cgst_amount || 0).toFixed(2),
+        Number(it.sgst_rate || 0),
+        Number(it.sgst_amount || 0).toFixed(2),
+        Number(it.total_tax || 0).toFixed(2),
+        Number(it.gross_amount || 0).toFixed(2),
+      ]);
+
+      const slabHeaders = [
+        'GST Slab Summary (%)',
+        'Line Items',
+        'Taxable Turnover (INR)',
+        'Total CGST (INR)',
+        'Total SGST (INR)',
+        'Total GST (INR)',
+        'Gross Value (INR)',
+      ];
+
+      const slabRows = slabs.map((slab) => [
+        `${Number(slab.rate || 0)}%`,
+        Number(slab.item_count || 0),
+        Number(slab.taxable_value || 0).toFixed(2),
+        Number(slab.cgst_amount || 0).toFixed(2),
+        Number(slab.sgst_amount || 0).toFixed(2),
+        Number(slab.total_tax || 0).toFixed(2),
+        Number(slab.gross_amount || 0).toFixed(2),
+      ]);
+
+      const grandTotalRow = [
+        'TOTAL',
+        Number(summary.total_items || items.length),
+        Number(summary.taxable_value || 0).toFixed(2),
+        Number(summary.cgst_amount || 0).toFixed(2),
+        Number(summary.sgst_amount || 0).toFixed(2),
+        Number(summary.total_tax || 0).toFixed(2),
+        Number(summary.gross_amount || 0).toFixed(2),
+      ];
+
+      const csvContent = [
+        itemHeaders.map(escapeCsvCell).join(','),
+        ...itemRows.map((r) => r.join(',')),
+        '',
+        slabHeaders.map(escapeCsvCell).join(','),
+        ...slabRows.map((r) => r.map(escapeCsvCell).join(',')),
+        grandTotalRow.map(escapeCsvCell).join(','),
+      ].join('\n');
+
+      downloadCsvReport(csvContent, 'gstr_item_report');
+    } catch (err) {
+      console.error('GSTR export error:', err);
+      alert('Failed to generate GSTR tax report.');
+    } finally {
+      setExportingGstr(false);
+    }
   };
 
   // Export 3: Inventory Ledger CSV
@@ -89,30 +197,18 @@ export default function ReportsPage() {
       const items = res.data || [];
       const headers = ['Item SKU/ID', 'Product Title', 'Selling Price (INR)', 'Current Stock Qty', 'Active Status'];
       const rows = items.map(p => [
-        `"${p.id}"`,
-        `"${p.title.replace(/"/g, '""')}"`,
+        escapeCsvCell(p.id),
+        escapeCsvCell(p.title),
         Number(p.sell_price || 0).toFixed(2),
         p.stock_qty || 0,
         p.is_active ? 'ACTIVE' : 'INACTIVE'
       ]);
       const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-      downloadFile(csvContent, `inventory_report_${Date.now()}.csv`, 'text/csv');
+      downloadCsvReport(csvContent, 'inventory_report');
     } catch (err) {
       console.error('Inventory export error:', err);
       alert('Failed to export inventory ledger.');
     }
-  };
-
-  const downloadFile = (content, filename, type) => {
-    const blob = new Blob([content], { type: `${type};charset=utf-8;` });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', filename);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
   };
 
   return (
@@ -305,11 +401,12 @@ export default function ReportsPage() {
 
           <button 
             type="button"
-            onClick={handleExportGSTR} 
-            className="btn-soft !text-xs !py-2.5 flex items-center justify-center gap-2 cursor-pointer hover:!bg-emerald-50 hover:!text-emerald-700"
+            onClick={handleExportGSTR}
+            disabled={exportingGstr}
+            className="btn-soft !text-xs !py-2.5 flex items-center justify-center gap-2 cursor-pointer hover:!bg-emerald-50 hover:!text-emerald-700 disabled:opacity-50"
           >
-            <i className="fa-solid fa-file-invoice text-emerald-600 text-sm"></i>
-            <span>GSTR Summary</span>
+            <i className={`fa-solid ${exportingGstr ? 'fa-spinner fa-spin' : 'fa-file-invoice'} text-emerald-600 text-sm`}></i>
+            <span>{exportingGstr ? 'Generating GSTR...' : 'GSTR Summary'}</span>
           </button>
 
           <button 

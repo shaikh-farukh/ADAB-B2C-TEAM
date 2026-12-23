@@ -66,6 +66,7 @@ export const sellerApi = {
 
   // Analytics
   getAnalytics: () => apiClient.get('/analytics'),
+  getGstrReport: (params) => apiClient.get('/analytics/gstr', { params }),
 
   // Dynamic Catalog, Recommendations, Messages
   getNearbyCatalog: (params) => apiClient.get('/nearby-catalog', { params }),

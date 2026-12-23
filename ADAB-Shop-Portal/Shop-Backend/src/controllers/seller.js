@@ -238,6 +238,18 @@ class SellerController {
     }
   }
 
+  async getGstrReport(req, res) {
+    try {
+      const { storeId } = getAuthenticatedSellerContext(req);
+      if (!storeId) return res.status(401).json({ success: false, error: 'Missing store context' });
+      const period = String(req.query?.period || 'LAST_30_DAYS').toUpperCase();
+      const report = await sellerService.getGstrReport(storeId, { period });
+      res.json({ success: true, data: report });
+    } catch (error) {
+      handleError(res, error);
+    }
+  }
+
   async getNearbyCatalog(req, res) {
     try {
       const { storeId, userId } = getAuthenticatedSellerContext(req);
