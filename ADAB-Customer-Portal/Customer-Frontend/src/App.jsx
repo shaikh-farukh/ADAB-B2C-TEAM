@@ -420,10 +420,10 @@ export default function App() {
         typeof res?.data?.unread_count === 'number'
           ? res.data.unread_count
           : typeof res?.unread_count === 'number'
-            ? res.unread_count
-            : typeof res?.data === 'number'
-              ? res.data
-              : 0;
+          ? res.unread_count
+          : typeof res?.data === 'number'
+          ? res.data
+          : 0;
       setUnreadNotifications(count);
     } catch (err) {
       console.warn('Could not fetch unread notifications count:', err.message);
@@ -529,7 +529,7 @@ export default function App() {
     return () => {
       if (ordersTimer) clearTimeout(ordersTimer);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser?.id]);
 
   // Live polling for unread notifications every 60 seconds when authenticated
@@ -540,7 +540,7 @@ export default function App() {
       refreshNotifications();
     }, 60000);
     return () => clearInterval(interval);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser?.id]);
 
   useEffect(() => {
@@ -576,7 +576,7 @@ export default function App() {
       }
     };
     loadInitialAddress();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Automatically refresh orders whenever user navigates to orders, orderhistory, or track
@@ -584,7 +584,7 @@ export default function App() {
     if (activeTab === 'orders' || activeTab === 'orderhistory' || activeTab === 'track') {
       refreshOrders();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab]);
 
   // Fetch complete order details whenever tracking tab is active
@@ -596,7 +596,7 @@ export default function App() {
         })
         .catch((e) => console.warn('Could not fetch active order items:', e));
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, activeOrder?.id]);
 
   const handleSelectAddress = (addr) => {
@@ -1016,10 +1016,11 @@ export default function App() {
         return (
           <div
             id="subHeader"
-            className={`subpage-header ${isCompactSubHeader
+            className={`subpage-header ${
+              isCompactSubHeader
                 ? '!py-1.5 !px-3 sm:!px-6 !min-h-[38px] !max-h-[40px] border-b border-slate-200/80 bg-white/95'
                 : ''
-              }`}
+            }`}
           >
             <button
               type="button"
@@ -1030,60 +1031,61 @@ export default function App() {
               <Icon name={`fa-solid fa-arrow-left ${isCompactSubHeader ? 'text-sm' : 'text-base'}`} />
             </button>
             <h1 id="subHeaderTitle" className={`font-extrabold flex-1 min-w-0 truncate capitalize ${isCompactSubHeader ? 'text-xs sm:text-sm text-slate-800' : 'text-base'}`}>
-              {activeTab === 'login' || activeTab === 'signup' || activeTab === 'register'
-                ? (activeTab === 'signup' || activeTab === 'register' || authMode === 'register' ? 'Create Account' : 'Login / Register')
-                : activeTab === 'cart'
-                  ? 'Your Cart'
-                  : activeTab === 'checkout'
-                    ? 'Checkout'
-                    : activeTab === 'orders'
-                      ? 'Your Orders'
-                      : activeTab === 'orderhistory'
-                        ? 'Order History'
-                        : activeTab === 'track'
-                          ? 'Track Delivery'
-                          : activeTab === 'offers'
-                            ? 'Deals & Offers'
-                            : activeTab === 'stores' || activeTab === 'shops'
-                              ? 'Local Verified Shops'
-                              : activeTab === 'browse'
-                                ? 'Browse Products'
-                                : activeTab === 'brands'
-                                  ? 'All Brands'
-                                  : activeTab.startsWith('brands/')
-                                    ? 'Brand Store'
-                                    : activeTab === 'categories'
-                                      ? 'Shop by Category'
-                                      : activeTab === 'notifications'
-                                        ? 'Notifications'
-                                        : activeTab === 'returns'
-                                          ? 'Returns & Refunds'
-                                          : activeTab === 'reviews'
-                                            ? 'My Reviews'
-                                            : activeTab === 'help' || activeTab === 'messages' || activeTab === 'support'
-                                              ? 'Help & Support'
-                                              : activeTab === 'points' || activeTab === 'rewards'
-                                                ? 'Reward Points'
-                                                : activeTab === 'account'
-                                                  ? 'My Account'
-                                                  : activeTab.startsWith('product/')
-                                                    ? 'Product Details'
-                                                    : activeTab}
-            </h1>
+            {activeTab === 'login' || activeTab === 'signup' || activeTab === 'register'
+              ? (activeTab === 'signup' || activeTab === 'register' || authMode === 'register' ? 'Create Account' : 'Login / Register')
+              : activeTab === 'cart'
+              ? 'Your Cart'
+              : activeTab === 'checkout'
+              ? 'Checkout'
+              : activeTab === 'orders'
+              ? 'Your Orders'
+              : activeTab === 'orderhistory'
+              ? 'Order History'
+              : activeTab === 'track'
+              ? 'Track Delivery'
+              : activeTab === 'offers'
+              ? 'Deals & Offers'
+              : activeTab === 'stores' || activeTab === 'shops'
+              ? 'Local Verified Shops'
+              : activeTab === 'browse'
+              ? 'Browse Products'
+              : activeTab === 'brands'
+              ? 'All Brands'
+              : activeTab.startsWith('brands/')
+              ? 'Brand Store'
+              : activeTab === 'categories'
+              ? 'Shop by Category'
+              : activeTab === 'notifications'
+              ? 'Notifications'
+              : activeTab === 'returns'
+              ? 'Returns & Refunds'
+              : activeTab === 'reviews'
+              ? 'My Reviews'
+              : activeTab === 'help' || activeTab === 'messages' || activeTab === 'support'
+              ? 'Help & Support'
+              : activeTab === 'points' || activeTab === 'rewards'
+              ? 'Reward Points'
+              : activeTab === 'account'
+              ? 'My Account'
+              : activeTab.startsWith('product/')
+              ? 'Product Details'
+              : activeTab}
+          </h1>
           </div>
         );
       })()}
 
       {/* Main Dynamic Content Area */}
       <main
-        className={`page flex-1 w-full max-w-full ${activeTab === 'browse'
+        className={`page flex-1 w-full max-w-full ${
+          activeTab === 'browse'
             ? `px-3 sm:px-4 min-[900px]:px-5 xl:px-8 pt-2 sm:pt-3 ${hasFloatingCartBar ? 'pb-36 min-[900px]:pb-6' : 'pb-24 min-[900px]:pb-6'}`
             : activeTab === 'cart' || activeTab === 'checkout' || activeTab === 'order-success' || activeTab === 'ordersuccess' || activeTab === 'track' || activeTab === 'points' || activeTab === 'rewards'
-              ? 'px-3 sm:px-5 min-[900px]:px-6 xl:px-8 pt-3 pb-24 min-[900px]:pb-8'
-              : activeTab.startsWith('product/')
-                ? `px-3 sm:px-5 min-[900px]:px-6 xl:px-8 pt-4 ${hasFloatingCartBar ? 'pb-44 min-[900px]:pb-8' : 'pb-36 min-[900px]:pb-8'}`
-                : `px-3 sm:px-5 min-[900px]:px-6 xl:px-8 pt-4 ${hasFloatingCartBar ? 'pb-36 min-[900px]:pb-8' : 'pb-24 min-[900px]:pb-8'}`
-          }`}
+            ? 'px-3 sm:px-5 min-[900px]:px-6 xl:px-8 pt-3 pb-24 min-[900px]:pb-8'
+            : activeTab.startsWith('product/')
+            ? `px-3 sm:px-5 min-[900px]:px-6 xl:px-8 pt-4 ${hasFloatingCartBar ? 'pb-44 min-[900px]:pb-8' : 'pb-36 min-[900px]:pb-8'}`
+            : `px-3 sm:px-5 min-[900px]:px-6 xl:px-8 pt-4 ${hasFloatingCartBar ? 'pb-36 min-[900px]:pb-8' : 'pb-24 min-[900px]:pb-8'}`
+        }`}
       >
         {/* Home Screen (Catalog, Deals, Stores, Trending by Mahi) */}
         {(activeTab === 'home' || isAuthPage) && (
@@ -1724,7 +1726,7 @@ export default function App() {
         }}
       />
 
-      {/* Global Delivery Address Selector Modal */}
+        {/* Global Delivery Address Selector Modal */}
       <AddressModal
         isOpen={isAddressModalOpen}
         onClose={() => setIsAddressModalOpen(false)}

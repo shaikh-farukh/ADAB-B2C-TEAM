@@ -170,7 +170,7 @@ export default function ProductDetailPage({ onAddToCart, onToggleWishlist, wishl
 
     const isAuthenticated = Boolean(
       typeof localStorage !== 'undefined' &&
-      (localStorage.getItem('adab_user') || localStorage.getItem('adab_auth_token'))
+        (localStorage.getItem('adab_user') || localStorage.getItem('adab_auth_token'))
     );
 
     try {
@@ -186,7 +186,7 @@ export default function ProductDetailPage({ onAddToCart, onToggleWishlist, wishl
 
       // Record recently viewed product once when authenticated
       if (isAuthenticated) {
-        api.post('/customers/me/recently-viewed', { productId }).catch(() => { });
+        api.post('/customers/me/recently-viewed', { productId }).catch(() => {});
       }
 
       const [productRes, sellersRes, relatedRes, freqRes, recentRes] = await fetchPromise;
@@ -475,10 +475,11 @@ export default function ProductDetailPage({ onAddToCart, onToggleWishlist, wishl
                     type="button"
                     onClick={() => setSelectedImage(idx)}
                     aria-label={`View image ${idx + 1}`}
-                    className={`w-16 h-16 rounded-2xl overflow-hidden border-2 shrink-0 transition-all p-1 bg-white cursor-pointer flex items-center justify-center ${selectedImage === idx
+                    className={`w-16 h-16 rounded-2xl overflow-hidden border-2 shrink-0 transition-all p-1 bg-white cursor-pointer flex items-center justify-center ${
+                      selectedImage === idx
                         ? 'border-brand-700 ring-2 ring-brand-700/15'
                         : 'border-slate-200 hover:border-slate-400 opacity-80 hover:opacity-100'
-                      }`}
+                    }`}
                   >
                     {thumbBroken ? (
                       <ProductPlaceholder label={product.name} compact className="w-full h-full rounded-xl" />
@@ -509,8 +510,9 @@ export default function ProductDetailPage({ onAddToCart, onToggleWishlist, wishl
                   `/browse?store_id=${encodeURIComponent(product.store_id)}&storeName=${encodeURIComponent(sellerDisplayName)}`
                 )
               }
-              className={`inline-flex items-center gap-1.5 px-3 py-1 bg-brand-50 text-brand-700 text-xs font-bold rounded-full border border-brand-200/80 ${product.store_id ? 'hover:bg-brand-100 cursor-pointer' : 'cursor-default'
-                }`}
+              className={`inline-flex items-center gap-1.5 px-3 py-1 bg-brand-50 text-brand-700 text-xs font-bold rounded-full border border-brand-200/80 ${
+                product.store_id ? 'hover:bg-brand-100 cursor-pointer' : 'cursor-default'
+              }`}
             >
               <Store className="w-3.5 h-3.5 shrink-0" />
               <span>{sellerDisplayName}</span>
@@ -647,10 +649,11 @@ export default function ProductDetailPage({ onAddToCart, onToggleWishlist, wishl
                       key={i}
                       type="button"
                       onClick={() => setSelectedVariant(i)}
-                      className={`px-3.5 py-2 border-2 font-bold text-xs rounded-xl transition-all cursor-pointer flex items-center gap-1.5 ${isSelected
+                      className={`px-3.5 py-2 border-2 font-bold text-xs rounded-xl transition-all cursor-pointer flex items-center gap-1.5 ${
+                        isSelected
                           ? 'border-brand-700 text-brand-800 bg-brand-50 shadow-2xs'
                           : 'border-slate-200 text-slate-700 hover:border-slate-300 bg-white'
-                        }`}
+                      }`}
                     >
                       <span>{label}</span>
                       {vPrice !== null && (
@@ -791,8 +794,9 @@ export default function ProductDetailPage({ onAddToCart, onToggleWishlist, wishl
                             `/browse?store_id=${encodeURIComponent(seller.store_id)}&storeName=${encodeURIComponent(sName)}`
                           )
                         }
-                        className={`font-extrabold text-sm text-slate-900 ${seller.store_id ? 'hover:text-brand-700 hover:underline cursor-pointer' : ''
-                          }`}
+                        className={`font-extrabold text-sm text-slate-900 ${
+                          seller.store_id ? 'hover:text-brand-700 hover:underline cursor-pointer' : ''
+                        }`}
                       >
                         {sName}
                       </h4>
@@ -956,10 +960,11 @@ export default function ProductDetailPage({ onAddToCart, onToggleWishlist, wishl
                       if (isMountedRef.current) setAddingBundle(false);
                     }
                   }}
-                  className={`py-3 px-4 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-not-allowed ${addedBundleSuccess
+                  className={`py-3 px-4 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-not-allowed ${
+                    addedBundleSuccess
                       ? 'bg-brand-600 text-white'
                       : 'bg-brand-700 hover:bg-brand-800 text-white'
-                    }`}
+                  }`}
                 >
                   <ShoppingCart className="w-4 h-4" />
                   <span>{addedBundleSuccess ? 'Combo added to Cart' : 'Add Combo to Cart'}</span>
@@ -985,10 +990,11 @@ export default function ProductDetailPage({ onAddToCart, onToggleWishlist, wishl
                   key={f}
                   type="button"
                   onClick={() => setReviewFilter(f)}
-                  className={`text-xs px-3 py-1.5 rounded-xl font-bold transition cursor-pointer ${reviewFilter === f
+                  className={`text-xs px-3 py-1.5 rounded-xl font-bold transition cursor-pointer ${
+                    reviewFilter === f
                       ? 'bg-slate-900 text-white'
                       : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                    }`}
+                  }`}
                 >
                   {f === 'ALL' ? 'All Reviews' : f === 'VERIFIED' ? 'Verified Only' : `${f}★`}
                 </button>
@@ -1009,10 +1015,11 @@ export default function ProductDetailPage({ onAddToCart, onToggleWishlist, wishl
                 {[...Array(5)].map((_, i) => (
                   <Star
                     key={i}
-                    className={`w-4 h-4 ${i < Math.round(numericRating)
+                    className={`w-4 h-4 ${
+                      i < Math.round(numericRating)
                         ? 'text-amber-400 fill-amber-400'
                         : 'text-slate-300'
-                      }`}
+                    }`}
                   />
                 ))}
               </div>
@@ -1071,8 +1078,9 @@ export default function ProductDetailPage({ onAddToCart, onToggleWishlist, wishl
                   {[...Array(5)].map((_, i) => (
                     <Star
                       key={i}
-                      className={`w-3.5 h-3.5 ${i < review.rating ? 'text-amber-400 fill-amber-400' : 'text-slate-200'
-                        }`}
+                      className={`w-3.5 h-3.5 ${
+                        i < review.rating ? 'text-amber-400 fill-amber-400' : 'text-slate-200'
+                      }`}
                     />
                   ))}
                   {review.title && (
@@ -1088,28 +1096,30 @@ export default function ProductDetailPage({ onAddToCart, onToggleWishlist, wishl
                     <button
                       type="button"
                       onClick={() => handleToggleHelpfulReview(review.id)}
-                      className={`px-2.5 py-1 rounded-lg border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${helpfulVotes[review.id]?.userVoted
+                      className={`px-2.5 py-1 rounded-lg border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
+                        helpfulVotes[review.id]?.userVoted
                           ? 'bg-brand-50 border-brand-300 text-brand-800'
                           : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-600'
-                        }`}
+                      }`}
                       title="Upvote as helpful"
                     >
                       <ThumbsUp
-                        className={`w-3 h-3 ${helpfulVotes[review.id]?.userVoted
+                        className={`w-3 h-3 ${
+                          helpfulVotes[review.id]?.userVoted
                             ? 'text-brand-700 fill-current'
                             : 'text-slate-400'
-                          }`}
+                        }`}
                       />
                       <span>Helpful</span>
                       {(helpfulVotes[review.id]?.count !== undefined
                         ? helpfulVotes[review.id].count
                         : review.helpful_count || 0) > 0 && (
-                          <span className="font-mono text-[11px] font-extrabold bg-white px-1.5 py-0.2 rounded border border-slate-200">
-                            {helpfulVotes[review.id]?.count !== undefined
-                              ? helpfulVotes[review.id].count
-                              : review.helpful_count || 0}
-                          </span>
-                        )}
+                        <span className="font-mono text-[11px] font-extrabold bg-white px-1.5 py-0.2 rounded border border-slate-200">
+                          {helpfulVotes[review.id]?.count !== undefined
+                            ? helpfulVotes[review.id].count
+                            : review.helpful_count || 0}
+                        </span>
+                      )}
                     </button>
                   </div>
                 </div>
