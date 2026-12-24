@@ -412,9 +412,9 @@ export function useCopilotActions({ setMessages, toggleStoreOnline, updateStoreS
       const unitPrice = parseFloat(offer.wholesalePrice) || 0;
       const totalAmount = unitPrice * cleanQty;
 
-      // 1. Direct backend PO creation
+      // 1. Direct backend PO creation via canonical sellerApi wrapper (with idempotency key)
       try {
-        await api.post('/seller/purchase-orders', {
+        await sellerApi.createPurchaseOrder({
           supplierStoreId: offer.supplierStoreId,
           items: [{
             listingId: offer.listingId,

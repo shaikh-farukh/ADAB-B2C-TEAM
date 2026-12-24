@@ -1,5 +1,4 @@
 import { useState, useEffect, useCallback } from 'react';
-import { sellerApi } from '../api/sellerApi';
 
 export function useDelivery() {
   const [fleet, setFleet] = useState([]);

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { sellerApi } from '../api/sellerApi';
+import sellerService from '../services/sellerService';
 import { initiateRazorpayPayment } from '../utils/razorpayCheckout';
 import useRestockCart from '../hooks/useRestockCart';
 import RewardPointsRedeemBox from '../components/checkout/RewardPointsRedeemBox';
@@ -39,7 +40,7 @@ export default function CatalogCheckoutPage() {
       try {
         setLoadingCredit(true);
         const [profileRes, creditRes, pointsRes] = await Promise.allSettled([
-          sellerApi.getProfile?.(),
+          sellerService.getProfile?.(),
           sellerApi.getBuyerCreditBalance?.(),
           sellerApi.getPoints?.()
         ]);

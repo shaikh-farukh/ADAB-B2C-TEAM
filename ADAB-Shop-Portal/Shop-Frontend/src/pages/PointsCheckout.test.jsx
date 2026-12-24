@@ -6,15 +6,21 @@ import BuyCartPage from './BuyCartPage';
 import CatalogCheckoutPage from './CatalogCheckoutPage';
 import PointsPage from './PointsPage';
 import { sellerApi } from '../api/sellerApi';
+import sellerService from '../services/sellerService';
 import { clampRedeemPoints, getRedemptionLimits } from '../utils/rewardPoints';
 
 vi.mock('../api/sellerApi', () => ({
   sellerApi: {
     getBuyerCreditBalance: vi.fn(),
     getPoints: vi.fn(),
-    getProfile: vi.fn(),
     createPurchaseOrder: vi.fn(),
     bulkOrderRestockCases: vi.fn(),
+  },
+}));
+
+vi.mock('../services/sellerService', () => ({
+  default: {
+    getProfile: vi.fn(),
   },
 }));
 
@@ -31,7 +37,7 @@ describe('Reward Points Utilities & Checkout Integration', () => {
     sellerApi.getBuyerCreditBalance.mockResolvedValue({
       data: { available_amount: 50000, total_limit: 50000, utilized_amount: 0 },
     });
-    sellerApi.getProfile.mockResolvedValue({
+    sellerService.getProfile.mockResolvedValue({
       data: { store: { store_name: 'Test Kirana', address_line: 'APMC Market', city: 'Surat', pincode: '395007', phone: '9876543210' } },
     });
     sellerApi.getPoints.mockResolvedValue({

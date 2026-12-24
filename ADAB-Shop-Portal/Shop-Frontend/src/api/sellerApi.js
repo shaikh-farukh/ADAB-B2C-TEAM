@@ -73,12 +73,17 @@ export const sellerApi = {
   getNearbyStores: (params) => apiClient.get('/nearby-stores', { params }),
   getBuyerCreditBalance: (config) => apiClient.get('/credit-balance', config),
   getPurchaseOrders: (params) => apiClient.get('/purchase-orders', { params }),
-  createPurchaseOrder: (orderData) =>
-    apiClient.post(
+  createPurchaseOrder: (orderData) => {
+    const supplier = orderData?.supplierStoreId || orderData?.supplier_store_id || 'multi';
+    const itemCount = Array.isArray(orderData?.items) ? orderData.items.length : 0;
+    const total = orderData?.totalAmount || orderData?.total || 0;
+    const fingerprint = `${supplier}-${itemCount}-${total}`;
+    return apiClient.post(
       '/purchase-orders',
       orderData,
-      buildIdempotencyHeaders(`po-create-${Date.now()}`)
-    ),
+      buildIdempotencyHeaders(`po-create-${fingerprint}`)
+    );
+  },
   getOtherStoreBrands: (params) => apiClient.get('/other-store-brands', { params }),
   addOtherStoreBrandToMyStore: (data) => apiClient.post('/other-store-brands/add-to-store', data),
   getMyAddedOtherStoreBrands: (config) => apiClient.get('/other-store-brands/my-added', config),

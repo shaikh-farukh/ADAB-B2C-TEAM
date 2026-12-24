@@ -1,10 +1,5 @@
 import api from './api';
 
-const getUserHeaders = () => {
-  const activeUserId = localStorage.getItem('seller_user_id');
-  return activeUserId ? { 'x-user-id': activeUserId } : {};
-};
-
 const ONBOARDING_STAGE_SLUGS = {
   1: 'stage-1-store-profile',
   2: 'stage-2-business-kyc',
@@ -45,117 +40,79 @@ const sellerService = {
   },
 
   getOnboarding: () => {
-    return api.get('/seller/onboarding', {
-      headers: getUserHeaders()
-    });
+    return api.get('/seller/onboarding');
   },
 
   saveOnboardingStep: (stepNum, data) => {
     if (Number(stepNum) === 7 || stepNum === 'stage-7-final-submission') {
-      return api.post('/seller/onboarding/submit', data, {
-        headers: getUserHeaders()
-      });
+      return api.post('/seller/onboarding/submit', data);
     }
     const slug = ONBOARDING_STAGE_SLUGS[stepNum] || ONBOARDING_STAGE_SLUGS[Number(stepNum)] || stepNum;
-    return api.post(`/seller/onboarding/step/${slug}`, data, {
-      headers: getUserHeaders()
-    });
+    return api.post(`/seller/onboarding/step/${slug}`, data);
   },
 
   submitOnboarding: (data = {}) => {
-    return api.post('/seller/onboarding/submit', data, {
-      headers: getUserHeaders()
-    });
+    return api.post('/seller/onboarding/submit', data);
   },
 
   getProfile: () => {
-    return api.get('/seller/profile', {
-      headers: getUserHeaders()
-    });
+    return api.get('/seller/profile');
   },
   
   updateProfile: (data) => {
-    return api.patch('/seller/profile', data, {
-      headers: getUserHeaders()
-    });
+    return api.patch('/seller/profile', data);
   },
   
   getStore: () => {
-    return api.get('/seller/store', {
-      headers: getUserHeaders()
-    });
+    return api.get('/seller/store');
   },
 
   updateStore: (data) => {
-    return api.patch('/seller/store', data, {
-      headers: getUserHeaders()
-    });
+    return api.patch('/seller/store', data);
   },
 
   getSettings: () => {
-    return api.get('/seller/settings', {
-      headers: getUserHeaders()
-    });
+    return api.get('/seller/settings');
   },
 
   updateSettings: (data) => {
-    return api.patch('/seller/settings', data, {
-      headers: getUserHeaders()
-    });
+    return api.patch('/seller/settings', data);
   },
 
   getDashboardMetrics: () => {
-    return api.get('/seller/dashboard', {
-      headers: getUserHeaders()
-    });
+    return api.get('/seller/dashboard');
   },
 
   getUnreadNotificationsCount: () => {
-    return api.get('/seller/notifications/unread-count', {
-      headers: getUserHeaders()
-    });
+    return api.get('/seller/notifications/unread-count');
   },
 
   getNotifications: () => {
-    return api.get('/seller/notifications', {
-      headers: getUserHeaders()
-    });
+    return api.get('/seller/notifications');
   },
 
   getNotificationsSince: (timestamp) => {
-    return api.get(`/seller/notifications/poll-recent?since=${encodeURIComponent(timestamp)}`, {
-      headers: getUserHeaders()
-    });
+    return api.get(`/seller/notifications/since?since=${encodeURIComponent(timestamp)}`);
   },
 
   markNotificationRead: (id) => {
-    return api.post(`/seller/notifications/${id}/read`, {}, {
-      headers: getUserHeaders()
-    });
+    return api.post(`/seller/notifications/${id}/read`, {});
   },
 
   markAllNotificationsRead: () => {
-    return api.post('/seller/notifications/read-all', {}, {
-      headers: getUserHeaders()
-    });
+    return api.post('/seller/notifications/read-all', {});
   },
 
   getCreditTerms: () => {
-    return api.get('/seller/credit-terms', {
-      headers: getUserHeaders()
-    });
+    return api.get('/seller/credit-terms');
   },
 
   updateCreditGiveTerms: (data) => {
-    return api.put('/seller/credit-terms/give', data, {
-      headers: getUserHeaders()
-    });
+    return api.put('/seller/credit-terms/give', data);
   },
 
   updateCreditBuyLimits: (data) => {
-    return api.put('/seller/credit-terms/buy', data, {
-      headers: getUserHeaders()
-    });
+    return api.put('/seller/credit-terms/buy', data);
   }
 };
 

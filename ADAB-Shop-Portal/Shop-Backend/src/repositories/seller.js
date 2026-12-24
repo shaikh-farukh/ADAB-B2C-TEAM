@@ -1697,8 +1697,11 @@ class SellerRepository {
           LIMIT 1
         `, [buyerStoreId, productId || -1, barcode, title]);
 
+        let targetListingId = null;
+
         if (existingListing.rows.length > 0) {
           const listingId = existingListing.rows[0].id;
+          targetListingId = listingId;
           const updated = await client.query(`
             UPDATE seller_listings
             SET stock_qty = stock_qty + $1,
@@ -1738,7 +1741,56 @@ class SellerRepository {
             isOwnBrandResale ? 'CUSTOMERS_ONLY' : 'ALL',
             attributes
           ]);
+          targetListingId = inserted.rows[0].id;
           fulfilledListings.push({ action: 'CREATED', listing: inserted.rows[0] });
+        }
+
+        // Ensure fulfilled listing has its product image(s) copied into product_images
+        if (targetListingId) {
+          try {
+            const hasImgRes = await client.query(
+              `SELECT 1 FROM product_images WHERE product_id = $1 LIMIT 1`,
+              [targetListingId]
+            );
+            if (hasImgRes.rows.length === 0) {
+              if (item.listing_id) {
+                await client.query(
+                  `INSERT INTO product_images (product_id, image_url, image_public_id, is_primary, display_order)
+                   SELECT $1, image_url, image_public_id, is_primary, display_order
+                   FROM product_images
+                   WHERE product_id = $2
+                   ON CONFLICT DO NOTHING`,
+                  [targetListingId, item.listing_id]
+                );
+              }
+              const fallbackImgRes = await client.query(
+                `SELECT 1 FROM product_images WHERE product_id = $1 LIMIT 1`,
+                [targetListingId]
+              );
+              if (fallbackImgRes.rows.length === 0) {
+                let resolvedUrl = item.image_url || item.default_image_url || item.product_image || null;
+                if (!resolvedUrl && productId) {
+                  const mImgRes = await client.query(
+                    `SELECT COALESCE(NULLIF(product_image, ''), NULLIF(image_url, ''), NULLIF(image, '')) AS img
+                     FROM manage_manufacturer_products
+                     WHERE id = $1
+                     LIMIT 1`,
+                    [productId]
+                  );
+                  resolvedUrl = mImgRes.rows[0]?.img || null;
+                }
+                if (resolvedUrl) {
+                  await client.query(
+                    `INSERT INTO product_images (product_id, image_url, is_primary, display_order)
+                     VALUES ($1, $2, true, 0)`,
+                    [targetListingId, resolvedUrl]
+                  );
+                }
+              }
+            }
+          } catch (imgErr) {
+            console.warn('[B2B Fulfillment] Image copy notice:', imgErr.message);
+          }
         }
       }
 
@@ -6936,6 +6988,8 @@ class SellerRepository {
     const finalSellPrice = Number(sellPrice) || Number(master.retail_price || master.mrp || 0) || 50;
     const finalStock = Number(stockQty) || 20;
 
+    const masterImageUrl = master.default_image_url || master.product_image || master.image_url || master.image || null;
+
     // 2. Check if listing already exists
     const existing = await pool.query(
       `SELECT id FROM seller_listings WHERE store_id = $1 AND manufacturer_product_id = $2`,
@@ -6953,6 +7007,15 @@ class SellerRepository {
         WHERE id = $3
         RETURNING *
       `, [finalStock, finalSellPrice, existing.rows[0].id]);
+
+      if (masterImageUrl) {
+        await pool.query(`
+          INSERT INTO product_images (product_id, image_url, is_primary, display_order)
+          SELECT $1, $2, true, 0
+          WHERE NOT EXISTS (SELECT 1 FROM product_images WHERE product_id = $1)
+        `, [existing.rows[0].id, masterImageUrl]);
+      }
+
       return { adopted: true, action: 'updated', listing: updated.rows[0] };
     }
 
@@ -6978,6 +7041,13 @@ class SellerRepository {
       finalStock,
       master.attributes || {}
     ]);
+
+    if (masterImageUrl) {
+      await pool.query(`
+        INSERT INTO product_images (product_id, image_url, is_primary, display_order)
+        VALUES ($1, $2, true, 0)
+      `, [inserted.rows[0].id, masterImageUrl]);
+    }
 
     return { adopted: true, action: 'created', listing: inserted.rows[0] };
   }
