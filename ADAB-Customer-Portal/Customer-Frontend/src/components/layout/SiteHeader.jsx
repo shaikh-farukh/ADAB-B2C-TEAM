@@ -1,4 +1,29 @@
-import { MapPin, ChevronDown, Search, X, Heart, ShoppingBag, User, LogIn } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  MapPin,
+  ChevronDown,
+  Search,
+  Clock,
+  Flame,
+  X,
+  Heart,
+  ShoppingBag,
+  User,
+  LogIn,
+  LogOut,
+  LayoutDashboard,
+  Package,
+  RotateCcw,
+  Star,
+  Wallet,
+  Tag,
+  CreditCard,
+  ShieldCheck,
+  Bell,
+  MessageSquare,
+  Headphones,
+  Store,
+} from 'lucide-react';
 import { DELIVERY_ETA, formatPrice } from '../../constants/branding';
 import BrandLogo from '../BrandLogo';
 import CategoryBar from './CategoryBar';
@@ -6,8 +31,8 @@ import CategoryBar from './CategoryBar';
 /**
  * Production ADAB Header Shell — Vibrant Brand Identity
  * - Desktop (>=900px): Rich emerald gradient primary bar with crisp white logo plate,
- *   location & ETA glass pill, glowing white search bar, Wishlist, Account/Login,
- *   vibrant orange Cart CTA + white CategoryBar with active Home tab first.
+ *   location & ETA glass pill, glowing white search bar, Wishlist, Flipkart-style
+ *   Login / Account dropdown, vibrant orange Cart CTA + white CategoryBar.
  * - Mobile (<900px): Compact 2-row emerald header engineered for zero overflow at 360px & 390px.
  */
 export default function SiteHeader({
@@ -28,15 +53,204 @@ export default function SiteHeader({
   suggestionsLoaded = false,
   showSuggestions = false,
   onShowSuggestions,
+  recentSearches = [],
+  trendingSearches = [],
+  onRemoveRecentSearch,
+  onClearRecentSearches,
   onSelectSuggestion,
   onRetrySuggestions,
   wishlistCount = 0,
   cartItemCount = 0,
   cartTotal = 0,
+  ordersCount = 0,
+  points = 0,
+  walletBalance = 0,
+  unreadNotifications = 0,
   onOpenLocation,
   onNavigate,
   onLoginClick,
+  onSignUpClick,
+  onLogout,
+  onSellClick,
 }) {
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const closeMenuTimerRef = useRef(null);
+  const menuContainerRef = useRef(null);
+
+  const openAccountMenu = () => {
+    if (closeMenuTimerRef.current) {
+      clearTimeout(closeMenuTimerRef.current);
+      closeMenuTimerRef.current = null;
+    }
+    setAccountMenuOpen(true);
+  };
+
+  const scheduleCloseAccountMenu = () => {
+    if (closeMenuTimerRef.current) {
+      clearTimeout(closeMenuTimerRef.current);
+    }
+    closeMenuTimerRef.current = setTimeout(() => {
+      setAccountMenuOpen(false);
+      closeMenuTimerRef.current = null;
+    }, 140);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (closeMenuTimerRef.current) {
+        clearTimeout(closeMenuTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return undefined;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setAccountMenuOpen(false);
+      }
+    };
+    const handleClickOutside = (e) => {
+      if (menuContainerRef.current && !menuContainerRef.current.contains(e.target)) {
+        setAccountMenuOpen(false);
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [accountMenuOpen]);
+
+  const handleMenuNavigate = (tab, stateObj) => {
+    setAccountMenuOpen(false);
+    if (onNavigate) {
+      onNavigate(tab, stateObj ? { state: stateObj } : undefined);
+    }
+  };
+
+  const accountMenuGroups = [
+    {
+      label: 'Orders & Shopping',
+      items: [
+        {
+          id: 'dashboard',
+          label: 'Dashboard Overview',
+          icon: LayoutDashboard,
+          onClick: () => handleMenuNavigate('account', { view: 'dashboard', fromAccount: true }),
+        },
+        {
+          id: 'orders',
+          label: 'My Orders',
+          icon: Package,
+          badge: currentUser && ordersCount > 0 ? String(ordersCount) : null,
+          badgeClass: 'bg-blue-50 text-blue-700',
+          onClick: () => handleMenuNavigate('orders', { fromAccount: true }),
+        },
+        {
+          id: 'wishlist',
+          label: 'Wishlist',
+          icon: Heart,
+          badge: currentUser && wishlistCount > 0 ? String(wishlistCount) : null,
+          badgeClass: 'bg-rose-50 text-rose-600',
+          onClick: () => handleMenuNavigate('wishlist', { fromAccount: true }),
+        },
+        {
+          id: 'returns',
+          label: 'Returns & Refunds',
+          icon: RotateCcw,
+          onClick: () => handleMenuNavigate('returns', { fromAccount: true }),
+        },
+      ],
+    },
+    {
+      label: 'Wallet & Rewards',
+      items: [
+        {
+          id: 'points',
+          label: 'ADAB Rewards',
+          icon: Star,
+          badge: currentUser && Number(points) > 0 ? `${Number(points).toLocaleString('en-IN')} pts` : null,
+          badgeClass: 'bg-amber-50 text-amber-800',
+          onClick: () => handleMenuNavigate('points', { fromAccount: true }),
+        },
+        {
+          id: 'wallet',
+          label: 'ADAB Wallet',
+          icon: Wallet,
+          badge: currentUser && Number(walletBalance) > 0 ? formatPrice(walletBalance) : null,
+          badgeClass: 'bg-brand-50 text-brand-700',
+          onClick: () => handleMenuNavigate('account', { view: 'wallet', fromAccount: true }),
+        },
+        {
+          id: 'offers',
+          label: 'Coupons & Offers',
+          icon: Tag,
+          onClick: () => handleMenuNavigate('offers', { fromAccount: true }),
+        },
+        {
+          id: 'payments',
+          label: 'Payment Methods',
+          icon: CreditCard,
+          onClick: () => handleMenuNavigate('account', { view: 'payments', fromAccount: true }),
+        },
+      ],
+    },
+    {
+      label: 'Account Settings',
+      items: [
+        {
+          id: 'addresses',
+          label: 'Delivery Addresses',
+          icon: MapPin,
+          onClick: () => handleMenuNavigate('account', { view: 'addresses', fromAccount: true }),
+        },
+        {
+          id: 'profile',
+          label: 'Profile & Security',
+          icon: ShieldCheck,
+          onClick: () => handleMenuNavigate('account', { view: 'profile', fromAccount: true }),
+        },
+        {
+          id: 'notifications',
+          label: 'Notifications',
+          icon: Bell,
+          badge: currentUser && unreadNotifications > 0 ? String(unreadNotifications) : null,
+          badgeClass: 'bg-rose-50 text-rose-600',
+          onClick: () => handleMenuNavigate('notifications', { fromAccount: true }),
+        },
+      ],
+    },
+    {
+      label: 'Support & Partners',
+      items: [
+        {
+          id: 'reviews',
+          label: 'My Reviews',
+          icon: MessageSquare,
+          onClick: () => handleMenuNavigate('reviews', { fromAccount: true }),
+        },
+        {
+          id: 'help',
+          label: 'Help & Support',
+          icon: Headphones,
+          onClick: () => handleMenuNavigate('help', { fromAccount: true }),
+        },
+        {
+          id: 'sell',
+          label: 'Sell on ADAB',
+          icon: Store,
+          badge: 'Partner',
+          badgeClass: 'bg-brand-50 text-brand-700',
+          onClick: () => {
+            setAccountMenuOpen(false);
+            if (onSellClick) onSellClick();
+          },
+        },
+      ],
+    },
+  ];
   const locationPrimary = currentUser && selectedAddress
     ? `${selectedAddress.label || selectedAddress.type || 'Home'} · ${(selectedAddress.address_line || selectedAddress.address || selectedAddress.area_name || selectedAddress.building_name || selectedAddress.city || 'Saved Address').split(',')[0]}`
     : guestLocation?.city
@@ -55,12 +269,102 @@ export default function SiteHeader({
 
   const renderSuggestionsDropdown = () => {
     if (!showSuggestions) return null;
-    if (!suggestionsLoading && !suggestionsError && !(suggestionsLoaded && suggestions.length > 0)) {
+
+    const trimmedQuery = searchQuery.trim().toLowerCase();
+    const matchingRecent = trimmedQuery
+      ? recentSearches.filter((item) => item.toLowerCase().includes(trimmedQuery))
+      : recentSearches;
+
+    const hasSuggestionsContent =
+      suggestionsLoading ||
+      suggestionsError ||
+      (suggestionsLoaded && suggestions.length > 0);
+    const hasRecentContent = matchingRecent.length > 0;
+    const showTrending = !trimmedQuery && trendingSearches.length > 0;
+
+    if (!hasSuggestionsContent && !hasRecentContent && !showTrending) {
       return null;
     }
 
     return (
-      <div className="absolute top-full left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl z-60 overflow-hidden text-slate-800">
+      <div className="absolute top-full left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-2xl shadow-xl z-60 overflow-hidden text-slate-800">
+        {hasRecentContent && (
+          <div className={hasSuggestionsContent || showTrending ? 'border-b border-slate-100' : ''}>
+            <div className="flex items-center justify-between px-4 pt-2.5 pb-1">
+              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                Recent searches
+              </span>
+              {onClearRecentSearches && (
+                <button
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    onClearRecentSearches();
+                  }}
+                  className="text-[11px] font-semibold text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
+                >
+                  Clear all
+                </button>
+              )}
+            </div>
+            {matchingRecent.map((term) => (
+              <div
+                key={`recent-${term}`}
+                className="flex items-center gap-1 pr-2 hover:bg-brand-50 transition-colors"
+              >
+                <button
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    onSelectSuggestion(term);
+                  }}
+                  className="flex-1 min-w-0 text-left px-4 py-2.5 cursor-pointer text-sm font-medium text-slate-700 flex items-center gap-2.5"
+                >
+                  <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{term}</span>
+                </button>
+                {onRemoveRecentSearch && (
+                  <button
+                    type="button"
+                    aria-label={`Remove ${term} from recent searches`}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      onRemoveRecentSearch(term);
+                    }}
+                    className="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors cursor-pointer shrink-0"
+                  >
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {showTrending && (
+          <div className="px-4 py-3">
+            <div className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-accent-600 mb-2">
+              <Flame className="w-3.5 h-3.5 fill-accent-500 text-accent-500" aria-hidden="true" />
+              <span>Trending searches</span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {trendingSearches.map((term) => (
+                <button
+                  key={`trending-${term}`}
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    onSelectSuggestion(term);
+                  }}
+                  className="px-3 py-1.5 rounded-full bg-slate-50 hover:bg-brand-50 text-slate-700 hover:text-brand-800 border border-slate-200 hover:border-brand-300 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  {term}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {suggestionsLoading ? (
           <div className="px-4 py-3 text-sm text-slate-500">Searching suggestions...</div>
         ) : suggestionsError ? (
@@ -76,7 +380,7 @@ export default function SiteHeader({
               Retry
             </button>
           </div>
-        ) : (
+        ) : suggestionsLoaded && suggestions.length > 0 ? (
           suggestions.map((suggestion, idx) => (
             <button
               key={`${suggestion}-${idx}`}
@@ -91,7 +395,7 @@ export default function SiteHeader({
               <span className="truncate">{suggestion}</span>
             </button>
           ))
-        )}
+        ) : null}
       </div>
     );
   };
@@ -152,10 +456,16 @@ export default function SiteHeader({
                 type="search"
                 id="global-search-input"
                 name="global_search"
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
+                aria-autocomplete="list"
                 value={searchQuery}
                 onChange={(e) => onSearchChange(e.target.value)}
                 onFocus={() => {
-                  if (suggestions.length > 0) onShowSuggestions(true);
+                  if (suggestions.length > 0 || recentSearches.length > 0 || trendingSearches.length > 0) {
+                    onShowSuggestions(true);
+                  }
                 }}
                 onBlur={() => setTimeout(() => onShowSuggestions(false), 200)}
                 placeholder="Search fresh vegetables, milk, atta, snacks..."
@@ -202,45 +512,191 @@ export default function SiteHeader({
               )}
             </button>
 
-            {currentUser ? (
-              <button
-                type="button"
-                id="navAuth"
-                onClick={() => onNavigate('account')}
-                aria-label="My account"
-                className={`inline-flex items-center gap-2 h-10 pl-1.5 pr-3 rounded-xl border text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                  activeTab === 'account'
-                    ? 'bg-white text-brand-900 border-white'
-                    : 'bg-white/12 hover:bg-white/20 text-white border-white/20'
-                }`}
-              >
-                {showAvatarImg ? (
-                  <img
-                    src={avatarUrl}
-                    alt={currentUser.name || 'Account'}
-                    onError={onAvatarError}
-                    className="w-7 h-7 rounded-full object-cover border border-white/50 shrink-0"
-                  />
-                ) : (
-                  <span className="w-7 h-7 rounded-full bg-amber-300 text-slate-950 text-xs font-extrabold flex items-center justify-center shrink-0">
-                    {userInitial}
+            {/* Flipkart-style Login / Account Dropdown */}
+            <div
+              ref={menuContainerRef}
+              className="relative"
+              onMouseEnter={openAccountMenu}
+              onMouseLeave={scheduleCloseAccountMenu}
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget)) {
+                  scheduleCloseAccountMenu();
+                }
+              }}
+            >
+              {currentUser ? (
+                <button
+                  type="button"
+                  id="navAuth"
+                  aria-label="My account"
+                  aria-haspopup="menu"
+                  aria-expanded={accountMenuOpen}
+                  onFocus={openAccountMenu}
+                  onClick={() => {
+                    setAccountMenuOpen(false);
+                    onNavigate('account');
+                  }}
+                  className={`inline-flex items-center gap-2 h-10 pl-1.5 pr-2.5 rounded-xl border text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    activeTab === 'account' || accountMenuOpen
+                      ? 'bg-white text-brand-900 border-white shadow-xs'
+                      : 'bg-white/12 hover:bg-white/20 text-white border-white/20'
+                  }`}
+                >
+                  {showAvatarImg ? (
+                    <img
+                      src={avatarUrl}
+                      alt={currentUser.name || 'Account'}
+                      onError={onAvatarError}
+                      className="w-7 h-7 rounded-full object-cover border border-white/50 shrink-0"
+                    />
+                  ) : (
+                    <span className="w-7 h-7 rounded-full bg-amber-300 text-slate-950 text-xs font-extrabold flex items-center justify-center shrink-0">
+                      {userInitial}
+                    </span>
+                  )}
+                  <span className="max-w-[96px] truncate">
+                    {(currentUser.name || currentUser.full_name || 'Account').split(' ')[0]}
                   </span>
-                )}
-                <span className="max-w-[100px] truncate">
-                  {(currentUser.name || currentUser.full_name || 'Account').split(' ')[0]}
-                </span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                id="navAuth"
-                onClick={onLoginClick}
-                className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl bg-white hover:bg-brand-50 text-brand-900 text-sm font-bold transition-colors cursor-pointer whitespace-nowrap shadow-xs"
-              >
-                <LogIn className="w-4 h-4 text-brand-700 shrink-0" aria-hidden="true" />
-                <span>Login</span>
-              </button>
-            )}
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${
+                      accountMenuOpen ? 'rotate-180' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  id="navAuth"
+                  aria-haspopup="menu"
+                  aria-expanded={accountMenuOpen}
+                  onFocus={openAccountMenu}
+                  onClick={() => {
+                    setAccountMenuOpen(false);
+                    if (onLoginClick) onLoginClick();
+                  }}
+                  className={`inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl text-sm font-bold transition-colors cursor-pointer whitespace-nowrap shadow-xs ${
+                    accountMenuOpen
+                      ? 'bg-brand-50 text-brand-900 ring-2 ring-amber-300/60'
+                      : 'bg-white hover:bg-brand-50 text-brand-900'
+                  }`}
+                >
+                  <LogIn className="w-4 h-4 text-brand-700 shrink-0" aria-hidden="true" />
+                  <span>Login</span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 text-brand-700 shrink-0 transition-transform duration-200 ${
+                      accountMenuOpen ? 'rotate-180' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
+              )}
+
+              {accountMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="Account menu"
+                  className="absolute right-0 top-full pt-2 w-72 z-70"
+                >
+                  <div className="relative bg-white rounded-2xl border border-slate-200/90 shadow-2xl overflow-visible text-slate-800">
+                    {/* Top Pointer Caret aligned under Login button */}
+                    <span
+                      aria-hidden="true"
+                      className="absolute -top-1.5 right-10 w-3 h-3 bg-slate-50 border-l border-t border-slate-200/90 rotate-45 z-10"
+                    />
+
+                    {/* Header: Guest "New customer? Sign Up" OR Signed-in User Greeting */}
+                    {currentUser ? (
+                      <div className="relative px-3.5 py-2.5 bg-brand-50/80 rounded-t-2xl border-b border-slate-100 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-xs font-extrabold text-slate-900 truncate">
+                            {currentUser.name || currentUser.full_name || 'Customer'}
+                          </p>
+                          <p className="text-[11px] text-slate-500 truncate">
+                            {currentUser.email || currentUser.phone || 'ADAB Member'}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleMenuNavigate('account', { view: 'profile', fromAccount: true })}
+                          className="text-[11px] font-bold text-brand-700 hover:text-brand-800 hover:underline shrink-0 cursor-pointer"
+                        >
+                          Profile
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="relative px-3.5 py-2.5 bg-slate-50 rounded-t-2xl border-b border-slate-200/70 flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-slate-600">New customer?</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAccountMenuOpen(false);
+                            if (onSignUpClick) onSignUpClick();
+                            else if (onNavigate) onNavigate('signup');
+                          }}
+                          className="text-xs font-extrabold text-brand-700 hover:text-brand-800 hover:underline cursor-pointer"
+                        >
+                          Sign Up
+                        </button>
+                      </div>
+                    )}
+
+                    {/* All Account Page Destinations — compact so all 14 items fit without scrolling on 900px */}
+                    <div className="max-h-[calc(100vh-110px)] overflow-y-auto py-1 divide-y divide-slate-100 rounded-b-2xl">
+                      {accountMenuGroups.map((group) => (
+                        <div key={group.label} className="py-1 px-1.5">
+                          <div className="px-2.5 pt-0.5 pb-0.5 text-[10px] font-black uppercase tracking-wider text-slate-400">
+                            {group.label}
+                          </div>
+                          {group.items.map((item) => {
+                            const ItemIcon = item.icon;
+                            return (
+                              <button
+                                key={item.id}
+                                type="button"
+                                role="menuitem"
+                                onClick={item.onClick}
+                                className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-left text-[12px] font-semibold text-slate-700 hover:bg-brand-50 hover:text-brand-900 transition-colors cursor-pointer group"
+                              >
+                                <ItemIcon
+                                  className="w-3.5 h-3.5 text-slate-400 group-hover:text-brand-700 shrink-0 transition-colors"
+                                  aria-hidden="true"
+                                />
+                                <span className="flex-1 truncate">{item.label}</span>
+                                {item.badge && (
+                                  <span
+                                    className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-md shrink-0 tabular-nums ${item.badgeClass}`}
+                                  >
+                                    {item.badge}
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      ))}
+
+                      {currentUser && onLogout && (
+                        <div className="py-1 px-1.5">
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setAccountMenuOpen(false);
+                              onLogout();
+                            }}
+                            className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-left text-[12px] font-bold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                          >
+                            <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            <span>Sign Out</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
 
             <button
               type="button"
@@ -343,10 +799,16 @@ export default function SiteHeader({
                   type="search"
                   id="mobile-global-search-input"
                   name="mobile_global_search"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  aria-autocomplete="list"
                   value={searchQuery}
                   onChange={(e) => onSearchChange(e.target.value)}
                   onFocus={() => {
-                    if (suggestions.length > 0) onShowSuggestions(true);
+                    if (suggestions.length > 0 || recentSearches.length > 0 || trendingSearches.length > 0) {
+                      onShowSuggestions(true);
+                    }
                   }}
                   onBlur={() => setTimeout(() => onShowSuggestions(false), 200)}
                   placeholder="Search vegetables, milk, atta..."

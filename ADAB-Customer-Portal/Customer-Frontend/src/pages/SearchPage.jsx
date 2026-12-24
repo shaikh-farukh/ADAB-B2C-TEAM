@@ -2,12 +2,12 @@ import { useCallback, useState, useEffect, useMemo, useRef } from 'react';
 import { api } from '../api/api';
 import ProductCard from '../components/ProductCard';
 import PaginationBar from '../components/PaginationBar';
-import { AlertCircle, Search, ArrowLeft, Flame, RefreshCw, ThumbsUp, ThumbsDown, CheckCircle2 } from 'lucide-react';
+import { AlertCircle, Search, ArrowLeft, Flame, RefreshCw, ThumbsUp, ThumbsDown, CheckCircle2, SlidersHorizontal, X } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
 let searchRecommendedCache = null;
 
-export default function SearchPage({ onAddToCart, onToggleWishlist, wishlist }) {
+export default function SearchPage({ onAddToCart, onToggleWishlist, wishlist, onSyncQuery, onCommitSearch }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const urlQuery = searchParams.get('q') || '';
   const [query, setQuery] = useState(urlQuery);
@@ -331,14 +331,108 @@ export default function SearchPage({ onAddToCart, onToggleWishlist, wishlist }) 
     return () => clearTimeout(delayDebounceFn);
   }, [currentSearchKey, fetchProducts]);
 
+  const hasActiveFilters = Boolean(
+    filters.category ||
+      filters.brand ||
+      filters.minPrice ||
+      filters.maxPrice ||
+      filters.minRating ||
+      filters.inStockOnly
+  );
+  const activeFilterCount = [
+    filters.category,
+    filters.brand,
+    filters.minPrice || filters.maxPrice,
+    filters.minRating,
+    filters.inStockOnly,
+  ].filter(Boolean).length;
+
   return (
     <div className="flex flex-col gap-4 w-full">
       <div className="sticky top-[56px] min-[900px]:top-[109px] z-20 bg-surface-bg pt-2 pb-3">
-        <div className="relative">
-          <div className="flex items-center gap-2.5 sm:gap-3 bg-white border border-gray-200 rounded-2xl px-3.5 sm:px-4 py-2.5 sm:py-3 shadow-sm transition focus-within:border-brand-600 focus-within:ring-2 focus-within:ring-brand-500/20">
+        {/* Desktop (>=900px): Single global search bar lives in SiteHeader — show sleek Results Header Bar instead of a duplicate input */}
+        <div className="hidden min-[900px]:flex items-center justify-between gap-4 bg-white border border-slate-200/90 rounded-2xl px-4 py-2.5 shadow-2xs">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
-              onClick={() => navigate('/home')}
+              onClick={() => {
+                setQuery('');
+                if (onSyncQuery) onSyncQuery('');
+                navigate('/home');
+              }}
+              aria-label="Back to home"
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-600 hover:text-slate-950 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+            >
+              <ArrowLeft className="w-4.5 h-4.5" />
+            </button>
+            <div className="min-w-0">
+              <div className="flex items-baseline gap-2.5 flex-wrap">
+                <h2 className="text-base font-extrabold text-slate-900 truncate">
+                  {query.trim() ? `Results for "${query.trim()}"` : 'Explore Popular Products'}
+                </h2>
+                {searchLoaded && !loading && products.length > 0 && (
+                  <span className="text-xs font-semibold text-slate-500 tabular-nums">
+                    {totalItems ?? products.length} {(totalItems ?? products.length) === 1 ? 'product' : 'products'}
+                  </span>
+                )}
+              </div>
+              {!query.trim() && (
+                <p className="text-xs text-slate-500">
+                  Use the search bar above or pick a trending term below
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {query.trim() && (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery('');
+                  setSearchParams({});
+                  if (onSyncQuery) onSyncQuery('');
+                }}
+                className="text-xs font-semibold text-slate-500 hover:text-slate-900 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer inline-flex items-center gap-1"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>Clear</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setShowFilters(!showFilters)}
+              className={`text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer transition flex items-center gap-1.5 border ${
+                showFilters
+                  ? 'bg-brand-700 text-white border-brand-700 shadow-2xs'
+                  : hasActiveFilters
+                    ? 'bg-brand-50 text-brand-800 border-brand-300'
+                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>Filters</span>
+              {activeFilterCount > 0 && (
+                <span className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-full leading-none tabular-nums ${
+                  showFilters ? 'bg-white text-brand-800' : 'bg-brand-700 text-white'
+                }`}>
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* Mobile (<900px): SiteHeader hides mobile search on /search, so this is the single search input on mobile */}
+        <div className="relative min-[900px]:hidden">
+          <div className="flex items-center gap-2.5 bg-white border border-gray-200 rounded-2xl px-3.5 py-2.5 shadow-sm transition focus-within:border-brand-600 focus-within:ring-2 focus-within:ring-brand-500/20">
+            <button
+              type="button"
+              onClick={() => {
+                setQuery('');
+                if (onSyncQuery) onSyncQuery('');
+                navigate('/home');
+              }}
               aria-label="Back to home"
               className="text-gray-500 hover:text-black cursor-pointer shrink-0"
             >
@@ -349,7 +443,10 @@ export default function SearchPage({ onAddToCart, onToggleWishlist, wishlist }) 
               id="search-page-input"
               name="q"
               type="text"
-              autoFocus
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
+              aria-autocomplete="list"
               aria-label="Search shops, products, or brands"
               className="flex-1 min-w-0 bg-transparent border-none outline-none focus:outline-none focus-visible:outline-none text-sm font-medium text-gray-900 placeholder-gray-400"
               placeholder="Search products, shops, brands..."
@@ -357,6 +454,7 @@ export default function SearchPage({ onAddToCart, onToggleWishlist, wishlist }) 
               onChange={(e) => {
                 setQuery(e.target.value);
                 setSearchParams(e.target.value.trim() ? { q: e.target.value } : {});
+                if (onSyncQuery) onSyncQuery(e.target.value);
               }}
               onFocus={() => { if (suggestions.length > 0) setShowSuggestions(true); }}
               onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
@@ -364,16 +462,16 @@ export default function SearchPage({ onAddToCart, onToggleWishlist, wishlist }) 
             <button
               type="button"
               onClick={() => setShowFilters(!showFilters)}
-              className={`shrink-0 text-sm font-semibold px-3 sm:px-3.5 py-1.5 rounded-full cursor-pointer transition flex items-center gap-1.5 ${
+              className={`shrink-0 text-sm font-semibold px-3 py-1.5 rounded-full cursor-pointer transition flex items-center gap-1.5 ${
                 showFilters
                   ? 'bg-brand-700 text-white shadow-sm'
-                  : (filters.category || filters.brand || filters.minPrice || filters.maxPrice || filters.minRating || filters.inStockOnly)
+                  : hasActiveFilters
                     ? 'bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold'
                     : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
               }`}
             >
               <span>Filters</span>
-              {(filters.category || filters.brand || filters.minPrice || filters.maxPrice || filters.minRating || filters.inStockOnly) && (
+              {hasActiveFilters && (
                 <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
               )}
             </button>
@@ -388,6 +486,7 @@ export default function SearchPage({ onAddToCart, onToggleWishlist, wishlist }) 
                     e.preventDefault();
                     setQuery(suggestion);
                     setSearchParams({ q: suggestion });
+                    if (onSyncQuery) onSyncQuery(suggestion);
                     setShowSuggestions(false);
                   }}
                   className="px-4 py-3 hover:bg-green-50 cursor-pointer text-sm font-semibold text-gray-700 flex items-center gap-3 transition-colors border-b border-gray-50 last:border-0"
@@ -585,6 +684,8 @@ export default function SearchPage({ onAddToCart, onToggleWishlist, wishlist }) 
                   onClick={() => {
                     setQuery(term);
                     setSearchParams({ q: term });
+                    if (onSyncQuery) onSyncQuery(term);
+                    if (onCommitSearch) onCommitSearch(term);
                   }}
                   className="px-3 py-1 bg-white hover:bg-emerald-50 hover:text-emerald-800 hover:border-emerald-300 text-gray-700 text-xs font-bold rounded-full border border-gray-200 transition-colors whitespace-nowrap cursor-pointer shadow-2xs"
                 >
@@ -613,7 +714,7 @@ export default function SearchPage({ onAddToCart, onToggleWishlist, wishlist }) 
             type="button"
             disabled={loading}
             onClick={() => fetchProducts(currentSearchKey, true)}
-            className="px-5 py-2.5 bg-brand-green text-white rounded-xl text-xs font-bold hover:bg-emerald-700 transition inline-flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            className="px-5 py-2.5 bg-brand-700 text-white rounded-xl text-xs font-bold hover:bg-brand-800 transition inline-flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Retry
           </button>
@@ -641,6 +742,38 @@ export default function SearchPage({ onAddToCart, onToggleWishlist, wishlist }) 
             onPageChange={setPage}
             itemLabel="results"
           />
+
+          {/* Try something new — discovery shelf on empty query OR sparse results (<= 4), deduplicated against shown items */}
+          {recLoaded && (!query.trim() || products.length <= 4) && (() => {
+            const shownIds = new Set(products.map((p) => p.id));
+            const freshPicks = recommended.filter((item) => !shownIds.has(item.id));
+            if (freshPicks.length === 0) return null;
+            return (
+              <div className="mt-8 pt-6 border-t border-slate-200/70">
+                <div className="mb-4 flex items-end justify-between gap-3">
+                  <div>
+                    <h2 className="text-lg font-black text-slate-900">Try something new</h2>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      {query.trim()
+                        ? 'More fresh picks from neighbourhood stores you might like'
+                        : 'Fresh picks from neighbourhood stores you might not have tried yet'}
+                    </p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3 sm:gap-4">
+                  {freshPicks.slice(0, 6).map((product) => (
+                    <ProductCard
+                      key={`try-new-${product.id}`}
+                      product={product}
+                      onAddToCart={onAddToCart}
+                      onToggleWishlist={onToggleWishlist}
+                      wishlist={wishlist}
+                    />
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Search Feedback Widget (shown only after a query is searched) */}
           {query.trim().length > 0 && (
@@ -679,27 +812,51 @@ export default function SearchPage({ onAddToCart, onToggleWishlist, wishlist }) 
           )}
         </>
       ) : searchLoaded && query.trim() ? (
-        <div className="text-center py-20 text-gray-500 bg-white border border-gray-100 rounded-3xl p-8">
-          <p className="font-black text-lg text-gray-900 mb-1">No results found for "{query}"</p>
-          <p className="text-xs text-gray-500 mb-4">Try checking for typos or searching a broader keyword like "snacks", "milk", or "oil".</p>
+        <>
+          <div className="text-center py-16 text-gray-500 bg-white border border-gray-100 rounded-3xl p-8">
+            <p className="font-black text-lg text-gray-900 mb-1">No results found for "{query}"</p>
+            <p className="text-xs text-gray-500 mb-4">Try checking for typos or searching a broader keyword like "snacks", "milk", or "oil".</p>
 
-          {/* Search Feedback on 0 results */}
-          <div className="inline-flex items-center gap-3 pt-2 border-t border-gray-100 mt-2">
-            <span className="text-xs text-gray-400">Help us improve:</span>
-            {feedbackSent ? (
-              <span className="text-xs font-bold text-emerald-700">Noted! ✓</span>
-            ) : (
-              <button
-                type="button"
-                disabled={feedbackSubmitting}
-                onClick={() => handleSearchFeedback(false)}
-                className="text-xs font-bold text-emerald-700 hover:underline cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Report missing product
-              </button>
-            )}
+            {/* Search Feedback on 0 results */}
+            <div className="inline-flex items-center gap-3 pt-2 border-t border-gray-100 mt-2">
+              <span className="text-xs text-gray-400">Help us improve:</span>
+              {feedbackSent ? (
+                <span className="text-xs font-bold text-emerald-700">Noted! ✓</span>
+              ) : (
+                <button
+                  type="button"
+                  disabled={feedbackSubmitting}
+                  onClick={() => handleSearchFeedback(false)}
+                  className="text-xs font-bold text-emerald-700 hover:underline cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Report missing product
+                </button>
+              )}
+            </div>
           </div>
-        </div>
+
+          {recLoaded && recommended.length > 0 && (
+            <div className="mt-6 pt-6 border-t border-slate-200/70">
+              <div className="mb-4">
+                <h2 className="text-lg font-black text-slate-900">Try something new</h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Popular items available near you right now
+                </p>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3 sm:gap-4">
+                {recommended.slice(0, 6).map((product) => (
+                  <ProductCard
+                    key={`zero-try-${product.id}`}
+                    product={product}
+                    onAddToCart={onAddToCart}
+                    onToggleWishlist={onToggleWishlist}
+                    wishlist={wishlist}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+        </>
       ) : searchLoaded ? (
         <div className="mt-6">
           <div className="mb-4">

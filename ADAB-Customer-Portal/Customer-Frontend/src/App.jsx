@@ -188,16 +188,97 @@ export default function App() {
     }
   }, [currentUser]);
 
-  // Search autocomplete state from Day 1
+  // Search autocomplete & recent search history state
   const [searchQuery, setSearchQuery] = useState('');
+  const [recentSearches, setRecentSearches] = useState(() => {
+    try {
+      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('adab_recent_searches') : null;
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter((s) => typeof s === 'string' && s.trim()).slice(0, 6) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const addRecentSearch = (term) => {
+    const clean = String(term || '').trim();
+    if (!clean) return;
+    setRecentSearches((prev) => {
+      const next = [clean, ...prev.filter((item) => item.toLowerCase() !== clean.toLowerCase())].slice(0, 6);
+      try {
+        localStorage.setItem('adab_recent_searches', JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  const removeRecentSearch = (term) => {
+    setRecentSearches((prev) => {
+      const next = prev.filter((item) => item !== term);
+      try {
+        localStorage.setItem('adab_recent_searches', JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  const clearRecentSearches = () => {
+    setRecentSearches([]);
+    try {
+      localStorage.removeItem('adab_recent_searches');
+    } catch {
+      // ignore storage errors
+    }
+  };
+
   const [suggestions, setSuggestions] = useState([]);
+  const [trendingSearches, setTrendingSearches] = useState([]);
   const [suggestionsLoading, setSuggestionsLoading] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .get('/catalog/search/popular')
+      .then((res) => {
+        if (!active) return;
+        const list = res.data?.data ?? res.data;
+        if (Array.isArray(list)) {
+          setTrendingSearches(list.filter((t) => typeof t === 'string' && t.trim()).slice(0, 8));
+        }
+      })
+      .catch(() => {
+        // Silent fallback: header search remains clean when backend is offline
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
   const [suggestionsLoaded, setSuggestionsLoaded] = useState(false);
   const [suggestionsError, setSuggestionsError] = useState(null);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const lastSuggestionQueryRef = useRef('');
   const inFlightSuggestionQueryRef = useRef('');
   const suggestionReqIdRef = useRef(0);
+  const prevPathnameRef = useRef(location.pathname);
+
+  // Clear header search bar when navigating back/away from /search (except drilling into a product)
+  useEffect(() => {
+    const prevPath = prevPathnameRef.current;
+    prevPathnameRef.current = location.pathname;
+    if (
+      prevPath === '/search' &&
+      location.pathname !== '/search' &&
+      !location.pathname.startsWith('/product/')
+    ) {
+      setSearchQuery('');
+      setSuggestions([]);
+      setShowSuggestions(false);
+    }
+  }, [location.pathname]);
 
   const fetchSuggestions = async (queryText, force = false) => {
     const trimmed = (queryText || '').trim();
@@ -260,7 +341,20 @@ export default function App() {
     e.preventDefault();
     setShowSuggestions(false);
     const trimmed = searchQuery.trim();
-    navigate(trimmed ? `/search?q=${encodeURIComponent(trimmed)}` : '/search');
+    if (!trimmed) {
+      const targetId =
+        typeof window !== 'undefined' && window.innerWidth >= 900
+          ? 'global-search-input'
+          : 'mobile-global-search-input';
+      const inputEl = typeof document !== 'undefined' ? document.getElementById(targetId) : null;
+      if (inputEl && typeof inputEl.focus === 'function') {
+        inputEl.focus();
+      }
+      showToast('Type a product, brand, or shop name to search');
+      return;
+    }
+    addRecentSearch(trimmed);
+    navigate(`/search?q=${encodeURIComponent(trimmed)}`);
   };
 
   // Load cart from backend
@@ -986,6 +1080,9 @@ export default function App() {
         onSearchClear={() => {
           setSearchQuery('');
           setSuggestions([]);
+          if (activeTab === 'search') {
+            navigate('/search');
+          }
         }}
         suggestions={suggestions}
         suggestionsLoading={suggestionsLoading}
@@ -993,21 +1090,36 @@ export default function App() {
         suggestionsLoaded={suggestionsLoaded}
         showSuggestions={showSuggestions}
         onShowSuggestions={setShowSuggestions}
+        recentSearches={recentSearches}
+        trendingSearches={trendingSearches}
+        onRemoveRecentSearch={removeRecentSearch}
+        onClearRecentSearches={clearRecentSearches}
         onSelectSuggestion={(suggestion) => {
           setSearchQuery(suggestion);
           setShowSuggestions(false);
+          addRecentSearch(suggestion);
           navigate(`/search?q=${encodeURIComponent(suggestion)}`);
         }}
         onRetrySuggestions={() => fetchSuggestions(searchQuery, true)}
         wishlistCount={wishlist.length}
         cartItemCount={totalItemCount}
         cartTotal={grandTotal}
+        ordersCount={ordersList.length}
+        points={points}
+        walletBalance={walletBalance}
+        unreadNotifications={unreadNotifications}
         onOpenLocation={() => setIsLocationModalOpen(true)}
         onNavigate={(tab, opts) => setActiveTab(tab, opts)}
         onLoginClick={() => {
           setAuthMode('login');
           setActiveTab('login');
         }}
+        onSignUpClick={() => {
+          setAuthMode('register');
+          setActiveTab('signup');
+        }}
+        onLogout={handleLogout}
+        onSellClick={() => showToast('Redirecting to ADAB Seller Portal...')}
       />
 
       {/* Subpage Header — single canonical back button owner across all sub-screens */}
@@ -1143,6 +1255,14 @@ export default function App() {
             onAddToCart={(listingId, name) => handleAddSampleItem(listingId, name)}
             onToggleWishlist={handleToggleWishlist}
             wishlist={wishlist}
+            onSyncQuery={(val) => {
+              setSearchQuery(val);
+              if (!val) {
+                setSuggestions([]);
+                setShowSuggestions(false);
+              }
+            }}
+            onCommitSearch={addRecentSearch}
           />
         )}
 
