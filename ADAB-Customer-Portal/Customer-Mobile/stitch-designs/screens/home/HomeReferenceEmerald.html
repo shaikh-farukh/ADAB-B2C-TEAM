@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ADAB — Home Redesign (Emerald Signature)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-brand-surface text-light-on-surface font-body antialiased">
+
+  <div class="min-h-screen w-full max-w-md mx-auto bg-brand-surface flex flex-col relative pb-56">
+
+    <!-- Option B: Deep #15803D Emerald Signature Top Bar + White/Mint Category Tab Strip -->
+    <div class="sticky top-0 z-30 shadow-sm">
+      <header
+        class="px-page-margin pt-gutter-sm pb-gutter-sm flex flex-col gap-gutter-sm"
+        style="background: linear-gradient(95deg, #0D3F22 0%, #15803D 52%, #166534 100%);"
+      >
+        <!-- 1. Top Delivery Header Bar -->
+        <div class="flex items-center justify-between gap-gutter-xs">
+          <div class="flex items-center gap-gutter-xs min-w-0">
+            <a
+              href="../account/AccountRewards.html"
+              aria-label="Account profile"
+              class="w-9 h-9 rounded-full bg-brand-emerald-deep/70 border border-white/25 inline-flex items-center justify-center text-light-on-primary shrink-0"
+            >
+              <span class="material-symbols-outlined text-title-md" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">person</span>
+            </a>
+
+            <button type="button" class="flex flex-col text-left min-w-0 cursor-pointer">
+              <span class="font-headline text-title-md text-light-on-primary leading-tight tabular-nums" data-design-text-token="title-md">
+                Delivery in 14–45 Mins
+              </span>
+              <span class="inline-flex items-center gap-0.5 font-body text-body-sm text-light-primary-container truncate" data-design-text-token="body-sm">
+                <span class="truncate">Home - Ahmedabad, 380007</span>
+                <span class="material-symbols-outlined text-body-md shrink-0" aria-hidden="true">expand_more</span>
+              </span>
+            </button>
+          </div>
+
+          <!-- Gold/Amber Rewards Pass Badge Pill -->
+          <a
+            href="../account/AccountRewards.html"
+            class="shrink-0 inline-flex items-center gap-1 bg-light-secondary-container text-light-on-secondary-container rounded-full px-gutter-xs py-1 font-label text-label-sm shadow-sm"
+          >
+            <span class="material-symbols-outlined text-body-sm text-brand-orange-dark" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">workspace_premium</span>
+            <span data-design-text-token="label-sm">Pass</span>
+          </a>
+        </div>
+
+        <!-- 2. Rounded White Search Bar -->
+        <form
+          data-component-id="searchbar-standard"
+          data-component-type="searchbar"
+          data-component-variant="standard"
+          role="search"
+          class="w-full bg-brand-card rounded-full flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs shadow-sm"
+          onsubmit="return false;"
+        >
+          <span class="material-symbols-outlined text-title-md text-light-on-surface-variant shrink-0" aria-hidden="true">search</span>
+          <input
+            type="search"
+            aria-label="Search groceries"
+            placeholder="Search vegetables, milk, atta..."
+            class="w-full bg-transparent border-0 p-0 font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:ring-0"
+          />
+          <button type="button" aria-label="Voice search" class="text-light-primary inline-flex items-center justify-center shrink-0 cursor-pointer">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">mic</span>
+          </button>
+        </form>
+      </header>
+
+      <!-- 3. White/Mint Horizontal Quick-Category Icon Tab Strip -->
+      <div class="bg-brand-card border-b border-light-outline-variant/70 px-page-margin pt-gutter-xs grid grid-cols-5 gap-1 text-center">
+        <button type="button" class="flex flex-col items-center gap-1 pb-1.5 border-b-2 border-light-primary text-light-primary cursor-pointer">
+          <span class="material-symbols-outlined text-title-md" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">apps</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">All</span>
+        </button>
+        <button type="button" class="flex flex-col items-center gap-1 pb-1.5 border-b-2 border-transparent text-light-on-surface-variant cursor-pointer">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">shopping_basket</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Groceries</span>
+        </button>
+        <button type="button" class="flex flex-col items-center gap-1 pb-1.5 border-b-2 border-transparent text-light-on-surface-variant cursor-pointer">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">nutrition</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Fresh</span>
+        </button>
+        <button type="button" class="flex flex-col items-center gap-1 pb-1.5 border-b-2 border-transparent text-light-on-surface-variant cursor-pointer">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">water_drop</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Dairy</span>
+        </button>
+        <button type="button" class="flex flex-col items-center gap-1 pb-1.5 border-b-2 border-transparent text-light-on-surface-variant cursor-pointer">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">soap</span>
+          <span class="font-label text-label-sm truncate w-full" data-design-text-token="label-sm">Personal Care</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Content -->
+    <main class="flex flex-col gap-gutter-md">
+
+      <!-- 4. Hero Sale Showcase Container with 3x2 Deal Grid -->
+      <section
+        aria-label="ADAB Neighbourhood Grocery Sale"
+        class="px-page-margin pt-gutter-md pb-gutter-lg flex flex-col gap-gutter-sm"
+        style="background: linear-gradient(180deg, #0D3F22 0%, #15803D 55%, #166534 100%);"
+      >
+        <div class="flex flex-col items-center text-center gap-1">
+          <span class="inline-flex items-center gap-1.5 bg-light-secondary-container text-light-on-secondary-container px-gutter-sm py-0.5 rounded-full font-label text-label-sm tracking-wide" data-design-text-token="label-sm">
+            <span class="material-symbols-outlined text-body-sm text-brand-orange-dark" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">local_fire_department</span>
+            ADAB NEIGHBOURHOOD GROCERY SALE
+          </span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-gutter-xs items-stretch">
+          <a href="../browse/BrowseEssentials.html" class="h-full bg-brand-card rounded-md p-2 shadow-sm flex flex-col justify-between min-h-28">
+            <span class="font-title text-label-md text-light-on-surface leading-tight" data-design-text-token="label-md">Cooking Essentials</span>
+            <div class="flex items-end justify-between gap-1 pt-2">
+              <span class="font-label text-label-sm text-brand-orange-dark leading-tight tabular-nums" data-design-text-token="label-sm">UP TO 50% OFF</span>
+              <svg viewBox="0 0 36 36" class="w-8 h-8 shrink-0" aria-hidden="true">
+                <rect x="10" y="8" width="16" height="22" rx="4" fill="#FEF3E2" stroke="#D97706" stroke-width="1.5"/>
+                <rect x="14" y="4" width="8" height="4" rx="1.5" fill="#15803D"/>
+                <circle cx="18" cy="19" r="4" fill="#F59E0B"/>
+              </svg>
+            </div>
+          </a>
+
+          <a href="../browse/BrowseEssentials.html" class="h-full bg-brand-card rounded-md p-2 shadow-sm flex flex-col justify-between min-h-28">
+            <span class="font-title text-label-md text-light-on-surface leading-tight" data-design-text-token="label-md">Food &amp; Beverages</span>
+            <div class="flex items-end justify-between gap-1 pt-2">
+              <span class="font-label text-label-sm text-brand-orange-dark leading-tight tabular-nums" data-design-text-token="label-sm">UP TO 60% OFF</span>
+              <svg viewBox="0 0 36 36" class="w-8 h-8 shrink-0" aria-hidden="true">
+                <rect x="11" y="10" width="14" height="20" rx="3" fill="#FCE8E6" stroke="#EA580C" stroke-width="1.5"/>
+                <path d="M14 10 L18 5 L22 10" stroke="#15803D" stroke-width="2" fill="none"/>
+                <circle cx="18" cy="20" r="3.5" fill="#EA580C"/>
+              </svg>
+            </div>
+          </a>
+
+          <a href="../browse/BrowseEssentials.html" class="h-full bg-brand-card rounded-md p-2 shadow-sm flex flex-col justify-between min-h-28">
+            <span class="font-title text-label-md text-light-on-surface leading-tight" data-design-text-token="label-md">Cleaning Essentials</span>
+            <div class="flex items-end justify-between gap-1 pt-2">
+              <span class="font-label text-label-sm text-brand-orange-dark leading-tight tabular-nums" data-design-text-token="label-sm">UP TO 60% OFF</span>
+              <svg viewBox="0 0 36 36" class="w-8 h-8 shrink-0" aria-hidden="true">
+                <path d="M12 14 H24 L26 28 H10 Z" fill="#E8F1FB" stroke="#15803D" stroke-width="1.5"/>
+                <rect x="15" y="7" width="6" height="7" rx="1.5" fill="#15803D"/>
+                <circle cx="18" cy="21" r="3" fill="#41A35B"/>
+              </svg>
+            </div>
+          </a>
+
+          <a href="../browse/BrowseEssentials.html" class="h-full bg-brand-card rounded-md p-2 shadow-sm flex flex-col justify-between min-h-28">
+            <span class="font-title text-label-md text-light-on-surface leading-tight" data-design-text-token="label-md">Personal Care</span>
+            <div class="flex items-end justify-between gap-1 pt-2">
+              <span class="font-label text-label-sm text-brand-orange-dark leading-tight tabular-nums" data-design-text-token="label-sm">UP TO 50% OFF</span>
+              <svg viewBox="0 0 36 36" class="w-8 h-8 shrink-0" aria-hidden="true">
+                <rect x="8" y="13" width="20" height="14" rx="6" fill="#E6F4EA" stroke="#15803D" stroke-width="1.5"/>
+                <circle cx="18" cy="20" r="3.5" fill="#15803D"/>
+              </svg>
+            </div>
+          </a>
+
+          <a href="../browse/BrowseEssentials.html" class="h-full bg-brand-card rounded-md p-2 shadow-sm flex flex-col justify-between min-h-28">
+            <span class="font-title text-label-md text-light-on-surface leading-tight" data-design-text-token="label-md">Fruits &amp; Vegetables</span>
+            <div class="flex items-end justify-between gap-1 pt-2">
+              <span class="font-label text-label-sm text-brand-orange-dark leading-tight tabular-nums" data-design-text-token="label-sm">UP TO 30% OFF</span>
+              <svg viewBox="0 0 36 36" class="w-8 h-8 shrink-0" aria-hidden="true">
+                <circle cx="18" cy="21" r="8" fill="#EA580C"/>
+                <path d="M18 13 C18 9, 23 8, 24 11 C21 12, 19 13, 18 13 Z" fill="#15803D"/>
+              </svg>
+            </div>
+          </a>
+
+          <a href="../browse/BrowseEssentials.html" class="h-full bg-brand-card rounded-md p-2 shadow-sm flex flex-col justify-between min-h-28">
+            <span class="font-title text-label-md text-light-on-surface leading-tight" data-design-text-token="label-md">Puja &amp; Daily Needs</span>
+            <div class="flex items-end justify-between gap-1 pt-2">
+              <span class="font-label text-label-sm text-brand-orange-dark leading-tight tabular-nums" data-design-text-token="label-sm">UP TO 55% OFF</span>
+              <svg viewBox="0 0 36 36" class="w-8 h-8 shrink-0" aria-hidden="true">
+                <path d="M8 22 Q18 30 28 22 Z" fill="#D97706"/>
+                <path d="M18 10 Q22 15 18 20 Q14 15 18 10 Z" fill="#F59E0B"/>
+              </svg>
+            </div>
+          </a>
+        </div>
+      </section>
+
+      <!-- 5. Horizontal Bank/UPI Promo Strip -->
+      <section aria-label="UPI Offer" class="px-page-margin">
+        <div class="bg-brand-card rounded-full border border-light-outline-variant/70 px-gutter-md py-gutter-xs shadow-sm flex items-center justify-between gap-gutter-xs">
+          <div class="flex items-center gap-gutter-xs min-w-0">
+            <span class="w-7 h-7 rounded-full bg-pastel-produce text-light-primary inline-flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-body-md" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">account_balance_wallet</span>
+            </span>
+            <span class="font-label text-label-md text-light-on-surface truncate tabular-nums" data-design-text-token="label-md">
+              ADAB Pay &amp; UPI Offer - 10% off on orders above ₹750*
+            </span>
+          </div>
+          <span class="material-symbols-outlined text-title-md text-light-primary shrink-0" aria-hidden="true">chevron_right</span>
+        </div>
+      </section>
+
+      <!-- 6. "Buy Again" Product Rail -->
+      <section aria-labelledby="buy-again-heading-b" class="flex flex-col gap-gutter-sm">
+        <div class="flex flex-col items-center justify-center px-page-margin">
+          <h2 id="buy-again-heading-b" class="font-headline text-headline-sm text-light-on-surface" data-design-text-token="headline-sm">
+            Buy Again
+          </h2>
+          <svg viewBox="0 0 80 8" class="w-20 h-2 mt-0.5" aria-hidden="true">
+            <path d="M4 6 Q40 1 76 6" stroke="#15803D" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+          </svg>
+        </div>
+
+        <div class="flex items-stretch gap-gutter-sm overflow-x-auto no-scrollbar px-page-margin pb-gutter-xs">
+          <article class="shrink-0 w-36 bg-brand-card rounded-lg border border-light-outline-variant/60 p-gutter-xs shadow-sm flex flex-col justify-between gap-gutter-xs">
+            <div class="flex flex-col gap-1">
+              <img src="../../images/prod_tomatoes.jpg" alt="Desi Red Tomatoes" class="w-full h-24 rounded-md object-cover bg-light-surface-container-low" />
+              <span class="font-body text-body-sm text-light-on-surface-variant truncate" data-design-text-token="body-sm">Gupta Kirana</span>
+              <h3 class="font-title text-title-sm text-light-on-surface leading-snug truncate" data-design-text-token="title-sm">Desi Red Tomatoes</h3>
+            </div>
+            <div class="flex items-center justify-between gap-1 pt-1">
+              <span class="font-title text-title-sm text-light-on-surface tabular-nums" data-design-text-token="title-sm">₹28</span>
+              <button type="button" class="bg-light-primary text-light-on-primary px-gutter-sm py-1 rounded font-label text-label-sm cursor-pointer" data-design-text-token="label-sm">ADD</button>
+            </div>
+          </article>
+
+          <article class="shrink-0 w-36 bg-brand-card rounded-lg border border-light-outline-variant/60 p-gutter-xs shadow-sm flex flex-col justify-between gap-gutter-xs">
+            <div class="flex flex-col gap-1">
+              <img src="../../images/prod_milk.jpg" alt="Amul Taaza Milk" class="w-full h-24 rounded-md object-cover bg-light-surface-container-low" />
+              <span class="font-body text-body-sm text-light-on-surface-variant truncate" data-design-text-token="body-sm">Sharma Dairy</span>
+              <h3 class="font-title text-title-sm text-light-on-surface leading-snug truncate" data-design-text-token="title-sm">Amul Taaza Milk</h3>
+            </div>
+            <div class="flex items-center justify-between gap-1 pt-1">
+              <span class="font-title text-title-sm text-light-on-surface tabular-nums" data-design-text-token="title-sm">₹54</span>
+              <button type="button" class="bg-light-primary text-light-on-primary px-gutter-sm py-1 rounded font-label text-label-sm cursor-pointer" data-design-text-token="label-sm">ADD</button>
+            </div>
+          </article>
+
+          <article class="shrink-0 w-36 bg-brand-card rounded-lg border border-light-outline-variant/60 p-gutter-xs shadow-sm flex flex-col justify-between gap-gutter-xs">
+            <div class="flex flex-col gap-1">
+              <img src="../../images/prod_atta.jpg" alt="Chakki Wheat Atta" class="w-full h-24 rounded-md object-cover bg-light-surface-container-low" />
+              <span class="font-body text-body-sm text-light-on-surface-variant truncate" data-design-text-token="body-sm">Lakshmi Stores</span>
+              <h3 class="font-title text-title-sm text-light-on-surface leading-snug truncate" data-design-text-token="title-sm">Chakki Wheat Atta</h3>
+            </div>
+            <div class="flex items-center justify-between gap-1 pt-1">
+              <span class="font-title text-title-sm text-light-on-surface tabular-nums" data-design-text-token="title-sm">₹238</span>
+              <button type="button" class="bg-light-primary text-light-on-primary px-gutter-sm py-1 rounded font-label text-label-sm cursor-pointer" data-design-text-token="label-sm">ADD</button>
+            </div>
+          </article>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- 7. Bottom Sticky Savings & Coupon Dock + Floating Emerald Cart Bar above 4-Tab BottomNav -->
+    <div class="fixed bottom-16 left-0 right-0 z-30 pointer-events-none">
+      <div class="max-w-md mx-auto px-page-margin pb-1.5 flex flex-col gap-1.5 pointer-events-auto">
+        <!-- Stacked White Bar 1: Amber Checkmark + Reward Savings -->
+        <div class="bg-brand-card border border-light-outline-variant/70 rounded-lg px-gutter-sm py-1 shadow-sm flex items-center gap-gutter-xs">
+          <span class="w-5 h-5 rounded-full bg-light-secondary-container text-brand-orange-dark inline-flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-body-sm" aria-hidden="true">check</span>
+          </span>
+          <span class="font-label text-label-sm text-light-on-surface tabular-nums" data-design-text-token="label-sm">
+            You're saving ₹43 with ADAB Rewards
+          </span>
+        </div>
+
+        <!-- Stacked White Bar 2: Emerald Coupon + APPLY > -->
+        <div class="bg-brand-card border border-light-outline-variant/70 rounded-lg px-gutter-sm py-1 shadow-sm flex items-center justify-between gap-gutter-xs">
+          <div class="flex items-center gap-gutter-xs min-w-0">
+            <span class="w-5 h-5 rounded-full bg-light-primary-container text-light-primary inline-flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-body-sm" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">local_offer</span>
+            </span>
+            <span class="font-label text-label-sm text-light-on-surface truncate" data-design-text-token="label-sm">
+              Free delivery coupon unlocked!
+            </span>
+          </div>
+          <button type="button" class="shrink-0 font-label text-label-sm text-light-primary cursor-pointer" data-design-text-token="label-sm">
+            APPLY &gt;
+          </button>
+        </div>
+
+        <!-- Floating Emerald Cart Bar -->
+        <a
+          href="../cart/CartCheckout.html"
+          class="w-full bg-light-primary text-light-on-primary rounded-lg px-gutter-md py-gutter-xs shadow-lg flex items-center justify-between gap-gutter-sm hover:bg-brand-emerald-mid transition-colors"
+        >
+          <div class="flex items-center gap-gutter-xs">
+            <span class="material-symbols-outlined text-title-md text-light-on-primary" aria-hidden="true">shopping_bag</span>
+            <span class="font-title text-title-sm text-light-on-primary tabular-nums" data-design-text-token="title-sm">3 items • ₹110</span>
+          </div>
+          <span class="inline-flex items-center gap-1 font-label text-label-md text-light-on-primary" data-design-text-token="label-md">
+            View Cart
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">arrow_forward</span>
+          </span>
+        </a>
+      </div>
+    </div>
+
+    <!-- Option B: 4-Tab BottomNav (Home, Categories, Shops, Account) -->
+    <nav aria-label="Primary navigation" class="fixed bottom-0 left-0 right-0 z-40 bg-brand-card border-t border-light-outline-variant shadow-sm">
+      <div class="max-w-md mx-auto grid grid-cols-4 h-16 items-center">
+        <a href="#home" aria-current="page" class="flex flex-col items-center justify-center gap-0.5 text-light-primary">
+          <span class="material-symbols-outlined text-headline-md" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">home</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Home</span>
+        </a>
+        <a href="../browse/BrowseEssentials.html" class="flex flex-col items-center justify-center gap-0.5 text-light-on-surface-variant hover:text-light-primary transition-colors">
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">grid_view</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Categories</span>
+        </a>
+        <a href="../stores/NeighbourhoodShops.html" class="flex flex-col items-center justify-center gap-0.5 text-light-on-surface-variant hover:text-light-primary transition-colors">
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">storefront</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Shops</span>
+        </a>
+        <a href="../account/AccountRewards.html" class="flex flex-col items-center justify-center gap-0.5 text-light-on-surface-variant hover:text-light-primary transition-colors">
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">person</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Account</span>
+        </a>
+      </div>
+    </nav>
+
+  </div>
+
+</body>
+</html>

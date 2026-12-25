@@ -1,0 +1,33 @@
+{
+  "expo": {
+    "name": "ADAB",
+    "slug": "adab-customer-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/adab-favicon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#15803D",
+        "foregroundImage": "./assets/adab-favicon.png"
+      },
+      "package": "com.adab.customer"
+    },
+    "web": {
+      "favicon": "./assets/adab-favicon.png"
+    },
+    "plugins": [
+      "expo-font",
+      "./plugins/withCleartextTraffic",
+      "expo-sharing"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "73a89977-31f2-4543-97ce-63f6ddb66c26"
+      }
+    }
+  }
+}

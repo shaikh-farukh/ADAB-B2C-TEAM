@@ -582,7 +582,14 @@ async function createOrderFromCart({
     // 8. For COD orders, clear the cart immediately since no gateway callback is needed.
     // For Online Payments, retain the cart until payment is verified and confirmed so customer does not lose their basket if payment fails or is cancelled.
     if (isCod) {
-      await client.query(`DELETE FROM cart_items WHERE cart_id = $1`, [cartId]);
+      if (customerUser?.id) {
+        await client.query(
+          `DELETE FROM cart_items WHERE cart_id = $1 OR cart_id IN (SELECT id FROM carts WHERE customer_id = $2)`,
+          [cartId, customerUser.id]
+        );
+      } else {
+        await client.query(`DELETE FROM cart_items WHERE cart_id = $1`, [cartId]);
+      }
       await client.query(`UPDATE carts SET updated_at = NOW() WHERE id = $1`, [cartId]);
     } else {
       await client.query(
