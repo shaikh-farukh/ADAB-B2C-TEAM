@@ -13,7 +13,7 @@ describe('Day 2 Frontend Task 1: Shopping Cart UI (sec-cart)', () => {
 
     expect(html).toContain('id="sec-cart"');
     expect(html).toContain('id="cartEmpty"');
-    expect(html).toContain('Your basket is empty');
+    expect(html).toContain('Your cart is empty');
     expect(html).toContain('lucide-shopping-basket');
     expect(html).toContain('Start Shopping');
   });

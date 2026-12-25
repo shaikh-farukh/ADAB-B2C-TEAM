@@ -1090,7 +1090,7 @@ export default function CheckoutView({
     });
     setPaymentNotice({
       type: 'warning',
-      message: `Your basket and address are safely preserved. ${prevError} Choose another payment method below.`
+      message: `Your cart and address are safely preserved. ${prevError} Choose another payment method below.`
     });
     const el = document.getElementById('sec-payment-method');
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1140,7 +1140,7 @@ export default function CheckoutView({
     });
     setPaymentNotice({
       type: 'info',
-      message: 'Payment was cancelled. Your basket and delivery details are preserved so you can resume whenever ready.'
+      message: 'Payment was cancelled. Your cart and delivery details are preserved so you can resume whenever ready.'
     });
     const el = document.getElementById('sec-payment-method');
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1183,6 +1183,55 @@ export default function CheckoutView({
           <span>{errorMessage}</span>
         </div>
       )}
+
+      {/* 4-Step Checkout Progress Indicator */}
+      <nav aria-label="Checkout steps" className="mb-5 bg-white border border-slate-200/80 rounded-2xl px-4 py-3 shadow-2xs">
+        <ol className="flex items-center justify-between gap-2 max-w-2xl mx-auto">
+          {[
+            { id: 1, label: 'Address', done: Boolean(address && address.address_line) },
+            { id: 2, label: 'Delivery', done: Boolean(address && address.address_line) },
+            { id: 3, label: 'Payment', done: Boolean(paymentMethod) },
+            { id: 4, label: 'Review', done: false },
+          ].map((step, idx, arr) => {
+            const isActive =
+              (idx === 0 && !step.done) ||
+              (idx === 2 && arr[0].done && !step.done) ||
+              (idx === 3 && arr[0].done && arr[2].done);
+            return (
+              <li key={step.id} className="flex items-center gap-2 flex-1 last:flex-none min-w-0">
+                <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                  <span
+                    className={`w-6 h-6 rounded-full text-[11px] font-black flex items-center justify-center border transition-colors ${
+                      step.done
+                        ? 'bg-brand-700 text-white border-brand-700'
+                        : isActive
+                        ? 'bg-brand-50 text-brand-800 border-brand-700 ring-2 ring-brand-700/15'
+                        : 'bg-slate-100 text-slate-500 border-slate-200'
+                    }`}
+                  >
+                    {step.done ? '✓' : step.id}
+                  </span>
+                  <span
+                    className={`text-[11px] sm:text-xs font-bold whitespace-nowrap ${
+                      step.done || isActive ? 'text-slate-900' : 'text-slate-400'
+                    }`}
+                  >
+                    {step.label}
+                  </span>
+                </div>
+                {idx < arr.length - 1 && (
+                  <span
+                    aria-hidden="true"
+                    className={`hidden sm:block flex-1 h-0.5 rounded-full ${
+                      step.done ? 'bg-brand-700' : 'bg-slate-200'
+                    }`}
+                  />
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
 
       {/* Responsive 2-Column Checkout Grid (Left: Steps 1 & 2; Right: Sticky Order Summary & CTA) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 xl:gap-7 items-start">
@@ -1249,15 +1298,16 @@ export default function CheckoutView({
                       : 'bg-emerald-50 text-brand-green'
                   }`}
                 >
-                  <i
-                    className={
+                  <Icon
+                    name={
                       address.label?.toLowerCase() === 'work' || address.label?.toLowerCase() === 'office'
-                        ? 'fa-solid fa-briefcase'
+                        ? 'briefcase'
                         : address.label?.toLowerCase() === 'other'
-                        ? 'fa-solid fa-location-dot'
-                        : 'fa-solid fa-house'
+                        ? 'location-dot'
+                        : 'house'
                     }
-                  ></i>
+                    className="w-5 h-5"
+                  />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
@@ -2327,7 +2377,7 @@ export default function CheckoutView({
                 onClick={onBackToCart}
                 className="w-full text-center text-xs font-bold text-gray-500 hover:text-gray-800 py-1.5 cursor-pointer transition"
               >
-                ← Return to Basket
+                ← Return to Cart
               </button>
             </div>
 
@@ -2617,7 +2667,7 @@ export default function CheckoutView({
                   <div>
                     <span className="font-extrabold">All items and delivery address preserved:</span>
                     <div className="text-emerald-800 text-[10px] mt-0.5">
-                      Your basket is ready and your slot is held. You can complete payment at any time.
+                      Your cart is ready and your slot is held. You can complete payment at any time.
                     </div>
                   </div>
                 </div>
@@ -2657,7 +2707,7 @@ export default function CheckoutView({
                     }}
                     className="w-full text-center text-xs text-gray-400 hover:text-gray-700 py-1 cursor-pointer font-semibold"
                   >
-                    ← Return to Basket
+                    ← Return to Cart
                   </button>
                 </div>
               </div>
