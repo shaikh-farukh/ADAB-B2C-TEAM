@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { OrderAPI } from '../services/api';
 
 import Icon from './ui/Icon';
+import { DELIVERY_ETA, formatPrice, formatStoreName } from '../constants/branding';
 /**
  * Order Success Screen Component (sec-order-success)
  * Displays authoritative order reference, delivery address with geocoded coordinates,
@@ -120,41 +121,40 @@ export default function OrderSuccessView({
       <div className="w-full space-y-5">
         
         {/* Hero Celebration Card - Full container width with rich emerald gradient */}
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-600 p-6 sm:p-8 text-white shadow-xl shadow-emerald-600/20">
+        <div className="relative overflow-hidden rounded-3xl hero-mesh-emerald p-6 sm:p-8 text-white shadow-lg">
           <div className="pointer-events-none absolute -right-12 -top-12 h-64 w-64 rounded-full bg-white/10 blur-2xl"></div>
           <div className="pointer-events-none absolute -bottom-12 -left-12 h-64 w-64 rounded-full bg-emerald-400/20 blur-2xl"></div>
 
           <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-6 text-center md:text-left">
             <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-5">
-              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white/20 backdrop-blur-md border border-white/30 flex items-center justify-center text-3xl sm:text-4xl text-white shadow-inner shrink-0 animate-bounce">
+              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white/20 backdrop-blur-md border border-white/30 flex items-center justify-center text-3xl sm:text-4xl text-white shadow-inner shrink-0">
                 ✓
               </div>
               <div>
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 backdrop-blur-xs text-xs font-bold text-emerald-100 mb-2">
-                  <span className="w-2 h-2 rounded-full bg-emerald-300 animate-ping"></span>
-                  <span>Order Handshake Verified</span>
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-xs text-xs font-bold text-emerald-100 mb-2">
+                  <span>Order Confirmed</span>
                 </div>
                 <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white m-0">
-                  Order Placed Successfully! 🎉
+                  Order Placed Successfully!
                 </h1>
                 <p className="text-xs sm:text-sm text-emerald-100 mt-1 max-w-xl leading-relaxed">
-                  Thank you for shopping on ADAB! Your multi-seller order has been received and routed to the respective store fulfillment queues.
+                  Thank you for shopping on ADAB. Your order has been sent to the local store fulfillment queue.
                 </p>
               </div>
             </div>
 
             {/* Quick ETA & Speed Pill */}
             <div className="shrink-0 flex flex-col sm:flex-row md:flex-col items-center sm:items-end gap-2.5">
-              <div className="inline-flex items-center gap-2 bg-white text-emerald-900 font-extrabold text-xs sm:text-sm rounded-2xl px-4 py-2.5 shadow-md">
-                <span className="text-amber-500 text-sm">⚡</span>
+              <div className="inline-flex items-center gap-2 bg-white text-brand-900 font-extrabold text-xs sm:text-sm rounded-2xl px-4 py-2.5 shadow-md">
+                <Icon name="bolt" className="text-accent-500 text-sm" />
                 <span>Estimated Delivery:</span>
-                <span className="text-emerald-700 font-black">14–30 Mins Express</span>
+                <span className="text-brand-700 font-black">{DELIVERY_ETA}</span>
               </div>
               <div className="text-[11px] text-emerald-100 font-semibold flex items-center gap-2">
-                <span>Riders assigned upon packaging</span>
+                <span>Rider assigned once packed</span>
                 <span>•</span>
-                <span className="bg-emerald-700/60 px-2 py-0.5 rounded-md font-bold uppercase tracking-wider text-[10px]">
-                  ● {orderStatus}
+                <span className="bg-brand-800/70 px-2 py-0.5 rounded-md font-bold uppercase tracking-wider text-[10px]">
+                  {orderStatus}
                 </span>
               </div>
             </div>
@@ -190,8 +190,8 @@ export default function OrderSuccessView({
                     {/* Store Header */}
                     <div className="flex justify-between items-center">
                       <div className="text-xs sm:text-sm font-extrabold text-gray-900 flex items-center gap-1.5">
-                        <span>🏪</span>
-                        <span>{store.storeName}</span>
+                        <Icon name="store" className="text-brand-700 text-xs" />
+                        <span>{formatStoreName(store.storeName)}</span>
                       </div>
                       <span className="text-[10px] font-extrabold bg-slate-200 text-slate-700 rounded-md px-2 py-0.5">
                         Store Status: {store.status}
@@ -217,11 +217,11 @@ export default function OrderSuccessView({
                                 </span>
                                 <span className="font-semibold text-gray-800 truncate">{name}</span>
                               </div>
-                              <div className="font-extrabold text-gray-900 text-right shrink-0">
-                                <span>₹{lineTotal.toFixed(2)}</span>
+                              <div className="font-extrabold text-gray-900 text-right shrink-0 tabular-nums">
+                                <span>{formatPrice(lineTotal)}</span>
                                 {qty > 1 && (
                                   <span className="text-gray-400 font-normal text-[10px] ml-1">
-                                    (₹{price.toFixed(2)} ea)
+                                    ({formatPrice(price)} ea)
                                   </span>
                                 )}
                               </div>
@@ -288,7 +288,7 @@ export default function OrderSuccessView({
           {/* ========================================================= */}
           {/* RIGHT RAIL (lg:col-span-5 xl:col-span-5): Sticky Actions  */}
           {/* ========================================================= */}
-          <div className="lg:col-span-5 xl:col-span-5 space-y-4 lg:sticky lg:top-20">
+          <div className="lg:col-span-5 xl:col-span-5 space-y-4 lg:sticky lg:top-[124px]">
             
             {/* Quick Actions (At TOP of right rail: NO SCROLLING NEEDED!) */}
             <div className="bg-white rounded-3xl p-5 border border-gray-100 shadow-sm space-y-3">
@@ -389,8 +389,8 @@ export default function OrderSuccessView({
               </div>
               <div className="flex items-baseline justify-between pt-1">
                 <span className="text-xs text-gray-500 font-medium">Total Paid / Due:</span>
-                <span className="text-xl font-black text-emerald-700">
-                  ₹{grandTotal.toFixed(2)}
+                <span className="text-xl font-black text-brand-700 tabular-nums">
+                  {formatPrice(grandTotal)}
                 </span>
               </div>
               <div className="text-[11px] text-gray-500 bg-gray-50 p-2.5 rounded-xl border border-gray-100">

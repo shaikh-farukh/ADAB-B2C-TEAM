@@ -388,7 +388,7 @@ export default function App() {
       try {
         const mergeRes = await CartAPI.mergeCartItems(user.id || user.userId, sessionToken);
         if (mergeRes?.status === 'success' && mergeRes?.data?.items?.length > 0) {
-          showToast('🛒 Your guest basket has been synced to your account!');
+          showToast('Your guest cart has been synced to your account!');
         }
       } catch (err) {
         console.debug('Cart auto-merge note:', err.message);

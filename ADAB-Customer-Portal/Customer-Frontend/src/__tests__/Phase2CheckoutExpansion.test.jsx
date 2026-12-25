@@ -127,6 +127,6 @@ describe('Phase 2 Frontend: Multi-Seller Checkout & Idempotent Order Locking', (
     );
 
     expect(html).toContain('Delivery Destination');
-    expect(html).toContain('Return to Basket');
+    expect(html).toContain('Return to Cart');
   });
 });

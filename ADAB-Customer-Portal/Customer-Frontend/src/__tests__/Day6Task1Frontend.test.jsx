@@ -173,15 +173,15 @@ describe('Day 6 Frontend Task 1: Live Checkout & Real Order Placement Handshake'
     expect(html).toContain('Surat Organics &amp; Farm Produce');
     expect(html).toContain('Organic Desi Cow Ghee 500g');
     expect(html).toContain('Fresh Farm Spinach 250g');
-    expect(html).toContain('550.00');
+    expect(html).toContain('₹550');
 
     // Store 2
     expect(html).toContain('Gujarat Traditional Spices');
     expect(html).toContain('Unpolished Cumin Seeds 200g');
-    expect(html).toContain('500.00');
+    expect(html).toContain('₹500');
 
     // Total Amount
-    expect(html).toContain('1250.00');
+    expect(html).toContain('₹1,250');
   });
 
   it('5. Correctly renders payment confirmation handshake for Paid Online (UPI/Card)', () => {

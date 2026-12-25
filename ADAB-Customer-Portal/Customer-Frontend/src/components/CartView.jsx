@@ -2,6 +2,12 @@ import { useState, useEffect } from 'react';
 import { CartAPI, CustomerAPI } from '../services/api';
 
 import Icon from './ui/Icon';
+import {
+  formatPrice,
+  formatStoreName,
+  RETURN_WINDOW_FRESH,
+  RETURN_WINDOW_STANDARD,
+} from '../constants/branding';
 /**
  * Shopping Cart Screen (sec-cart) Component
  * Matches project arch/unified-customer-portal-demo.html
@@ -429,12 +435,12 @@ export default function CartView({
     return (
       <section id="sec-cart" className="pt-2 pb-2 sm:pb-3">
         <div id="cartEmpty" className="text-center py-16 bg-white rounded-3xl border border-gray-100 p-6 shadow-sm">
-          <div className="w-20 h-20 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center text-4xl mx-auto mb-4 animate-bounce">
+          <div className="w-20 h-20 bg-brand-50 text-brand-700 rounded-full flex items-center justify-center text-4xl mx-auto mb-4">
             <Icon name="basket-shopping" />
           </div>
-          <div className="font-extrabold text-xl text-gray-900">Your basket is empty</div>
-          <p className="text-xs text-gray-500 mt-1.5 max-w-xs mx-auto">
-            Explore local shops in your area and add fresh groceries, dairy, or fashion items.
+          <div className="font-extrabold text-xl text-slate-900">Your cart is empty</div>
+          <p className="text-xs text-slate-500 mt-1.5 max-w-xs mx-auto">
+            Explore local shops in your area and add fresh groceries, dairy, and everyday essentials.
           </p>
           <button
             type="button"
@@ -464,9 +470,9 @@ export default function CartView({
                 <Icon name="shield-halved" className="text-sm" />
               </div>
               <div className="flex-1 min-w-0">
-                <div className="font-bold text-emerald-950 flex items-center gap-1.5">
-                  <span>Neighborhood Shop Direct</span>
-                  <span className="text-[9px] bg-emerald-100 text-emerald-800 font-extrabold px-1.5 py-0.2 rounded-full uppercase">100% Genuine</span>
+                <div className="font-bold text-emerald-950 flex flex-wrap items-center gap-1.5">
+                  <span className="whitespace-nowrap">Neighborhood Shop Direct</span>
+                  <span className="text-[9px] bg-emerald-100 text-emerald-800 font-extrabold px-1.5 py-0.5 rounded-full uppercase whitespace-nowrap shrink-0">100% Genuine</span>
                 </div>
                 <div className="text-emerald-800 text-[11px] mt-0.5">
                   Orders are packed fresh and dispatched straight from local stores.
@@ -479,14 +485,14 @@ export default function CartView({
               onClick={() => setShowClearConfirm(true)}
               disabled={loading || isClearing}
               className="text-xs font-bold text-red-600 hover:text-red-700 bg-white hover:bg-red-50 border border-red-200 px-3 py-1.5 rounded-xl shadow-2xs transition flex items-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50"
-              title="Clear all items from your basket"
+              title="Clear all items from your cart"
             >
               <Icon name="trash-can" className="text-[11px]" />
-              <span className="hidden sm:inline">Clear Basket</span>
+              <span className="hidden sm:inline">Clear Cart</span>
             </button>
           </div>
 
-          {/* Phase 1: Clear Basket Confirmation Modal */}
+          {/* Clear Cart Confirmation Modal */}
           {showClearConfirm && (
             <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fadeIn">
               <div className="bg-white rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl border border-gray-100 animate-scaleUp">
@@ -494,7 +500,7 @@ export default function CartView({
                   <Icon name="trash-can" />
                 </div>
                 <div className="text-center">
-                  <h3 className="font-black text-gray-900 text-base">Clear your entire basket?</h3>
+                  <h3 className="font-black text-gray-900 text-base">Clear your entire cart?</h3>
                   <p className="text-xs text-gray-500 mt-1.5 leading-relaxed">
                     This will remove all items across all sellers currently in your cart. This action cannot be undone.
                   </p>
@@ -604,7 +610,7 @@ export default function CartView({
 
               <div className="text-[11px] text-red-800 font-medium bg-red-100/60 p-2.5 rounded-xl flex items-center gap-2">
                 <Icon name="circle-info" className="text-red-600 shrink-0" />
-                <span>We've automatically synchronized your basket. Please adjust quantities or remove unavailable items to proceed.</span>
+                <span>We've automatically synchronized your cart. Please adjust quantities or remove unavailable items to proceed.</span>
               </div>
             </div>
           )}
@@ -638,7 +644,7 @@ export default function CartView({
 
                     <div className="flex-1 min-w-0">
                       <div className="font-extrabold text-sm text-gray-900 truncate">
-                        {storeGroup.store_name}
+                        {formatStoreName(storeGroup.store_name)}
                       </div>
                       <div className="flex items-center gap-1.5 mt-0.5">
                         <span className="store-chip !text-[9px] !py-0.5 !px-1.5">
@@ -651,8 +657,8 @@ export default function CartView({
                     </div>
 
                     <div className="text-right shrink-0">
-                      <span className="text-xs font-black text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200 inline-block shadow-2xs">
-                        {`₹${storeSubtotal}`}
+                      <span className="text-xs font-black text-brand-800 bg-brand-50 px-2.5 py-1 rounded-full border border-brand-200 inline-block shadow-2xs tabular-nums">
+                        {formatPrice(storeSubtotal)}
                       </span>
                     </div>
                   </div>
@@ -689,11 +695,11 @@ export default function CartView({
                               {item.product_name || item.name || 'Item'}
                             </div>
                             <div className="flex items-baseline gap-1.5 mt-0.5">
-                              <span className="font-extrabold text-brand-dark text-xs">
-                                {`₹${itemTotal}`}
+                              <span className="font-extrabold text-brand-800 text-xs tabular-nums">
+                                {formatPrice(itemTotal)}
                               </span>
-                              <span className="text-[10px] font-normal text-gray-400">
-                                {`(${item.unit ? `₹${itemPrice} / ${item.unit}` : `₹${itemPrice} each`})`}
+                              <span className="text-[10px] font-normal text-gray-400 tabular-nums">
+                                {`(${item.unit ? `${formatPrice(itemPrice)} / ${item.unit}` : `${formatPrice(itemPrice)} each`})`}
                               </span>
                             </div>
 
@@ -815,9 +821,8 @@ export default function CartView({
                   </div>
                 </div>
               </div>
-              <span className="text-[10px] bg-emerald-50 text-emerald-700 font-extrabold px-2.5 py-1 rounded-full border border-emerald-200 flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span>Direct Check</span>
+              <span className="text-[10px] bg-brand-50 text-brand-700 font-extrabold px-2.5 py-1 rounded-full border border-brand-200 flex items-center gap-1">
+                <span>Live Estimate</span>
               </span>
             </div>
 
@@ -979,7 +984,7 @@ export default function CartView({
                 <div className="space-y-1.5 text-[11px] text-gray-600 divide-y divide-emerald-100/60 pt-1">
                   {(deliveryEstimateData.seller_estimates || []).map((se) => (
                     <div key={se.seller_id} className="pt-1 flex items-center justify-between">
-                      <span className="font-semibold text-gray-800">{se.store_name}:</span>
+                      <span className="font-semibold text-gray-800">{formatStoreName(se.store_name)}:</span>
                       <span className="font-bold text-gray-900">
                         {se.eligible_for_free_delivery ? 'FREE' : `₹${se.delivery_fee}`}
                         <span className="text-[10px] text-emerald-700 font-semibold ml-1.5">({se.estimated_delivery})</span>
@@ -994,7 +999,7 @@ export default function CartView({
                 <div className="flex items-center justify-between font-extrabold text-emerald-950">
                   <span className="flex items-center gap-1.5">
                     <Icon name="circle-check" className="text-emerald-600" />
-                    <span>PIN {estimatePincode || selectedAddress?.pincode || 'Enter PIN'}: Serviceable</span>
+                    <span>{estimatePincode || selectedAddress?.pincode ? `PIN ${estimatePincode || selectedAddress.pincode}: Serviceable` : 'Estimated Delivery Breakdown'}</span>
                   </span>
                   <span className="text-emerald-800 bg-emerald-100/90 px-2.5 py-0.5 rounded-full text-xs font-black border border-emerald-200">
                     {activeDeliveryFee === 0 ? 'FREE Shipping' : `₹${activeDeliveryFee} Total Delivery`}
@@ -1010,7 +1015,7 @@ export default function CartView({
 
                     return (
                       <div key={st.store_id} className="pt-1 flex items-center justify-between">
-                        <span className="font-semibold text-gray-800">{st.store_name}:</span>
+                        <span className="font-semibold text-gray-800">{formatStoreName(st.store_name)}:</span>
                         <span className="font-bold text-gray-900">
                           {isStoreFree ? 'FREE' : `₹${storeFee}`}
                           <span className="text-[10px] text-emerald-700 font-semibold ml-1.5">({activeEta})</span>
@@ -1109,7 +1114,7 @@ export default function CartView({
             <div className="p-2 bg-gray-50/70 rounded-xl border border-gray-100 flex flex-col items-center">
               <Icon name="arrow-rotate-left" className="text-purple-600 text-base mb-1" />
               <span className="text-[11px] font-bold text-gray-800">Easy Returns</span>
-              <span className="text-[9px] text-gray-400">7-day doorstep return</span>
+              <span className="text-[9px] text-gray-400">{`${RETURN_WINDOW_FRESH} fresh · ${RETURN_WINDOW_STANDARD} others`}</span>
             </div>
           </div>
         </div>
@@ -1136,8 +1141,8 @@ export default function CartView({
             {/* Items Subtotal */}
             <div className="bill-row">
               <span>Items Subtotal</span>
-              <span id="cartSubtotal" className="font-bold text-gray-900">
-                {`₹${subtotal}`}
+              <span id="cartSubtotal" className="font-bold text-gray-900 tabular-nums">
+                {formatPrice(subtotal)}
               </span>
             </div>
 
@@ -1190,8 +1195,8 @@ export default function CartView({
                 <span className="font-black text-gray-900 text-base">To Pay</span>
                 <div className="text-[10px] text-gray-400 font-medium">Inclusive of all local taxes</div>
               </div>
-              <span id="cartTotal" className="font-black text-emerald-800 text-xl tracking-tight">
-                {`₹${grandTotal}`}
+              <span id="cartTotal" className="font-black text-brand-800 text-xl tracking-tight tabular-nums">
+                {formatPrice(grandTotal)}
               </span>
             </div>
 
@@ -1206,27 +1211,32 @@ export default function CartView({
               </span>
             </div>
 
-            {/* Free Delivery Threshold / Progress Tip inside summary */}
+            {/* Free Delivery Threshold / Progress Bar inside summary */}
             {freeDeliveryShortfall > 0 ? (
-              <div className="bg-emerald-50/70 border border-emerald-200/60 rounded-2xl p-2.5 flex items-center justify-between text-xs text-emerald-900 shadow-2xs">
-                <div className="flex items-center gap-2">
-                  <Icon name="truck-fast" className="text-emerald-600 text-sm" />
-                  <div>
-                    <span>{`Add `}<b>{`₹${freeDeliveryShortfall}`}</b>{` for `}</span>
-                    <span className="font-extrabold text-emerald-700 bg-emerald-100 px-1 py-0.2 rounded">FREE Delivery</span>
+              <div className="bg-brand-50/70 border border-brand-200/70 rounded-2xl p-3 space-y-2 text-xs text-brand-900 shadow-2xs">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Icon name="truck-fast" className="text-brand-700 text-sm shrink-0" />
+                    <span className="truncate">
+                      {`Add `}<b>{formatPrice(freeDeliveryShortfall)}</b>{` for `}
+                      <span className="font-extrabold text-brand-800">FREE Delivery</span>
+                    </span>
                   </div>
+                  <span className="text-[10px] font-bold text-brand-700 shrink-0 tabular-nums">
+                    {`${Math.min(100, Math.round((subtotal / activeThreshold) * 100))}%`}
+                  </span>
                 </div>
-                <div className="w-16 bg-emerald-200/50 rounded-full h-1.5 overflow-hidden shrink-0 ml-2">
+                <div className="w-full bg-brand-200/60 rounded-full h-2 overflow-hidden">
                   <div
-                    className="bg-emerald-600 h-1.5 rounded-full transition-all duration-300"
+                    className="bg-brand-700 h-2 rounded-full transition-all duration-300"
                     style={{ width: `${Math.min(100, Math.round((subtotal / activeThreshold) * 100))}%` }}
                   ></div>
                 </div>
               </div>
             ) : (
-              <div className="bg-emerald-50 border border-emerald-200/80 rounded-2xl p-2 text-xs text-emerald-800 font-bold flex items-center gap-2 shadow-2xs">
-                <Icon name="circle-check" className="text-emerald-600 text-sm" />
-                <span>🎉 You've unlocked FREE Delivery!</span>
+              <div className="bg-brand-50 border border-brand-200/80 rounded-2xl p-2.5 text-xs text-brand-800 font-bold flex items-center gap-2 shadow-2xs">
+                <Icon name="circle-check" className="text-brand-700 text-sm" />
+                <span>You've unlocked FREE Delivery!</span>
               </div>
             )}
 
