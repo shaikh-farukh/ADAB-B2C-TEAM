@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "ADAB Unified",
+    "slug": "adab-unified-app",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#15803D"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.adab.unified"
+    },
+    "android": {
+      "package": "com.adab.unified",
+      "adaptiveIcon": {
+        "backgroundColor": "#15803D"
+      }
+    },
+    "web": {
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-asset"
+    ]
+  }
+}
